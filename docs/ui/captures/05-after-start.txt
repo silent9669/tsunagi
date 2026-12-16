@@ -1,6 +1,6 @@
   router 127.0.0.1:PORT  claude <claude-stub>
-  routes anthropic  groq
-  [!!] starting on groq/auto
+  routes anthropic  groq  cerebras
+  starting on groq/auto
 STUB-CLAUDE-OK http://127.0.0.1:PORT/TOKEN
 STUB-MODEL groq/auto
 APP-EXIT=0

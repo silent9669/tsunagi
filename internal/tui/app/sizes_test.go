@@ -17,9 +17,9 @@ func TestEveryScreenFitsEverySize(t *testing.T) {
 	screens := map[string][]string{
 		"picker":    {},
 		"search":    {"k", "i", "m", "i"},
-		"chain":     {"\r"},
-		"adding":    {"\r", "a", "g"},
-		"fallbacks": {"\r", "a", "\x1b", "a"},
+		"chain":     {"\r", "\r"},
+		"adding":    {"\r", "\r", "a", "g"},
+		"fallbacks": {"\r", "\r", "a", "\x1b", "a"},
 	}
 	for name, keys := range screens {
 		for _, W := range widths {
@@ -64,9 +64,7 @@ func TestEveryScreenFitsEverySize(t *testing.T) {
 func TestListKeepsTheCursorVisible(t *testing.T) {
 	be := pickBackend()
 	for i := 0; i < 60; i++ {
-		be.pickRows = append(be.pickRows, PickRow{
-			Name: "prov" + itoa(i) + "/m", Label: "prov" + itoa(i) + "/m", Used: 0,
-		})
+		be.pickStubs = append(be.pickStubs, ProviderStub{Name: "prov" + itoa(i), Kind: "paid"})
 	}
 	opts := testOpts
 	opts.W, opts.H = 60, 14
@@ -91,6 +89,11 @@ func TestMouseClickOpensARow(t *testing.T) {
 	f := m.frame(m.scr)
 	ps := m.scr.(*pickScreen)
 	_ = viewText(m) // render once so mtop is set
+	send(m, tea.MouseClickMsg{X: f.indent + 3, Y: f.headerRows + ps.mtop + 1, Button: tea.MouseLeft})
+	ps = m.scr.(*pickScreen)
+	if ps.mode != pickModels {
+		t.Fatalf("a click on a provider did not open its models, mode %v", ps.mode)
+	}
 	send(m, tea.MouseClickMsg{X: f.indent + 3, Y: f.headerRows + ps.mtop + 1, Button: tea.MouseLeft})
 	if _, ok := m.scr.(*chainScreen); !ok {
 		t.Fatalf("a click on a model did not open the chain, got %T", m.scr)

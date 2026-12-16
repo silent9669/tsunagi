@@ -41,7 +41,7 @@ homebrew_casks:
         url: ssh://git@github.com/silent9669/homebrew-tap.git
         private_key: "{{ .Env.HOMEBREW_TAP_KEY_PATH }}"
     homepage: https://github.com/silent9669/tsunagi
-    description: Run Claude Code against Claude and other providers from one session
+    description: Run Claude Code on catalogued model providers with ordered fallback
     hooks:
       post:
         install_steps: |

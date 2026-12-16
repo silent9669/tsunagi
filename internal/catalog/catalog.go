@@ -151,7 +151,11 @@ func Sync(c *http.Client, url string) (int, error) {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return 0, err
 	}
-	return len(entries), os.Rename(tmp, path)
+	if err := os.Rename(tmp, path); err != nil {
+		return 0, err
+	}
+	Invalidate()
+	return len(entries), nil
 }
 
 // Load returns the cached entries, or nil when there is no cache.
@@ -171,9 +175,27 @@ func LoadFrom(path string) []Entry {
 	return f.Providers
 }
 
-// capsIndex is the cached catalogue as a provider -> model lookup, loaded
-// once per process.
-var capsIndex = sync.OnceValue(func() map[string]map[string]ModelInfo {
+// capsCache is the cached catalogue as a provider -> model lookup. It can be
+// invalidated after a sync in the same process; a router long outliving a
+// sync otherwise keeps serving the first cache it saw forever.
+var (
+	capsMu     sync.RWMutex
+	capsCached map[string]map[string]ModelInfo
+	capsLoaded bool
+)
+
+func capsIndex() map[string]map[string]ModelInfo {
+	capsMu.RLock()
+	if capsLoaded {
+		defer capsMu.RUnlock()
+		return capsCached
+	}
+	capsMu.RUnlock()
+	capsMu.Lock()
+	defer capsMu.Unlock()
+	if capsLoaded {
+		return capsCached
+	}
 	m := map[string]map[string]ModelInfo{}
 	for _, e := range Load() {
 		if len(e.Caps) == 0 {
@@ -185,14 +207,58 @@ var capsIndex = sync.OnceValue(func() map[string]map[string]ModelInfo {
 		}
 		m[e.ID] = models
 	}
+	capsCached = m
+	capsLoaded = true
 	return m
-})
+}
+
+// Invalidate drops the in-process capability cache after the catalogue file
+// is replaced.
+func Invalidate() {
+	capsMu.Lock()
+	capsCached = nil
+	capsLoaded = false
+	capsMu.Unlock()
+}
 
 // Caps returns what the catalogue knows about a provider's model. ok is false
 // for providers or models it does not know.
 func Caps(provider, model string) (ModelInfo, bool) {
 	mi, ok := capsIndex()[provider][model]
 	return mi, ok
+}
+
+// FetchedAt reports when the cached catalogue was downloaded.
+func FetchedAt() (time.Time, bool) {
+	b, err := os.ReadFile(Path())
+	if err != nil {
+		return time.Time{}, false
+	}
+	var f struct {
+		Fetched time.Time `json:"fetched"`
+	}
+	if json.Unmarshal(b, &f) != nil || f.Fetched.IsZero() {
+		return time.Time{}, false
+	}
+	return f.Fetched, true
+}
+
+// Stale reports whether the cache is absent or older than maxAge.
+func Stale(maxAge time.Duration) bool {
+	if len(Load()) == 0 {
+		return true
+	}
+	at, ok := FetchedAt()
+	if !ok {
+		// Caches written before the fetched timestamp existed still have a
+		// meaningful modification time.
+		if st, err := os.Stat(Path()); err == nil {
+			at = st.ModTime()
+		} else {
+			return true
+		}
+	}
+	return time.Since(at) > maxAge
 }
 
 func (e Entry) Provider() provider.Provider {

@@ -1,24 +1,24 @@
-◆ tsunagi dev                                                             Models
+◆ tsunagi dev                                                          Providers
 
-  › Search models…
+  › Search providers…
 
-    YOUR MODELS
-  ❯   Claude (your subscription)   [ready]  default
-      groq/auto                    [ready]  combo, 2 targets
-      groq/llama-3.3-70b-versatile [ready]
-      groq/gpt-oss-120b            [ready]
-      cerebras/llama3.1-8b         [no key]
+    READY
+  ❯   Cerebras                    [paid]  [ready]    https://api.cerebras.ai/…
+      Groq                        [free]  [ready]    private · per-model…
+      OpenRouter                  [free]  [ready]    trains · 20…
 
-    ADD A PROVIDER
-      alibaba-coding-plan                   plan
-      cerebras                              paid
-      chatgpt                               paid
-      cohere                                free
-      deepseek                              paid
-      fireworks                             paid
-      google                                free
-      groq                                  free
-      kimi-code-plan-global                 plan
-    ↓ 18 more
+    SAVED CHAINS
+      groq/auto                   [ready]            combo, 2 targets
 
-  ↑↓ move   ↵ choose   tab providers   / search   q quit
+    FREE
+      Cohere (trial key)          [free]  [no key]   trains · 20…
+      Google AI Studio            [free]  [no key]   trains · free tier on…
+      Z.ai API (GLM Flash)        [free]  [no key]   private · GLM-4.7-Flash…
+
+    PLANS
+      Alibaba Cloud Coding Plan   [plan]  [no key]   $50/mo (Pro) · 6,000…
+      Kimi Code                   [plan]  [no key]   included in Kimi…
+      MiniMax M Plan (Token Plan) [plan]  [no key]   subscription, see the…
+    ↓ 22 more
+
+  type search   ↑↓ move   ↵ open   esc quit

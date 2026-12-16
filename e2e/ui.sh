@@ -27,9 +27,10 @@ export TSUNAGI_E2E_CLAUDE="$E2E/claude-stub"
 # a small cached catalogue so the picker has real provider models to list
 mkdir -p "$HOME/Library/Caches/tsunagi"
 {
-  echo '{"providers":['
+  echo '{"fetched":"2099-01-01T00:00:00Z","providers":['
   echo '{"id":"groq","name":"Groq","api":"https://api.groq.com/openai/v1","dialect":"openai-chat","models":["llama-3.3-70b-versatile","gpt-oss-120b"]},'
-  echo '{"id":"cerebras","name":"Cerebras","api":"https://api.cerebras.ai/v1","dialect":"openai-chat","models":["llama3.1-8b"]}'
+  echo '{"id":"cerebras","name":"Cerebras","api":"https://api.cerebras.ai/v1","dialect":"openai-chat","models":["llama3.1-8b"]},'
+  echo '{"id":"openrouter","name":"OpenRouter","api":"https://openrouter.ai/api/v1","dialect":"openai-chat","models":["openrouter/free-code"]}'
   echo ']}'
 } > "$HOME/Library/Caches/tsunagi/models.json"
 # two keys already stored, so the picker shows ready rows: the e2e keychain
@@ -37,7 +38,7 @@ mkdir -p "$HOME/Library/Caches/tsunagi"
 # The catalogue supplies the endpoints, so the config only needs the index.
 mkdir -p "$HOME/.config/tsunagi"
 echo '{}' > "$HOME/.config/tsunagi/config.json"
-echo '{"groq":"","cerebras":""}' > "$HOME/.config/tsunagi/keys.json"
+echo '{"groq":"api.groq.com","cerebras":"api.cerebras.ai"}' > "$HOME/.config/tsunagi/keys.json"
 echo '{"groq":"dummy","cerebras":"dummy"}' > "$E2E/keys.json"
 
 SESS=""
@@ -59,16 +60,19 @@ tmux new-session -d -s $S -x 100 -y 30 \
   "env $ENVV sh -c 'stty -a > \"$OUT/stty-before.txt\"; \"$T\"; echo APP-EXIT=\$?; stty -a > \"$OUT/stty-after.txt\"; exec sh'"
 sleep 1.5
 cap $S 01-picker
-chk 01-picker "YOUR MODELS"
-chk 01-picker "ADD A PROVIDER"
-chk 01-picker "groq/llama-3.3-70b-versatile"
+chk 01-picker "READY"
+chk 01-picker "Groq"
+chk 01-picker "Cerebras"
 chk 01-picker "ready"
+nope 01-picker "Claude (your subscription)"
+nope 01-picker "groq/llama-3.3-70b-versatile"
 
 text $S groq 0.5
 cap $S 02-search
-chk 02-search "groq/llama-3.3-70b-versatile"
-nope 02-search "cerebras/llama3.1-8b"
+chk 02-search "Groq"
+nope 02-search "Cerebras"
 
+key $S C-m 0.7
 key $S C-m 0.8
 cap $S 03-chain
 chk 03-chain "primary"
@@ -86,6 +90,8 @@ tmux capture-pane -p -J -S -100 -t $S > "$OUT/05-after-start.txt"
 tmux kill-session -t $S 2>/dev/null || true
 chk 05-after-start "STUB-CLAUDE-OK"
 chk 05-after-start "STUB-MODEL groq/auto"
+chk 05-after-start "starting on groq/auto"
+nope 05-after-start "\[!!\] starting on"
 
 # the chain is saved as a combo, and the launch model points at it
 grep -q '"groq/auto"' "$HOME/.config/tsunagi/config.json" \
@@ -93,20 +99,48 @@ grep -q '"groq/auto"' "$HOME/.config/tsunagi/config.json" \
 grep -q '"model": "groq/auto"' "$HOME/.config/tsunagi/config.json" \
   || { echo "launch model was not saved"; ok=0; }
 
-# --- session 2: the add-a-provider section -----------------------------------
+# --- session 2: provider-first search and model browsing ----------------------
 
 M=tsunagi-e2e-add; SESS="$SESS $M"
 tmux new-session -d -s $M -x 100 -y 30 "env $ENVV '$T'"
 sleep 1.5
 cap $M 10-picker-all
-chk 10-picker-all "YOUR MODELS"
-chk 10-picker-all "ADD A PROVIDER"
+chk 10-picker-all "READY"
+chk 10-picker-all "Groq"
+nope 10-picker-all "Claude (your subscription)"
 text $M cerebras 0.6
 cap $M 11-search-cerebras
-chk 11-search-cerebras "cerebras/llama3.1-8b"
-nope 11-search-cerebras "groq/llama-3.3-70b-versatile"
+chk 11-search-cerebras "Cerebras"
+nope 11-search-cerebras "Groq"
+key $M C-m 0.6
+cap $M 12-cerebras-models
+chk 12-cerebras-models "llama3.1-8b"
+nope 12-cerebras-models "cerebras/llama3.1-8b"
 key $M Escape 0.4
 tmux kill-session -t $M 2>/dev/null || true
+
+# --- session 3: provider browser -> masked key form --------------------------
+
+K=tsunagi-e2e-key; SESS="$SESS $K"
+tmux new-session -d -s $K -x 100 -y 30 "env $ENVV '$T'"
+sleep 1.2
+text $K openrouter 0.5
+cap $K 20-provider-browser
+chk 20-provider-browser "Providers"
+chk 20-provider-browser "OpenRouter"
+chk 20-provider-browser "no key"
+key $K C-m 0.5
+cap $K 21-key-form
+chk 21-key-form "Paste the OpenRouter key"
+text $K sk-or-v1-e2e 0.4
+cap $K 22-key-masked
+nope 22-key-masked "sk-or-v1-e2e"
+key $K C-m 0.7
+cap $K 23-after-key
+chk 23-after-key "openrouter/free-code"
+grep -q '"openrouter":"sk-or-v1-e2e"' "$E2E/keys.json" \
+  || { echo "openrouter key was not stored"; ok=0; }
+tmux kill-session -t $K 2>/dev/null || true
 
 # --- real-size captures ------------------------------------------------------
 
@@ -118,14 +152,13 @@ for sz in "120 42" "100 30" "80 24" "60 20" "40 12" "30 8"; do
   cap "$s" "picker-${w}x${h}"
   text "$s" groq 0.4
   cap "$s" "picker-groq-${w}x${h}"
-  key "$s" Escape 0.3
-  key "$s" Home 0.3
+  key "$s" C-m 0.5
   key "$s" C-m 0.5
   cap "$s" "chain-${w}x${h}"
   tmux kill-session -t "$s" 2>/dev/null || true
 done
 
-chk "picker-120x42" "YOUR MODELS"
+chk "picker-120x42" "READY"
 chk "picker-80x24" "ready"
 chk "chain-80x24" "primary"
 

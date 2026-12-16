@@ -28,10 +28,8 @@ func newCardScreen(a *App) *cardScreen {
 	return &cardScreen{opts: a.opts, th: a.theme, targets: a.targets}
 }
 
-func (c *cardScreen) setSnap(Snapshot)          {}
-func (c *cardScreen) setLocals(map[string]bool) {}
-func (c *cardScreen) title() string             { return "Start" }
-func (c *cardScreen) legend() []string          { return []string{"↵|start"} }
+func (c *cardScreen) title() string    { return "Start" }
+func (c *cardScreen) legend() []string { return []string{"↵|start"} }
 
 func (c *cardScreen) Init() tea.Cmd {
 	return tea.Tick(cardHold, func(time.Time) tea.Msg { return cardDoneMsg{} })
@@ -44,6 +42,7 @@ func (c *cardScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		if v.Code == tea.KeyEnter {
 			c.done = true
+			return c, func() tea.Msg { return cardDoneMsg{} }
 		}
 	}
 	return c, nil
@@ -52,9 +51,13 @@ func (c *cardScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (c *cardScreen) View() tea.View {
 	line := "starting on Claude"
 	if len(c.targets) > 0 {
-		line = "starting on " + c.targets[0]
+		line = "starting on " + displayTarget(c.targets[0])
+		sep := " → "
+		if !c.opts.UTF8 {
+			sep = " -> "
+		}
 		for _, t := range c.targets[1:] {
-			line += " → " + t
+			line += sep + displayTarget(t)
 		}
 	}
 	return tea.NewView(c.th.Accent.Render(line))

@@ -4,7 +4,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 const sample = `{
@@ -65,5 +67,35 @@ func TestSyncWritesCacheThatLoads(t *testing.T) {
 	}
 	if len(LoadFrom(filepath.Join(t.TempDir(), "none.json"))) != 0 {
 		t.Fatal("missing cache must load empty")
+	}
+}
+
+func TestSyncInvalidatesCapsAndRecordsFetchTime(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(sample)) }))
+	defer srv.Close()
+	if _, err := Sync(srv.Client(), srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := Caps("acme", "a"); ok {
+		t.Fatal("sample unexpectedly has caps before mutation")
+	}
+
+	mutated := strings.Replace(sample, `"models":{"b":{},"a":{}}`, `"models":{"b":{"tool_call":true},"a":{}}`, 1)
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(mutated)) })
+	if _, err := Sync(srv.Client(), srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := Caps("acme", "b"); !ok {
+		t.Fatal("caps cache did not invalidate after sync")
+	}
+	if at, ok := FetchedAt(); !ok || time.Since(at) > time.Minute {
+		t.Fatalf("fetched = %v ok=%v", at, ok)
+	}
+	if Stale(time.Hour) {
+		t.Fatal("fresh cache is stale")
+	}
+	if !Stale(0) {
+		t.Fatal("zero max age must make any cache stale")
 	}
 }

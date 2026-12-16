@@ -226,6 +226,15 @@ func (rt *Router) planTargets(combo Combo, need Need) []targetPlan {
 		}
 		tp.name, tp.label, tp.model = name, label, m
 		tp.hk = name + "/" + m
+		if name == "claude" {
+			// Claude is not in Providers: the client's own credential is
+			// forwarded untouched, so there is no key lookup to perform.
+			if !strings.HasPrefix(m, "claude-") {
+				tp.skip = "must name a claude-* model"
+			}
+			out = append(out, tp)
+			continue
+		}
 		p, exists := rt.Providers[name]
 		switch {
 		case !exists:
@@ -633,7 +642,13 @@ func (rt *Router) serveCombo(rec *recorder, r *http.Request, body []byte, model,
 			}
 		}
 		d := decision{provider: tp.name, label: tp.label, model: tp.model}
-		delivered, status := rt.forwardProvider(rec, r, body, model, d, soft, tp.hk)
+		delivered := false
+		status := 0
+		if tp.name == "claude" {
+			delivered, status = rt.forwardClaudeTarget(rec, r, body, model, d, soft, tp.hk)
+		} else {
+			delivered, status = rt.forwardProvider(rec, r, body, model, d, soft, tp.hk)
+		}
 		if probe {
 			rt.probeSettle(tp.hk)
 		}

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"strings"
 	"testing"
 	"time"
@@ -22,7 +21,6 @@ type fakeBackend struct {
 	chain     []string
 	chainErr  error
 	states    map[string]State
-	stubbed   []string
 }
 
 func (f *fakeBackend) Snapshot() Snapshot { return f.snap }
@@ -40,10 +38,6 @@ func (f *fakeBackend) SaveKey(provider, account, key string) error {
 	return f.saveErr
 }
 
-func (f *fakeBackend) ProbeLocals(ctx context.Context) <-chan map[string]bool {
-	return nil // no probe in tests
-}
-
 func (f *fakeBackend) PickModels() []PickRow { return f.pickRows }
 
 func (f *fakeBackend) PickProviders() []ProviderStub { return f.pickStubs }
@@ -54,11 +48,6 @@ func (f *fakeBackend) SaveChain(targets []string) error {
 }
 
 func (f *fakeBackend) PollStates() map[string]State { return f.states }
-
-func (f *fakeBackend) AddProviderStub(name string) error {
-	f.stubbed = append(f.stubbed, name)
-	return nil
-}
 
 var errBadKey = errString("key has unexpected characters")
 
@@ -153,7 +142,7 @@ func newTestApp(t *testing.T, be *fakeBackend, firstRun bool) *App {
 func TestAppOpensThePicker(t *testing.T) {
 	m := newTestApp(t, pickBackend(), false)
 	if _, ok := m.scr.(*pickScreen); !ok {
-		t.Fatalf("bare tsunagi must open the model picker, got %T", m.scr)
+		t.Fatalf("bare tsunagi must open the provider picker, got %T", m.scr)
 	}
 }
 

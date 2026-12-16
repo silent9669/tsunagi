@@ -232,10 +232,22 @@ func (l List) View() tea.View {
 		marker, ell, up, down = "❯ ", "…", "↑", "↓"
 	}
 	w := max(l.w, 8)
-	// the name column is the longest visible name, capped at 28 cells
+	var rows []string
+	h := max(l.h, 1)
+	room := h
+	if l.top > 0 {
+		room-- // the "N more" indicator takes a row
+	}
+	if len(l.Rows)-(l.top+room) > 0 {
+		room--
+	}
+	end := min(len(l.Rows), l.top+max(room, 1))
+	// The name column is the longest name in the visible window, capped at
+	// 28 cells. Measuring every row here made large catalogues expensive on
+	// every animation frame.
 	nameW := 4
 	slots := 0
-	for _, r := range l.Rows {
+	for _, r := range l.Rows[l.top:end] {
 		if r.Kind != RowItem {
 			continue
 		}
@@ -247,16 +259,6 @@ func (l List) View() tea.View {
 		}
 	}
 	nameW = min(nameW, 28)
-	var rows []string
-	h := max(l.h, 1)
-	room := h
-	if l.top > 0 {
-		room-- // the "N more" indicator takes a row
-	}
-	if len(l.Rows)-(l.top+room) > 0 {
-		room--
-	}
-	end := min(len(l.Rows), l.top+max(room, 1))
 	if l.top > 0 {
 		rows = append(rows, "  "+l.theme.Dim.Render(up+" "+itoa2(l.top)+" more"))
 	}

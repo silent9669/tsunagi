@@ -4,14 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
+	"os"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/silent9669/tsunagi/internal/catalog"
 	"github.com/silent9669/tsunagi/internal/config"
 	"github.com/silent9669/tsunagi/internal/free"
 	"github.com/silent9669/tsunagi/internal/keychain"
+	"github.com/silent9669/tsunagi/internal/keyprefix"
 	"github.com/silent9669/tsunagi/internal/opencode"
 	"github.com/silent9669/tsunagi/internal/plans"
 	"github.com/silent9669/tsunagi/internal/provider"
@@ -41,6 +45,7 @@ func (backend) Snapshot() app.Snapshot {
 		regIDs[e.ID] = e
 	}
 	seen := map[string]bool{}
+	keyed := config.Keyed()
 	add := func(name string) {
 		if seen[name] {
 			return
@@ -49,7 +54,7 @@ func (backend) Snapshot() app.Snapshot {
 		row := app.ProviderRow{Name: name}
 		for _, p := range cfg.All() {
 			if p.Name == name {
-				row.Ready = p.Local || hasAccount(p, "") || ready(p) > 0
+				row.Ready = p.Local || readyKeyed(p, keyed) > 0
 				break
 			}
 		}
@@ -60,6 +65,9 @@ func (backend) Snapshot() app.Snapshot {
 		case regIDs[name].ID != "":
 			row.Group = "free"
 			row.Keyless = regIDs[name].Access == free.Keyless
+			if row.Keyless {
+				row.Ready = true
+			}
 		default:
 			if _, ok := plans.Find(name); ok {
 				row.Group = "plan"
@@ -92,7 +100,9 @@ func (backend) Status() []app.StatusRow {
 	return out
 }
 
-// SaveKey stores a provider key: keychain first, then the key index.
+// SaveKey stores a provider key: keychain first, then the key index. When
+// the key carries a known provider prefix it must match the chosen provider;
+// the pasted secret itself is never included in an error.
 func (backend) SaveKey(providerName, account, key string) error {
 	if account == "" {
 		account = providerName
@@ -103,6 +113,9 @@ func (backend) SaveKey(providerName, account, key string) error {
 	}
 	for _, p := range cfg.All() {
 		if p.Name == providerName {
+			if err := checkKeyProvider(providerName, key); err != nil {
+				return err
+			}
 			if err := keychain.Set(account, key); err != nil {
 				return err
 			}
@@ -113,24 +126,131 @@ func (backend) SaveKey(providerName, account, key string) error {
 	return fmt.Errorf("unknown provider %q", providerName)
 }
 
-// ProbeLocals reports which local providers answer; the picker uses it to
-// hide a local provider that is installed but not running.
-func (backend) ProbeLocals(ctx context.Context) <-chan map[string]bool {
-	var locals []provider.Provider
-	for _, p := range provider.Builtin() {
-		if p.Local {
-			locals = append(locals, p)
-		}
+// checkKeyProvider rejects a key whose known prefix belongs to another
+// provider. Unknown prefixes pass: many providers use bare sk- keys.
+func checkKeyProvider(providerName, key string) error {
+	names, err := keyprefix.Check(key)
+	if err != nil {
+		return err // a Claude key belongs only to the user's Claude login
 	}
-	if len(locals) == 0 {
+	if !keyprefix.Known(providerName) {
 		return nil
 	}
-	ch := make(chan map[string]bool, 1)
+	if len(names) > 0 && !slices.Contains(names, providerName) {
+		return fmt.Errorf("this key looks like %s, not %s", strings.Join(names, " or "), providerName)
+	}
+	return nil
+}
+
+// SyncCatalog refreshes the provider catalogue in the background when it is
+// missing or older than a day. A nil channel means the cache is already
+// fresh. The picker stays on built-in data until the completion message
+// arrives; startup is never blocked on the network.
+func (backend) SyncCatalog(ctx context.Context) <-chan error {
+	if os.Getenv("TSUNAGI_E2E_DIR") != "" {
+		return nil // e2e supplies its own catalogue fixture
+	}
+	if !catalog.Stale(24 * time.Hour) {
+		return nil
+	}
+	ch := make(chan error, 1)
 	go func() {
 		defer close(ch)
-		out := map[string]bool{}
-		for _, p := range locals {
-			out[p.Name] = probeLocal(ctx, p)
+		client := &http.Client{Timeout: 20 * time.Second}
+		_, err := catalog.Sync(client, catalog.URL)
+		select {
+		case ch <- err:
+		case <-ctx.Done():
+		}
+	}()
+	return ch
+}
+
+// DetectModels discovers models for usable providers the catalogue cannot
+// describe — local servers first among them — without blocking the picker.
+// Keyed providers are probed even when the catalogue knows them, so new
+// models appear before the next catalogue publication; keyless catalogues
+// are not probed again.
+func (backend) DetectModels(ctx context.Context) <-chan map[string][]string {
+	if os.Getenv("TSUNAGI_E2E_DIR") != "" {
+		return nil // e2e must not probe the developer's real local servers
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		return nil
+	}
+	catModels := map[string][]string{}
+	for _, e := range catalog.Load() {
+		catModels[e.ID] = e.Models
+	}
+	seen := map[string]bool{}
+	keyedAccounts := config.Keyed()
+	var candidates []provider.Provider
+	for _, p := range cfg.All() {
+		if seen[p.Name] {
+			continue
+		}
+		seen[p.Name] = true
+		if p.Name == "chatgpt" || !p.Ready() {
+			continue
+		}
+		keyedAccount := readyKeyed(p, keyedAccounts) > 0
+		if !(p.Local || keylessProvider(p) || keyedAccount) {
+			continue
+		}
+		if len(catModels[p.Name]) > 0 && !p.Local && !keyedAccount {
+			continue
+		}
+		candidates = append(candidates, p)
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+	ch := make(chan map[string][]string, 1)
+	go func() {
+		defer close(ch)
+		out := map[string][]string{}
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		sem := make(chan struct{}, 3)
+		for _, p := range candidates {
+			p := p
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				key := ""
+				if !p.Local {
+					k, err := fetchKey(cfg, p)
+					if err != nil {
+						return
+					}
+					key = k
+				}
+				probeCtx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
+				defer cancel()
+				models, err := liveModels(probeCtx, p, key)
+				if err != nil || len(models) == 0 {
+					return
+				}
+				var chat []string
+				for _, model := range models {
+					if codingCapableModel(p.Name, model) {
+						chat = append(chat, model)
+					}
+				}
+				if len(chat) == 0 {
+					return
+				}
+				mu.Lock()
+				out[p.Name] = chat
+				mu.Unlock()
+			}()
+		}
+		wg.Wait()
+		if len(out) == 0 {
+			return
 		}
 		select {
 		case ch <- out:
@@ -138,31 +258,6 @@ func (backend) ProbeLocals(ctx context.Context) <-chan map[string]bool {
 		}
 	}()
 	return ch
-}
-
-// probeLocal reports whether the provider's endpoint answers within 300 ms.
-func probeLocal(ctx context.Context, p provider.Provider) bool {
-	ctx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
-	defer cancel()
-	u := strings.TrimRight(p.BaseURL, "/") + "/v1/models"
-	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
-	if err != nil {
-		return false
-	}
-	client := &http.Client{Timeout: 300 * time.Millisecond}
-	resp, err := client.Do(req)
-	if err != nil {
-		var ne net.Error
-		if errors.As(err, &ne) {
-			return false
-		}
-		if _, derr := net.DialTimeout("tcp", req.URL.Host, 200*time.Millisecond); derr == nil {
-			return true
-		}
-		return false
-	}
-	resp.Body.Close()
-	return true
 }
 
 // runImport reads opencode's config and auth, plans, then saves providers and

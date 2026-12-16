@@ -1,8 +1,8 @@
 ◆ tsunagi dev            Chain
 
-  › Search a fallback mod
-
-  ❯   1  groq/auto
+  ❯   1  groq/llama-3.3-70b-ve
       + add a target
+
+
 
   a add fallback   d remove

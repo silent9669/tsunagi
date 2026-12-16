@@ -1,12 +1,12 @@
-◆ tsunagi dev                     Models
+◆ tsunagi dev                  Providers
 
-  › Search models…
+  › Search providers…
 
-    YOUR MODELS
-  ❯   Claude (your subscription)
-      groq/auto
-      groq/llama-3.3-70b-versatile
-      groq/gpt-oss-120b
-    ↓ 30 more
+    READY
+  ❯   Cerebras   [paid]  [ready]
+      Groq       [free]  [ready]
+      OpenRouter [free]  [ready]
 
-  ↑↓ move   ↵ choose   tab providers
+    ↓ 34 more
+
+  type search   ↑↓ move   ↵ open

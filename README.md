@@ -1,24 +1,20 @@
 # tsunagi (繋ぎ)
 
-Claude Code on your own Claude login **and** other providers' models, free or paid. Pick the model before you start, set what it falls back to, and go. Your Claude credentials are never touched, your Claude Code settings are never rewritten, and your Claude Desktop and plain `claude` sessions carry on exactly as they are.
+Claude Code on other providers' models, free or paid. Pick the provider first, then the model, set what it falls back to, and go. Your Claude credentials are never copied or stored, the picker does not offer your Claude subscription as a target, and your Claude Desktop and plain `claude` sessions carry on exactly as they are.
 
 ```text
-◆ tsunagi 0.8.0                                                          claude ✓ · 2 ready
+◆ tsunagi 0.9.0                                                                            Providers
 
-  › Search models…
+  › Search providers…
 
-    YOUR MODELS
-  ❯   Claude (your subscription)   [ready]  default
-      zai/glm-5.3                  [ready]
-      kimi-code/k3.1-pro           [ready]
-      cerebras/llama3.1-8b         [no key]
+    READY
+  ❯   Mistral                     [paid]  [ready]    https://api.mistral.ai/v1
+      Kilo Gateway                [free]  [keyless]  trains · free models only, best effort…
 
-    ADD A PROVIDER
-      openrouter                   free
-      groq                         free
-      deepseek                     paid
+    FREE
+      OpenRouter                  [free]  [no key]   trains · 20 requests/min, 50/day…
 
-  ↑↓ move   ↵ choose   tab providers   / search   q quit
+  type search   ↑↓ move   ↵ open   esc quit
 ```
 
 macOS only (arm64 and amd64). Open source, built on your own keys.
@@ -49,15 +45,17 @@ Update with `brew upgrade --cask tsunagi`. Remove with `tsunagi uninstall`, then
 
 `tsunagi login <provider>` stores a key: one hidden prompt, straight to the macOS keychain. `tsunagi providers` lists the names.
 
-Then run `tsunagi`. It opens the model picker and nothing else.
+Then run `tsunagi`. It opens the provider picker and nothing else.
 
 ## The interface
 
-Three screens.
+Four steps.
 
-**Picker.** One search box over every model. `YOUR MODELS` lists what is configured, most recently used first; `ADD A PROVIDER` lists the rest of the catalogue by name. Each row carries one pill: `ready` (a key is stored), `no key`, `free` (answers with no key), or `out of quota`. Type to filter, arrows to move, enter to choose. `tsunagi claude [args]` skips the picker and starts Claude Code on whatever was saved last, and so does running it without a terminal.
+**Provider.** One search box over ready, free, plan, paid and local providers, with privacy, limits, price and endpoint notes. Keyed providers sort before keyless firehoses. Type to filter, arrows to move, enter to open. A provider that needs a key opens a masked key form; ChatGPT points at its browser sign-in instead.
 
-**Chain.** Choosing a model opens its fallback order: the model you picked is `primary`, and you can add up to two more. When the primary fails — a 429, a balance that ran out, a rejected key — the router tries the next one before Claude Code ever sees an error. `a` adds a target, `d` removes one, enter saves and starts.
+**Model.** Entering a provider opens only its models, without repeating the provider prefix. Live local/provider detection fills in models the catalogue does not know. Escape returns to the provider list. The picker does not offer your Claude subscription as a target.
+
+**Chain.** Choosing a model opens its fallback order: the model you picked is `primary`, and you can add up to two more. When a primary fails — a 429, a balance that ran out, a rejected key — the router tries the next one before Claude Code ever sees an error. `a` adds a target, `d` removes a fallback, `[` and `]` reorder targets, enter saves and starts.
 
 **Start.** The sea, then the chain you are about to run, then the terminal belongs to Claude Code.
 
@@ -81,7 +79,7 @@ The file is the config surface; the interface only writes what you can see.
 ```
 
 - **`model`** is what a new session starts on. A single `provider/model`, or a combo name.
-- **`combos`** are named target lists, tried in the order given. `priority` is the only strategy the interface writes.
+- **`combos`** are named target lists, tried in the order given. `priority` is the only strategy the interface writes. A target is usually `provider/model`; `claude/claude-*` is also allowed and keeps using the client’s own Claude login.
 - **`tiers`** point Claude Code's own `opus`, `sonnet` and `haiku` requests at a model or combo. Useful for keeping background haiku calls off a metered plan.
 - **`providers`** holds your own gateways, written by `tsunagi add`.
 
@@ -90,18 +88,18 @@ Keys never live in this file; they are in the keychain.
 ## Commands
 
 ```text
-tsunagi                    the model picker
+tsunagi                    the provider picker
 tsunagi claude [args]      start Claude Code on the saved model
 tsunagi login <provider>   store a key (hidden prompt)
 tsunagi logout <provider>  remove a key
 tsunagi accounts           keys and sign-ins
 tsunagi providers [--all]  providers and key status
-tsunagi models <p>         model names for one provider
+tsunagi models <p>         tool-capable model names for one provider (--all includes the rest)
 tsunagi model              show or set the launch model
 tsunagi add <name> <url>   your own gateway
 tsunagi route <m>          how a name would route, without sending
 tsunagi ping <m>           one real test request
-tsunagi doctor             what is in place
+tsunagi doctor [--fix]     what is in place; repair malformed combos
 tsunagi watch              live traffic from every session
 tsunagi usage              tokens and balances
 tsunagi sync               refresh the models.dev catalogue

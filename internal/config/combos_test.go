@@ -16,6 +16,26 @@ func writeConfig(t *testing.T, body string) string {
 	return p
 }
 
+func TestComboMayTargetAnExplicitClaudeModel(t *testing.T) {
+	p := writeConfig(t, `{"combos":{"chain":{"targets":["groq/x", "claude/claude-sonnet-5-5"]}}}`)
+	cfg, err := LoadFrom(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Combos["chain"].Targets[1]; got != "claude/claude-sonnet-5-5" {
+		t.Fatalf("claude target = %q", got)
+	}
+
+	p = writeConfig(t, `{"combos":{"chain":{"targets":["claude/sonnet"]}}}`)
+	if _, err := LoadFrom(p); err == nil || !strings.Contains(err.Error(), "must name a claude-* model") {
+		t.Fatalf("err = %v", err)
+	}
+	p = writeConfig(t, `{"combos":{"chain":{"targets":["claude@work/claude-sonnet-5-5"]}}}`)
+	if _, err := LoadFrom(p); err == nil || !strings.Contains(err.Error(), "must not pin an account") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
 func TestCombosAndTiersLoad(t *testing.T) {
 	p := writeConfig(t, `{
 		"default": "opencode",

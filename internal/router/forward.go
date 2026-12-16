@@ -201,10 +201,14 @@ func (rt *Router) withAccounts(rec *recorder, p provider.Provider, label string,
 			continue
 		}
 		retry, d := classify(resp.StatusCode, resp.Header)
-		if retry && !last {
+		if retryable(resp.StatusCode, retry) && !last {
 			io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 			resp.Body.Close()
-			rt.pool.block(acct, d)
+			if retry {
+				// Only account-specific answers cool the account itself; a 408 or
+				// 5xx is the endpoint's health, not evidence against this key.
+				rt.pool.block(acct, d)
+			}
 			rec.skipped++
 			continue
 		}
@@ -283,6 +287,57 @@ func (rt *Router) forwardAnthropic(rec *recorder, r *http.Request, body []byte, 
 		req.ContentLength = int64(len(body))
 		return rt.transportFor(p).RoundTrip(req)
 	}, func(resp *http.Response) { passThrough(rec, resp) }, soft, hk)
+}
+
+// forwardClaudeTarget sends one combo target to Anthropic. Unlike provider
+// targets it does not replace the credential: the Claude Code client's own
+// login headers pass through byte for byte, apart from hop-by-hop headers.
+// Only the model field changes, from the combo name to the target's Claude
+// model. In soft mode a retryable answer is consumed before anything reaches
+// the client, so the combo can try its next target.
+func (rt *Router) forwardClaudeTarget(rec *recorder, r *http.Request, body []byte, model string, d decision, soft bool, hk string) (bool, int) {
+	if d.model != model {
+		nb, err := setModel(body, d.model)
+		if err != nil {
+			writeErr(rec, http.StatusBadRequest, "invalid_request_error", "tsunagi: cannot rewrite model")
+			return true, http.StatusBadRequest
+		}
+		body = nb
+	}
+	u := url.URL{Scheme: rt.Claude.Scheme, Host: rt.Claude.Host, Path: r.URL.Path, RawQuery: r.URL.RawQuery}
+	req, err := http.NewRequestWithContext(r.Context(), r.Method, u.String(), bytes.NewReader(body))
+	if err != nil {
+		writeErr(rec, http.StatusInternalServerError, "api_error", "tsunagi: cannot build Claude request")
+		return true, http.StatusInternalServerError
+	}
+	for k, v := range r.Header {
+		if !hopByHop[http.CanonicalHeaderKey(k)] {
+			req.Header[k] = v
+		}
+	}
+	req.ContentLength = int64(len(body))
+	t0 := rt.clock()
+	resp, err := rt.transport.RoundTrip(req)
+	lat := float64(rt.clock().Sub(t0).Milliseconds())
+	if err != nil {
+		rt.healthNote(hk, -1, 0)
+		if soft {
+			return false, -1
+		}
+		writeErr(rec, http.StatusBadGateway, "api_error", "tsunagi: upstream claude unreachable: "+err.Error())
+		return true, http.StatusBadGateway
+	}
+	retry, _ := classify(resp.StatusCode, resp.Header)
+	if soft && retryable(resp.StatusCode, retry) {
+		io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+		resp.Body.Close()
+		rt.healthNote(hk, resp.StatusCode, lat)
+		return false, resp.StatusCode
+	}
+	passThrough(rec, resp)
+	resp.Body.Close()
+	rt.healthNote(hk, resp.StatusCode, lat)
+	return true, resp.StatusCode
 }
 
 // passThrough copies a reply to the client, flushing each chunk as it arrives

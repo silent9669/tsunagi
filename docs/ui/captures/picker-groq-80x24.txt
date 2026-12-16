@@ -1,14 +1,12 @@
-◆ tsunagi dev                                                             Models
+◆ tsunagi dev                                                          Providers
 
   › groq
 
-    YOUR MODELS
-  ❯   groq/auto                    [ready]  combo, 2 targets
-      groq/llama-3.3-70b-versatile [ready]
-      groq/gpt-oss-120b            [ready]
+    READY
+  ❯   Groq      [free]  [ready]    private · per-model request and token…
 
-    ADD A PROVIDER
-      groq                                  free
+    SAVED CHAINS
+      groq/auto [ready]            combo, 2 targets
 
 
 
@@ -21,4 +19,6 @@
 
 
 
-  ↑↓ move   ↵ choose   tab providers   / search   q quit
+
+
+  type search   ↑↓ move   ↵ open   esc quit

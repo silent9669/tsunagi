@@ -1,8 +1,8 @@
-◆ tsunagi dev           Models
+◆ tsunagi dev        Providers
 
   › groq
 
     ↑ 1 more
-  ❯   groq/auto
-    ↓ 5 more
-  ↑↓ move   ↵ choose
+  ❯   Groq
+    ↓ 3 more
+  type search   ↑↓ move

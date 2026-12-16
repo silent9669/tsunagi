@@ -39,14 +39,26 @@ func keylessProvider(p provider.Provider) bool {
 	return ok && e.Access == free.Keyless
 }
 
-// fetchKey gets the account key through keyFor, tolerating a missing key
-// only for keyless providers.
+// fetchKey gets the first usable account key through keyFor, tolerating a
+// missing key only for keyless providers. Labelled accounts count too: the
+// router can use them, so model discovery must not require the default one.
 func fetchKey(cfg config.Config, p provider.Provider) (string, error) {
-	k, err := keyFor(cfg)(p, router.Account(p.Name, ""))
+	accounts := accountsOf(p.Name)
+	if len(accounts) == 0 {
+		accounts = []string{router.Account(p.Name, "")}
+	}
+	var err error
+	for _, account := range accounts {
+		var k string
+		k, err = keyFor(cfg)(p, account)
+		if err == nil && k != "" {
+			return k, nil
+		}
+	}
 	if err != nil && !keylessProvider(p) {
 		return "", err
 	}
-	return k, nil
+	return "", nil
 }
 
 // liveFreeModels asks a tier provider which models it serves. It is a var so

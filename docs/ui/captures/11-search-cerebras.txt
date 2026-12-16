@@ -1,12 +1,9 @@
-◆ tsunagi dev                                                                                 Models
+◆ tsunagi dev                                                                              Providers
 
   › cerebras
 
-    YOUR MODELS
-  ❯   cerebras/llama3.1-8b [no key]
-
-    ADD A PROVIDER
-      cerebras                      paid
+    READY
+  ❯   Cerebras [paid]  [ready]    https://api.cerebras.ai/v1
 
 
 
@@ -27,4 +24,7 @@
 
 
 
-  ↑↓ move   ↵ choose   tab providers   / search   q quit
+
+
+
+  type search   ↑↓ move   ↵ open   esc quit

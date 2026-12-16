@@ -1,0 +1,30 @@
+◆ tsunagi dev                                                                   Providers › Cerebras
+
+  › Search models…
+
+    MODELS
+  ❯   llama3.1-8b [ready]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  type search   ↑↓ move   ↵ choose   esc back

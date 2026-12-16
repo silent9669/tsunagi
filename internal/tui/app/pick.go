@@ -19,29 +19,40 @@ const (
 	StateFree
 )
 
+// ClaudeModel is the backend sentinel for Claude Code's own subscription
+// default. The provider-first picker does not offer it; it remains so older
+// saved chains and the backend invariant keep their meaning.
+const ClaudeModel = "claude"
+
 // PickRow is one launch-model candidate, already merged from the catalogue
 // and the live model feeds.
 type PickRow struct {
-	Name  string // what gets saved and sent as the model
-	Label string // provider · model, as shown
-	Prov  string // provider name, "" for the Claude default
-	State State
-	Note  string // dim annotation, e.g. "subscription" or a context size
-	Used  int    // higher is more recently used; 0 means never
+	Name    string // what gets saved and sent as the model
+	Label   string // provider/model, as stored
+	Prov    string // provider name, "" for combos and special rows
+	State   State
+	Note    string   // dim annotation, such as a context size
+	Used    int      // higher is more recently used; 0 means never
+	Targets []string // combo expansion when this row is a combo; nil otherwise
 }
 
-// ProviderStub is one catalogue entry offered by Add a provider.
+// ProviderStub is one catalogue entry the provider browser can open.
 type ProviderStub struct {
-	Name   string
-	Kind   string // free | plan | paid | local
-	HasKey bool
+	Name    string
+	Label   string // display name; empty means use Name
+	Kind    string // free | plan | paid | local
+	HasKey  bool
+	Ready   bool   // a usable key/sign-in, keyless access, or a local server
+	Keyless bool   // answers with no account and no key
+	Detail  string // limits, price or endpoint, kept to one note column
+	Auth    string // sign-in flow used instead of a key, e.g. "chatgpt"
 }
 
 // PickBackend is what the three screens need. Package main implements it.
 type PickBackend interface {
 	// PickModels lists every launchable model: configured and ready first.
 	PickModels() []PickRow
-	// PickProviders lists catalogue names for the Add a provider section.
+	// PickProviders lists catalogue names for the provider browser.
 	PickProviders() []ProviderStub
 	// SaveChain stores an ordered target list as the launch model; the head
 	// is the model the session starts on. Empty clears back to Claude.
@@ -50,29 +61,44 @@ type PickBackend interface {
 	PollStates() map[string]State
 }
 
+type pickMode int
+
+const (
+	pickProviders pickMode = iota
+	pickModels
+)
+
 type pickScreen struct {
 	opts tui.Options
 	th   tui.Theme
 	app  *App
 	w, h int
 
-	in    tui.Input
-	list  tui.List
-	mtop  int
-	rows  []PickRow
-	stubs []ProviderStub
+	in       tui.Input
+	list     tui.List
+	mtop     int
+	rows     []PickRow
+	stubs    []ProviderStub
+	mode     pickMode
+	provider string
+	notice   string
 }
 
 type pickLoadedMsg struct{ rows []PickRow }
 type statesMsg map[string]State
 
+// providerKeyMsg asks the root to open the key form for one provider. The
+// picker mode and query ride along so cancel returns exactly where the user
+// was.
+type providerKeyMsg struct {
+	stub  ProviderStub
+	mode  pickMode
+	query string
+}
+
 func newPickScreen(a *App) *pickScreen {
 	s := &pickScreen{opts: a.opts, th: a.theme, app: a}
-	ph := "Search models..."
-	if a.opts.UTF8 {
-		ph = "Search models…"
-	}
-	s.in = tui.NewInput(ph, false, s.th, a.opts.UTF8)
+	s.in = s.newInput("")
 	s.list = tui.NewList(s.th, a.opts.UTF8)
 	f := a.frame(s)
 	s.w, s.h = f.bodyW, f.bodyH
@@ -81,59 +107,250 @@ func newPickScreen(a *App) *pickScreen {
 	return s
 }
 
-func (s *pickScreen) setSnap(Snapshot)          {}
-func (s *pickScreen) setLocals(map[string]bool) {}
-func (s *pickScreen) title() string             { return "Models" }
+func (s *pickScreen) newInput(value string) tui.Input {
+	ph := "Search providers..."
+	if s.mode == pickModels {
+		ph = "Search models..."
+	}
+	if s.opts.UTF8 {
+		ph = strings.TrimSuffix(ph, "...") + "…"
+	}
+	in := tui.NewInput(ph, false, s.th, s.opts.UTF8)
+	in.SetValue(value)
+	return in
+}
+
+func (s *pickScreen) title() string {
+	if s.mode == pickModels {
+		return "Models"
+	}
+	return "Providers"
+}
+
+func (s *pickScreen) crumbs() []string {
+	if s.mode != pickModels {
+		return []string{"Providers"}
+	}
+	return []string{"Providers", s.providerLabel()}
+}
+
 func (s *pickScreen) legend() []string {
-	return []string{"↑↓|move", "↵|choose", "tab|providers", "/|search", "q|quit"}
+	if s.mode == pickModels {
+		return []string{"type|search", "↑↓|move", "↵|choose", "esc|back"}
+	}
+	return []string{"type|search", "↑↓|move", "↵|open", "esc|quit"}
 }
 
 func (s *pickScreen) size() {
+	chrome := 3 // input, blank, list edge
+	s.mtop = 2  // input row plus the blank before the list
+	if s.notice != "" {
+		chrome++
+		s.mtop++
+	}
 	s.in = fit(s.in, s.w-6, 1).(tui.Input)
-	s.list = fit(s.list, s.w, max(s.h-3, 1)).(tui.List)
+	s.list = fit(s.list, s.w, max(s.h-chrome, 1)).(tui.List)
 }
 
 func (s *pickScreen) reload() {
-	if be, ok := s.app.be.(PickBackend); ok {
-		s.rows = be.PickModels()
-		s.stubs = be.PickProviders()
-	}
+	s.rows = append([]PickRow{}, s.app.pickRows...)
+	s.stubs = append([]ProviderStub{}, s.app.pickStubs...)
 	sort.SliceStable(s.rows, func(i, j int) bool { return s.rows[i].Used > s.rows[j].Used })
 	s.rebuild()
 }
 
 func (s *pickScreen) rebuild() {
-	q := strings.TrimSpace(s.in.Value())
+	if s.mode == pickModels {
+		s.list.SetRows(s.modelRows(strings.TrimSpace(s.in.Value())))
+		return
+	}
+	s.list.SetRows(s.providerRows(strings.TrimSpace(s.in.Value())))
+}
+
+func (s *pickScreen) modelRows(q string) []tui.ListRow {
 	var rows []tui.ListRow
-	rows = append(rows, tui.ListRow{Kind: tui.RowHead, Label: "YOUR MODELS"})
+	rows = append(rows, tui.ListRow{Kind: tui.RowHead, Label: "MODELS"})
 	seen := map[string]bool{}
+	matched := 0
 	for _, r := range s.rows {
-		if seen[r.Name] {
+		if r.Prov != s.provider || seen[r.Name] {
 			continue
 		}
 		if q != "" && tui.RankMatch(q, r.Label+" "+r.Name) <= 0 {
 			continue
 		}
 		seen[r.Name] = true
+		matched++
+		label := r.Label
+		if strings.HasPrefix(label, s.provider+"/") {
+			label = strings.TrimPrefix(label, s.provider+"/")
+		}
+		rows = append(rows, tui.ListRow{
+			Kind: tui.RowItem, Label: label, Value: "m:" + r.Name,
+			Note: r.Note, NoteCol: true, Badges: []string{stateBadge(r.State)},
+		})
+	}
+	if matched == 0 {
+		label := "No models found"
+		if s.app.detectCh != nil {
+			label = "Loading models..."
+			if s.opts.UTF8 {
+				label = "Loading models…"
+			}
+		}
+		rows = append(rows, tui.ListRow{Kind: tui.RowDim, Label: label})
+	}
+	return rows
+}
+
+// providerRows groups the browser by what the user can do next: ready first,
+// then free offers, coding plans, paid APIs and local servers. Search keeps
+// the same grouping but removes non-matching rows.
+func (s *pickScreen) providerRows(q string) []tui.ListRow {
+	type group struct {
+		title string
+		kind  string
+	}
+	groups := []group{
+		{"READY", ""},
+		{"FREE", "free"},
+		{"PLANS", "plan"},
+		{"PAID", "paid"},
+		{"LOCAL", "local"},
+	}
+	var rows []tui.ListRow
+	chains := s.chainRows(q)
+	for gi, g := range groups {
+		if gi == 1 && len(chains) > 0 {
+			if len(rows) > 0 {
+				rows = append(rows, tui.ListRow{Kind: tui.RowDim})
+			}
+			rows = append(rows, chains...)
+		}
+		var items []ProviderStub
+		for _, p := range s.stubs {
+			ready := providerReady(p)
+			if g.title == "READY" {
+				if !ready || providerKind(p) == "local" {
+					continue
+				}
+			} else if g.kind == "local" {
+				if providerKind(p) != "local" {
+					continue
+				}
+			} else if ready || providerKind(p) != g.kind {
+				continue
+			}
+			if q != "" && tui.RankMatch(q, providerLabel(p)+" "+p.Name+" "+providerKind(p)+" "+p.Detail) <= 0 {
+				continue
+			}
+			items = append(items, p)
+		}
+		if len(items) == 0 {
+			continue
+		}
+		sort.SliceStable(items, func(i, j int) bool {
+			if items[i].Keyless != items[j].Keyless {
+				return !items[i].Keyless // keyed accounts come before keyless firehoses
+			}
+			return strings.ToLower(providerLabel(items[i])) < strings.ToLower(providerLabel(items[j]))
+		})
+		if len(rows) > 0 {
+			rows = append(rows, tui.ListRow{Kind: tui.RowDim})
+		}
+		rows = append(rows, tui.ListRow{Kind: tui.RowHead, Label: g.title})
+		for _, p := range items {
+			rows = append(rows, tui.ListRow{
+				Kind: tui.RowItem, Label: providerLabel(p), Value: "p:" + p.Name,
+				Badges: providerBadges(p), Note: p.Detail, NoteCol: true,
+			})
+		}
+	}
+	if len(rows) == 0 {
+		rows = append(rows, tui.ListRow{Kind: tui.RowDim, Label: "No providers found"})
+	}
+	return rows
+}
+
+func (s *pickScreen) chainRows(q string) []tui.ListRow {
+	var items []PickRow
+	for _, r := range s.rows {
+		if len(r.Targets) == 0 || chainUsesClaude(r.Targets) {
+			continue
+		}
+		if q != "" && tui.RankMatch(q, r.Label+" "+r.Name) <= 0 {
+			continue
+		}
+		items = append(items, r)
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].Used != items[j].Used {
+			return items[i].Used > items[j].Used
+		}
+		return items[i].Name < items[j].Name
+	})
+	rows := []tui.ListRow{{Kind: tui.RowHead, Label: "SAVED CHAINS"}}
+	for _, r := range items {
 		rows = append(rows, tui.ListRow{
 			Kind: tui.RowItem, Label: r.Label, Value: "m:" + r.Name,
 			Note: r.Note, NoteCol: true, Badges: []string{stateBadge(r.State)},
 		})
 	}
-	if len(rows) == 0 && q != "" {
-		rows = append(rows, tui.ListRow{Kind: tui.RowDim, Label: "No match"})
-	}
-	rows = append(rows, tui.ListRow{Kind: tui.RowDim})
-	rows = append(rows, tui.ListRow{Kind: tui.RowHead, Label: "ADD A PROVIDER"})
-	for _, p := range s.stubs {
-		if q != "" && tui.RankMatch(q, p.Name) <= 0 {
-			continue
+	return rows
+}
+
+func chainUsesClaude(targets []string) bool {
+	for _, target := range targets {
+		if target == ClaudeModel || strings.HasPrefix(target, "claude/") {
+			return true
 		}
-		rows = append(rows, tui.ListRow{
-			Kind: tui.RowItem, Label: p.Name, Value: "p:" + p.Name, Note: p.Kind, NoteCol: true,
-		})
 	}
-	s.list.SetRows(rows)
+	return false
+}
+
+func providerLabel(p ProviderStub) string {
+	if p.Label != "" {
+		return p.Label
+	}
+	return p.Name
+}
+
+func (s *pickScreen) providerLabel() string {
+	for _, p := range s.stubs {
+		if p.Name == s.provider {
+			return providerLabel(p)
+		}
+	}
+	return s.provider
+}
+
+func providerKind(p ProviderStub) string {
+	if p.Kind != "" {
+		return p.Kind
+	}
+	return "paid"
+}
+
+func providerReady(p ProviderStub) bool {
+	return p.Ready || p.HasKey || p.Keyless
+}
+
+func providerBadges(p ProviderStub) []string {
+	b := []string{providerKind(p)}
+	switch {
+	case p.Keyless:
+		b = append(b, "keyless")
+	case providerReady(p):
+		b = append(b, "ready")
+	case p.Auth != "":
+		b = append(b, "sign in")
+	default:
+		b = append(b, "no key")
+	}
+	return b
 }
 
 func stateBadge(st State) string {
@@ -153,6 +370,9 @@ func (s *pickScreen) Init() tea.Cmd { return s.in.Init() }
 
 func (s *pickScreen) View() tea.View {
 	lines := []string{s.in.View().Content}
+	if s.notice != "" {
+		lines = append(lines, s.th.Err.Render(s.notice))
+	}
 	lines = append(lines, "")
 	lines = append(lines, s.list.View().Content)
 	return tea.NewView(strings.Join(lines, "\n"))
@@ -171,7 +391,7 @@ func (s *pickScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return s, nil
 	case statesMsg:
 		for i := range s.rows {
-			if st, ok := v[s.rows[i].Name]; ok {
+			if st, ok := v[s.rows[i].Prov]; ok {
 				s.rows[i].State = st
 			}
 		}
@@ -179,7 +399,34 @@ func (s *pickScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return s, nil
 	case tui.Chosen:
 		return s.choose(v.Value)
+	case tea.KeyPressMsg:
+		switch {
+		case v.Code == 'c' && v.Mod&tea.ModCtrl != 0:
+			return s, tea.Quit
+		case v.Code == tea.KeyEscape:
+			if strings.TrimSpace(s.in.Value()) != "" {
+				s.in.SetValue("")
+				s.notice = ""
+				s.size()
+				s.list.Reset()
+				s.rebuild()
+				return s, nil
+			}
+			if s.mode == pickModels {
+				return s.backToProviders(), nil
+			}
+			return s, tea.Quit
+		}
 	}
+	if v, ok := msg.(tea.MouseClickMsg); ok {
+		mo := tea.Mouse(v)
+		mo.Y -= s.mtop // the input and blank rows are not list rows
+		if mo.Y < 0 {
+			return s, nil
+		}
+		msg = tea.MouseClickMsg(mo)
+	}
+	before := s.in.Value()
 	nm, cmd := s.in.Update(msg)
 	s.in = nm.(tui.Input)
 	nm, cmd2 := s.list.Update(msg)
@@ -187,19 +434,81 @@ func (s *pickScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if cmd2 != nil {
 		return s, cmd2
 	}
+	if s.in.Value() != before {
+		s.notice = ""
+		s.size()
+		s.list.Reset()
+	}
 	s.rebuild()
 	return s, cmd
 }
 
 func (s *pickScreen) choose(value string) (tea.Model, tea.Cmd) {
-	name := strings.TrimPrefix(value, "m:")
 	if strings.HasPrefix(value, "p:") {
-		name = strings.TrimPrefix(value, "p:")
-		if be, ok := s.app.be.(interface{ AddProviderStub(string) error }); ok {
-			_ = be.AddProviderStub(name)
+		return s.openProvider(strings.TrimPrefix(value, "p:"))
+	}
+	name := strings.TrimPrefix(value, "m:")
+	mode, provider, query := s.mode, s.provider, s.in.Value()
+	return s, func() tea.Msg {
+		return pickChainMsg{primary: name, mode: mode, provider: provider, query: query}
+	}
+}
+
+// openProvider either jumps straight to the provider's models (when it is
+// usable) or opens the key form. Choosing a provider is therefore never a
+// dead end, unlike the old catalogue row.
+func (s *pickScreen) openProvider(name string) (tea.Model, tea.Cmd) {
+	var stub ProviderStub
+	for _, p := range s.stubs {
+		if p.Name == name {
+			stub = p
+			break
 		}
-		s.reload()
+	}
+	if stub.Name == "" {
+		stub = ProviderStub{Name: name, Kind: "paid"}
+	}
+	if !providerReady(stub) && stub.Auth != "" {
+		s.notice = "sign in: tsunagi login " + stub.Name
+		s.size()
+		s.rebuild()
 		return s, nil
 	}
-	return s, func() tea.Msg { return pickChainMsg{primary: name} }
+	if providerReady(stub) {
+		s.showProvider(stub.Name)
+		return s, nil
+	}
+	return s, func() tea.Msg {
+		return providerKeyMsg{stub: stub, mode: s.mode, query: s.in.Value()}
+	}
+}
+
+func (s *pickScreen) showProvider(name string) {
+	s.notice = ""
+	s.provider = name
+	s.mode = pickModels
+	s.in = s.newInput("")
+	s.size()
+	s.list.Reset()
+	s.rebuild()
+}
+
+func (s *pickScreen) backToProviders() tea.Model {
+	s.notice = ""
+	s.provider = ""
+	s.mode = pickProviders
+	s.in = s.newInput("")
+	s.size()
+	s.list.Reset()
+	s.rebuild()
+	return s
+}
+
+func (s *pickScreen) restore(mode pickMode, provider, query string) {
+	s.mode = mode
+	s.provider = provider
+	s.in = s.newInput(query)
+	s.size()
+	s.list.Reset()
+	s.rebuild()
 }

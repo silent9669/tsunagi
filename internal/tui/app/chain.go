@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"strings"
 
 	"charm.land/bubbletea/v2"
@@ -9,10 +10,18 @@ import (
 )
 
 // pickChainMsg carries the primary the picker chose into the chain screen.
-type pickChainMsg struct{ primary string }
+type pickChainMsg struct {
+	primary  string
+	mode     pickMode
+	provider string
+	query    string
+}
 
 // chainSavedMsg reports the chain was written; the caller launches.
 type chainSavedMsg struct{ targets []string }
+
+// chainBackMsg returns to the picker without saving.
+type chainBackMsg struct{}
 
 // maxChain is how many targets one launch model may have: the primary plus
 // two fallbacks.
@@ -27,14 +36,29 @@ type chainScreen struct {
 	app  *App
 	w, h int
 
-	in      tui.Input
-	list    tui.List
-	targets []string
-	adding  bool
+	in          tui.Input
+	list        tui.List
+	targets     []string
+	adding      bool
+	err         error
+	sourceCombo string
+	sourceChain []string
 }
 
 func newChainScreen(a *App, primary string) *chainScreen {
-	s := &chainScreen{opts: a.opts, th: a.theme, app: a, targets: []string{primary}}
+	targets := []string{primary}
+	s := &chainScreen{opts: a.opts, th: a.theme, app: a, targets: targets}
+	// A combo row is edited as the chain it already names. This avoids the
+	// self-nesting that used to corrupt configs (free/auto inside free/auto),
+	// while saving an untouched combo still points at the combo itself.
+	for _, row := range a.pickRows {
+		if row.Name == primary && len(row.Targets) > 0 {
+			s.targets = append([]string{}, row.Targets...)
+			s.sourceCombo = primary
+			s.sourceChain = append([]string{}, row.Targets...)
+			break
+		}
+	}
 	ph := "Search a fallback model..."
 	if a.opts.UTF8 {
 		ph = "Search a fallback model…"
@@ -48,21 +72,22 @@ func newChainScreen(a *App, primary string) *chainScreen {
 	return s
 }
 
-func (s *chainScreen) setSnap(Snapshot)          {}
-func (s *chainScreen) setLocals(map[string]bool) {}
-func (s *chainScreen) title() string             { return "Chain" }
+func (s *chainScreen) title() string { return "Chain" }
 
 func (s *chainScreen) legend() []string {
 	if s.adding {
 		return []string{"↑↓|move", "↵|add", "esc|cancel"}
 	}
-	return []string{"a|add fallback", "d|remove", "↵|save and start", "esc|back"}
+	return []string{"a|add fallback", "d|remove", "[ ]|move", "↵|save and start", "esc|back"}
 }
 
 func (s *chainScreen) size() {
-	rows := 1
+	rows := 0
 	if s.adding {
-		rows = 3
+		rows += 2
+	}
+	if s.err != nil {
+		rows += 2
 	}
 	s.in = fit(s.in, s.w-6, 1).(tui.Input)
 	s.list = fit(s.list, s.w, max(s.h-rows, 1)).(tui.List)
@@ -73,6 +98,12 @@ func (s *chainScreen) rebuild() {
 	if s.adding {
 		q := strings.TrimSpace(s.in.Value())
 		for _, r := range s.app.pickRows {
+			if r.Name == ClaudeModel {
+				continue // generic Claude is only meaningful as the primary
+			}
+			if len(r.Targets) > 0 {
+				continue // combos cannot nest inside another chain
+			}
 			if q != "" && tui.RankMatch(q, r.Label+" "+r.Name) <= 0 {
 				continue
 			}
@@ -96,7 +127,7 @@ func (s *chainScreen) rebuild() {
 			role = "fallback " + itoa(i+1)
 		}
 		rows = append(rows, tui.ListRow{
-			Kind: tui.RowItem, Label: itoa(i+1) + "  " + t, Value: "t:" + t,
+			Kind: tui.RowItem, Label: itoa(i+1) + "  " + displayTarget(t), Value: "t:" + t,
 			Note: role, NoteCol: true,
 		})
 	}
@@ -117,6 +148,17 @@ func (s *chainScreen) inChain(name string) bool {
 
 func (s *chainScreen) Init() tea.Cmd { return s.in.Init() }
 
+func (s *chainScreen) listTop() int {
+	top := 0
+	if s.adding {
+		top += 2 // search row and blank
+	}
+	if s.err != nil {
+		top += 2 // error row and blank
+	}
+	return top
+}
+
 func (s *chainScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -126,14 +168,20 @@ func (s *chainScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return s, nil
 	case tui.Chosen:
 		return s.choose(v.Value)
-	case tui.Quit, tui.Skipped:
+	case chainErrMsg:
+		s.err = v.err
+		s.size()
+		s.rebuild()
+		return s, nil
+	case tui.Quit, tui.Skipped, tui.Cancelled:
 		if s.adding {
 			s.adding = false
+			s.err = nil
 			s.size()
 			s.rebuild()
 			return s, nil
 		}
-		return s, func() tea.Msg { return pickChainMsg{primary: ""} }
+		return s, func() tea.Msg { return chainBackMsg{} }
 	}
 	if k, ok := keyOf(msg); ok && !s.adding {
 		switch k {
@@ -141,7 +189,19 @@ func (s *chainScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return s.startAdding(), nil
 		case "d":
 			return s.removeSelected(), nil
+		case "[":
+			return s.moveSelected(-1), nil
+		case "]":
+			return s.moveSelected(1), nil
 		}
+	}
+	if v, ok := msg.(tea.MouseClickMsg); ok {
+		mo := tea.Mouse(v)
+		mo.Y -= s.listTop()
+		if mo.Y < 0 {
+			return s, nil
+		}
+		msg = tea.MouseClickMsg(mo)
 	}
 	if s.adding {
 		// the search box takes the typing, the list takes the arrows and enter
@@ -162,6 +222,7 @@ func (s *chainScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (s *chainScreen) startAdding() tea.Model {
 	s.adding = true
+	s.err = nil
 	s.in.SetValue("")
 	s.size()
 	s.rebuild()
@@ -176,12 +237,43 @@ func (s *chainScreen) removeSelected() tea.Model {
 	name := strings.TrimPrefix(r.Value, "t:")
 	for i, t := range s.targets {
 		if t == name {
+			if i == 0 {
+				return s // the primary is the chain; choose another model instead
+			}
 			s.targets = append(s.targets[:i], s.targets[i+1:]...)
 			break
 		}
 	}
 	s.rebuild()
 	return s
+}
+
+func (s *chainScreen) moveSelected(delta int) tea.Model {
+	r, ok := s.list.Selected()
+	if !ok || !strings.HasPrefix(r.Value, "t:") {
+		return s
+	}
+	name := strings.TrimPrefix(r.Value, "t:")
+	for i, target := range s.targets {
+		if target != name {
+			continue
+		}
+		j := i + delta
+		if j < 0 || j >= len(s.targets) {
+			return s
+		}
+		s.targets[i], s.targets[j] = s.targets[j], s.targets[i]
+		break
+	}
+	s.rebuild()
+	return s
+}
+
+func displayTarget(target string) string {
+	if target == ClaudeModel {
+		return "Claude (your subscription)"
+	}
+	return target
 }
 
 func (s *chainScreen) choose(value string) (tea.Model, tea.Cmd) {
@@ -214,13 +306,18 @@ func (s *chainScreen) addTarget(name string) tea.Model {
 }
 
 func (s *chainScreen) save() (tea.Model, tea.Cmd) {
+	s.err = nil
+	targets := s.targets
+	if s.sourceCombo != "" && slices.Equal(s.targets, s.sourceChain) {
+		targets = []string{s.sourceCombo}
+	}
 	if be, ok := s.app.be.(PickBackend); ok {
-		if err := be.SaveChain(s.targets); err != nil {
+		if err := be.SaveChain(targets); err != nil {
 			return s, func() tea.Msg { return chainErrMsg{err: err} }
 		}
 	}
-	targets := append([]string{}, s.targets...)
-	return s, func() tea.Msg { return chainSavedMsg{targets: targets} }
+	saved := append([]string{}, s.targets...)
+	return s, func() tea.Msg { return chainSavedMsg{targets: saved} }
 }
 
 type chainErrMsg struct{ err error }
@@ -239,10 +336,13 @@ func keyOf(msg tea.Msg) (string, bool) {
 }
 
 func (s *chainScreen) View() tea.View {
-	lines := []string{s.in.View().Content}
-	lines = append(lines, "")
+	var lines []string
+	if s.adding {
+		lines = append(lines, s.in.View().Content, "")
+	}
+	if s.err != nil {
+		lines = append(lines, s.th.Err.Render(s.err.Error()), "")
+	}
 	lines = append(lines, s.list.View().Content)
 	return tea.NewView(strings.Join(lines, "\n"))
 }
-
-// keyOf returns a printable single-character key for shortcut handling.

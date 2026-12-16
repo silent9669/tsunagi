@@ -1,8 +1,8 @@
-◆ tsunagi dev           Models
+◆ tsunagi dev        Providers
 
-  › Search models…
+  › Search providers…
 
     ↑ 1 more
-  ❯   Claude (your subscriptio
-    ↓ 33 more
-  ↑↓ move   ↵ choose
+  ❯   Cerebras
+    ↓ 37 more
+  type search   ↑↓ move

@@ -173,6 +173,12 @@ func Save(path string, def string, user []provider.Provider) error {
 // SetKey rewrites one top-level key of the config file, keeping every other
 // key as it was. A nil value removes the key.
 func SetKey(path, key string, v any) error {
+	return SetKeys(path, map[string]any{key: v})
+}
+
+// SetKeys rewrites several top-level keys in one write, keeping every other
+// key as it was. A nil value removes the key.
+func SetKeys(path string, values map[string]any) error {
 	doc := map[string]json.RawMessage{}
 	if b, err := os.ReadFile(path); err == nil {
 		if err := json.Unmarshal(b, &doc); err != nil {
@@ -181,26 +187,18 @@ func SetKey(path, key string, v any) error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if v == nil {
-		delete(doc, key)
-	} else {
+	for key, v := range values {
+		if v == nil {
+			delete(doc, key)
+			continue
+		}
 		b, err := json.Marshal(v)
 		if err != nil {
 			return err
 		}
 		doc[key] = b
 	}
-	b, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	if err := os.WriteFile(path, append(b, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Chmod(path, 0o600)
+	return writeDoc(path, doc)
 }
 
 // SetCombo writes one named combo into the config file, keeping the others.
@@ -392,9 +390,9 @@ func LoadFrom(path string) (Config, error) {
 	return cfg, nil
 }
 
-// checkComboTarget validates one "provider[@label]/model" combo target. Claude
-// models are not allowed as targets in v1, and a target cannot be another
-// combo (no nesting).
+// checkComboTarget validates one "provider[@label]/model" combo target. A
+// target cannot be another combo (no nesting). "claude/<claude-model>" is
+// the one Claude target: it uses the credential the Claude Code client sent.
 func checkComboTarget(t string, comboNames map[string]bool) error {
 	i := strings.Index(t, "/")
 	if i <= 0 || i == len(t)-1 {
@@ -404,7 +402,14 @@ func checkComboTarget(t string, comboNames map[string]bool) error {
 	if name == "" {
 		return fmt.Errorf("target %q has an empty provider", t)
 	}
-	if strings.HasPrefix(t, "claude-") {
+	if name == "claude" {
+		if strings.Contains(t[:i], "@") {
+			return fmt.Errorf("target %q must not pin an account: Claude uses the client login", t)
+		}
+		if !strings.HasPrefix(t[i+1:], "claude-") {
+			return fmt.Errorf("target %q must name a claude-* model", t)
+		}
+	} else if strings.HasPrefix(t, "claude-") {
 		return fmt.Errorf("target %q must not start with claude-", t)
 	}
 	if comboNames[t] {

@@ -135,6 +135,9 @@ func ReadAll(dir string, since time.Time) []Event {
 	files, _ := filepath.Glob(filepath.Join(dir, "events-*.jsonl"))
 	var out []Event
 	for _, p := range files {
+		if st, err := os.Stat(p); err == nil && st.ModTime().Before(since) {
+			continue // nothing written before the cutoff can contain a newer event
+		}
 		b, err := os.ReadFile(p)
 		if err != nil {
 			continue

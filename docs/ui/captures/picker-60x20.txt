@@ -1,20 +1,20 @@
-◆ tsunagi dev                                         Models
+◆ tsunagi dev                                      Providers
 
-  › Search models…
+  › Search providers…
 
-    YOUR MODELS
-  ❯   Claude (your subscription)   [ready]  default
-      groq/auto                    [ready]  combo, 2…
-      groq/llama-3.3-70b-versatile [ready]
-      groq/gpt-oss-120b            [ready]
-      cerebras/llama3.1-8b         [no key]
+    READY
+  ❯   Cerebras             [paid]  [ready]    https://api…
+      Groq                 [free]  [ready]    private ·…
+      OpenRouter           [free]  [ready]    trains ·…
 
-    ADD A PROVIDER
-      alibaba-coding-plan                   plan
-      cerebras                              paid
-      chatgpt                               paid
-      cohere                                free
-      deepseek                              paid
-    ↓ 22 more
+    SAVED CHAINS
+      groq/auto            [ready]            combo, 2…
 
-  ↑↓ move   ↵ choose   tab providers   / search   q quit
+    FREE
+      Cohere (trial key)   [free]  [no key]   trains ·…
+      Google AI Studio     [free]  [no key]   trains ·…
+      Z.ai API (GLM Flash) [free]  [no key]   private ·…
+
+    ↓ 26 more
+
+  type search   ↑↓ move   ↵ open   esc quit

@@ -115,6 +115,16 @@ func TestAllAccountsLimitedShowsLastUpstreamError(t *testing.T) {
 	}
 }
 
+func TestServerErrorFallsOverToNextAccount(t *testing.T) {
+	up, k := keyedUpstream(t, map[string]int{"k-main": 500}, anthropicSSE)
+	e := twoAccounts(t, up, make(chan events.Event, 8))
+	resp := e.post(t, "/v1/messages", `{"model":"opencode/m"}`, nil)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || k.hits["k-main"] != 1 || k.hits["k-work"] != 1 {
+		t.Fatalf("status %d hits %v", resp.StatusCode, k.hits)
+	}
+}
+
 func TestBadRequestIsNotRetriedOnAnotherAccount(t *testing.T) {
 	up, k := keyedUpstream(t, map[string]int{"k-main": 400}, anthropicSSE)
 	e := twoAccounts(t, up, make(chan events.Event, 8))

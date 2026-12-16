@@ -23,7 +23,27 @@ type doctorRow struct {
 }
 
 // cmdDoctor checks the things a launch depends on and says what to fix.
-func cmdDoctor(t *ui.Term) int {
+// --fix first removes malformed combo targets and dead references from the
+// config, keeping the pre-repair file as config.json.bak.
+func cmdDoctor(t *ui.Term, args []string) int {
+	args, fix := popFlag(args, "--fix")
+	if len(args) != 0 {
+		return fail(t, "usage: tsunagi doctor [--fix]")
+	}
+	if fix {
+		notes, err := config.Repair(config.Path())
+		if err != nil {
+			return fail(t, "%v", err)
+		}
+		if len(notes) == 0 {
+			t.Printf("  %s\n", t.Dim("config already clean"))
+		} else {
+			t.Printf("  %s config repaired (backup: %s)\n", t.Paint(ui.Mint, "[ok]"), config.Path()+".bak")
+			for _, note := range notes {
+				t.Printf("    %s\n", t.Dim(note))
+			}
+		}
+	}
 	bad := 0
 	for _, r := range doctorChecks() {
 		if r.ok {

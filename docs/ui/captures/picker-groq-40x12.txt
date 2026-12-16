@@ -1,12 +1,12 @@
-◆ tsunagi dev                     Models
+◆ tsunagi dev                  Providers
 
   › groq
 
-    YOUR MODELS
-  ❯   groq/auto
-      groq/llama-3.3-70b-versatile
-      groq/gpt-oss-120b
+    READY
+  ❯   Groq      [free]  [ready]
 
-    ↓ 2 more
+    SAVED CHAINS
+      groq/auto [ready]
 
-  ↑↓ move   ↵ choose   tab providers
+
+  type search   ↑↓ move   ↵ open

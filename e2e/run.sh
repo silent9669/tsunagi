@@ -6,8 +6,10 @@ set -eu
 cd "$(dirname "$0")/.."
 go build -o tsunagi .
 T=$PWD/tsunagi
+E2E_HOME=$(mktemp -d)
+export HOME="$E2E_HOME" CLAUDE_CONFIG_DIR="$E2E_HOME/claude"
 python3 e2e/fakegw.py & GW=$!
-trap 'kill $GW 2>/dev/null; TSUNAGI_NO_ANIM=1 $T remove e2e-gw >/dev/null 2>&1 || true' EXIT
+trap 'kill $GW 2>/dev/null; TSUNAGI_NO_ANIM=1 $T remove e2e-gw >/dev/null 2>&1 || true; rm -rf "$E2E_HOME"' EXIT
 sleep 1
 TSUNAGI_NO_ANIM=1 $T add e2e-gw http://127.0.0.1:59997/v1 >/dev/null
 export ANTHROPIC_API_KEY=sk-ant-e2e-placeholder TSUNAGI_NO_ANIM=1

@@ -51,6 +51,21 @@ func Detect(key string) []string {
 	return out
 }
 
+// Known reports whether this table can recognise keys for provider. Custom
+// provider names are deliberately outside it: a user-run gateway may validly
+// accept another provider's key even when its name differs.
+func Known(provider string) bool {
+	if provider == "google" {
+		return true
+	}
+	for _, p := range prefixes {
+		if p.name == provider {
+			return true
+		}
+	}
+	return false
+}
+
 // Check is Detect with the Claude refusal as an error.
 func Check(key string) ([]string, error) {
 	if strings.HasPrefix(strings.TrimSpace(key), "sk-ant-") {

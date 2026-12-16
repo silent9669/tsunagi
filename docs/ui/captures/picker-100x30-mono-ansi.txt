@@ -1,30 +1,30 @@
-[1m◆ tsunagi[0m [2mdev[0m                                                                                 [2mModels
+[1m◆ tsunagi[0m [2mdev[0m                                                                              [2mProviders
 
-[0m  [1m›[0m Search models…                                                                             ▌
+[0m  [1m›[0m Search providers…                                                                          ▌
 
-    [2mYOUR MODELS[0m
-  [1;7m❯ [0m  Claude (your subscription)   [ready]  [2mdefault[0;7m                                               [0m
-      groq/auto                    [ready]  [2mcombo, 2 targets[0m
-      groq/llama-3.3-70b-versatile [ready]
-      groq/gpt-oss-120b            [ready]
-      cerebras/llama3.1-8b         [no key]
+    [2mREADY[0m
+  [1;7m❯ [0m  Cerebras                    [paid]  [ready]    [2mhttps://api.cerebras.ai/v1[0;7m                   [0m
+      Groq                        [free]  [ready]    [2mprivate · per-model request and token caps,…[0m
+      OpenRouter                  [free]  [ready]    [2mtrains · 20 requests/min, 50/day; 1000/day…[0m
 
-    [2mADD A PROVIDER[0m
-      alibaba-coding-plan                   [2mplan[0m
-      cerebras                              [2mpaid[0m
-      chatgpt                               [2mpaid[0m
-      cohere                                [2mfree[0m
-      deepseek                              [2mpaid[0m
-      fireworks                             [2mpaid[0m
-      google                                [2mfree[0m
-      groq                                  [2mfree[0m
-      kimi-code-plan-global                 [2mplan[0m
-      llamacpp                              [2mlocal[0m
-      lmstudio                              [2mlocal[0m
-      minimax                               [2mplan[0m
-      mistral                               [2mpaid[0m
-      moonshot                              [2mpaid[0m
-      ollama                                [2mlocal[0m
-    [2m↓ 12 more[0m
+    [2mSAVED CHAINS[0m
+      groq/auto                   [ready]            [2mcombo, 2 targets[0m
 
-  [1m↑↓[0m [2mmove[0m   [1m↵[0m [2mchoose[0m   [1mtab[0m [2mproviders[0m   [1m/[0m [2msearch[0m   [1mq[0m [2mquit[0m
+    [2mFREE[0m
+      Cohere (trial key)          [free]  [no key]   [2mtrains · 20 requests/min, 1,000…[0m
+      Google AI Studio            [free]  [no key]   [2mtrains · free tier on selected models,…[0m
+      Z.ai API (GLM Flash)        [free]  [no key]   [2mprivate · GLM-4.7-Flash and GLM-4.5-Flash…[0m
+
+    [2mPLANS[0m
+      Alibaba Cloud Coding Plan   [plan]  [no key]   [2m$50/mo (Pro) · 6,000 requests per 5 hours,…[0m
+      Kimi Code                   [plan]  [no key]   [2mincluded in Kimi membership · by membership…[0m
+      MiniMax M Plan (Token Plan) [plan]  [no key]   [2msubscription, see the plan page · shared…[0m
+      Ollama Cloud                [plan]  [no key]   [2mpay as you go; Pro $20/mo with $60 of…[0m
+      OpenCode Go                 [plan]  [no key]   [2m$10/mo Go, $40/mo Go Plus · included usage…[0m
+      Volcengine Ark Coding Plan  [plan]  [no key]   [2mLite and Pro tiers · per-period request quota[0m
+      Z.ai GLM Coding Plan        [plan]  [no key]   [2mfrom $18/mo (Lite, Pro, Max) · 5-hour and…[0m
+
+    [2mPAID[0m
+    [2m↓ 16 more[0m
+
+  [1mtype[0m [2msearch[0m   [1m↑↓[0m [2mmove[0m   [1m↵[0m [2mopen[0m   [1mesc[0m [2mquit[0m

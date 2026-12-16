@@ -53,8 +53,15 @@ func labelOf(account string) string {
 // first. The router calls it per request, so a login in another terminal is
 // picked up without a restart.
 func accountsOf(providerName string) []string {
+	return accountsOfKeyed(providerName, config.Keyed())
+}
+
+// accountsOfKeyed is accountsOf with the key index already loaded. Screens
+// scan hundreds of catalogue providers at once; they use this so startup does
+// not reread and reparse the same small file once per provider.
+func accountsOfKeyed(providerName string, keyed []string) []string {
 	var out []string
-	for _, a := range config.Keyed() {
+	for _, a := range keyed {
 		if baseOf(a) == providerName {
 			out = append(out, a)
 		}
@@ -94,8 +101,12 @@ var hasAccount = func(p provider.Provider, account string) bool {
 
 // ready counts the accounts of p that are stored and usable.
 func ready(p provider.Provider) int {
+	return readyKeyed(p, config.Keyed())
+}
+
+func readyKeyed(p provider.Provider, keyed []string) int {
 	n := 0
-	for _, a := range accountsOf(p.Name) {
+	for _, a := range accountsOfKeyed(p.Name, keyed) {
 		if hasAccount(p, a) && !(p.Untrusted && config.Pin(a) == "") {
 			n++
 		}

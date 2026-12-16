@@ -120,6 +120,9 @@ func cmdLogin(t *ui.Term, args []string) int {
 	if err != nil || key == "" {
 		return fail(t, "no key entered")
 	}
+	if err := checkKeyProvider(p.Name, key); err != nil {
+		return fail(t, "%v", err)
+	}
 	sp := t.Spin("keychain")
 	if err := keychain.Set(account, key); err != nil {
 		sp.Stop(false, err.Error())

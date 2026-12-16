@@ -6,7 +6,7 @@ description: Use when the user asks which model a request will use, wants to pic
 # Models and routing
 
 - `tsunagi route <model> [--tools]` shows which provider/model a name resolves to and why — combos, tiers, circuit state — without sending anything.
-- `tsunagi models <provider>` lists a provider's model names; add `--live` for the provider's own list.
+- `tsunagi models <provider>` lists models suitable for Claude Code; add `--live` for the provider's own list and `--all` to include the rest.
 - Inside a launched session, `/model <provider>/<model>` switches the model for that session.
 - `claude-*` model names always go to the user's own Claude login; other names route by provider.
 - `tsunagi usage` shows token counts and balances per account.

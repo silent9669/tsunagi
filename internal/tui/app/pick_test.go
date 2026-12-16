@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"charm.land/bubbletea/v2"
+
+	"github.com/silent9669/tsunagi/internal/tui"
 )
 
 func pickBackend() *fakeBackend {
@@ -14,9 +16,12 @@ func pickBackend() *fakeBackend {
 		pickRows: []PickRow{
 			{Name: "zai/glm-5.3", Label: "zai/glm-5.3", Prov: "zai", State: StateReady, Used: 3},
 			{Name: "kimi-code/k3.1-pro", Label: "kimi-code/k3.1-pro", Prov: "kimi-code", State: StateNoKey, Used: 2},
-			{Name: "claude-sonnet-5-5", Label: "claude-sonnet-5-5", Prov: "", State: StateReady, Note: "subscription", Used: 1},
 		},
-		pickStubs: []ProviderStub{{Name: "openrouter", Kind: "free"}},
+		pickStubs: []ProviderStub{
+			{Name: "zai", Label: "Z.ai", Kind: "paid", Ready: true},
+			{Name: "kimi-code", Label: "Kimi Code", Kind: "plan"},
+			{Name: "openrouter", Label: "OpenRouter", Kind: "free"},
+		},
 	}
 }
 
@@ -29,41 +34,66 @@ func pickSetup(t *testing.T, be *fakeBackend) (*App, *pickScreen) {
 	return m, p
 }
 
-func TestPickListsModelsAndProviders(t *testing.T) {
+func TestPickStartsWithProvidersNotAnthropic(t *testing.T) {
 	_, p := pickSetup(t, pickBackend())
+	if p.mode != pickProviders {
+		t.Fatalf("initial mode = %v, want providers", p.mode)
+	}
 	v := viewText(p)
-	for _, want := range []string{"zai/glm-5.3", "kimi-code/k3.1-pro", "claude-sonnet-5-5", "ADD A PROVIDER", "openrouter", "ready", "no key"} {
+	for _, want := range []string{"READY", "Z.ai", "Kimi Code", "OpenRouter", "ready", "no key"} {
 		if !strings.Contains(v, want) {
-			t.Fatalf("picker missing %q:\n%s", want, v)
+			t.Fatalf("provider picker missing %q:\n%s", want, v)
+		}
+	}
+	for _, unwanted := range []string{"Claude (your subscription)", "zai/glm-5.3", "kimi-code/k3.1-pro"} {
+		if strings.Contains(v, unwanted) {
+			t.Fatalf("provider-first picker shows %q:\n%s", unwanted, v)
 		}
 	}
 }
 
-func TestPickSearchFiltersToProvider(t *testing.T) {
+func TestPickSearchFiltersProviders(t *testing.T) {
 	_, p := pickSetup(t, pickBackend())
 	p.in.SetValue("kimi")
 	p.rebuild()
 	v := viewText(p)
-	if !strings.Contains(v, "kimi-code/k3.1-pro") || strings.Contains(v, "zai/glm-5.3") {
-		t.Fatalf("search did not filter:\n%s", v)
+	if !strings.Contains(v, "Kimi Code") || strings.Contains(v, "Z.ai") {
+		t.Fatalf("search did not filter providers:\n%s", v)
 	}
 }
 
-func TestPickMostRecentlyUsedFirst(t *testing.T) {
-	_, p := pickSetup(t, pickBackend())
+func TestPickReadyProviderThenModel(t *testing.T) {
+	m, _ := pickSetup(t, pickBackend())
+	send(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	p := m.scr.(*pickScreen)
+	if p.mode != pickModels || p.provider != "zai" {
+		t.Fatalf("provider choice mode/provider = %v/%q", p.mode, p.provider)
+	}
 	first, _ := p.list.Selected()
 	if first.Value != "m:zai/glm-5.3" {
-		t.Fatalf("expected most-recently-used first, got %q", first.Value)
+		t.Fatalf("first zai model = %q", first.Value)
+	}
+	if strings.Contains(viewText(p), "zai/glm-5.3") {
+		t.Fatalf("provider-scoped list repeats the provider prefix:\n%s", viewText(p))
+	}
+	if got := strings.Join(p.crumbs(), " › "); got != "Providers › Z.ai" {
+		t.Fatalf("crumbs = %q", got)
+	}
+	send(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if _, ok := m.scr.(*chainScreen); !ok {
+		t.Fatalf("model enter did not open the chain screen, got %T", m.scr)
 	}
 }
 
-func TestPickChooseOpensChain(t *testing.T) {
-	m, p := pickSetup(t, pickBackend())
-	send(m, tea.KeyPressMsg{Code: tea.KeyEnter})
-	if _, ok := m.scr.(*chainScreen); !ok {
-		t.Fatalf("enter did not open the chain screen, got %T", m.scr)
+func TestPickMostRecentlyUsedFirstWithinProvider(t *testing.T) {
+	be := pickBackend()
+	be.pickRows = append(be.pickRows, PickRow{Name: "zai/glm-5.4", Label: "zai/glm-5.4", Prov: "zai", State: StateReady, Used: 4})
+	_, p := pickSetup(t, be)
+	p.showProvider("zai")
+	first, _ := p.list.Selected()
+	if first.Value != "m:zai/glm-5.4" {
+		t.Fatalf("expected most-recently-used first, got %q", first.Value)
 	}
-	_ = p
 }
 
 func TestChainAddTargetAndSave(t *testing.T) {
@@ -131,5 +161,409 @@ func TestChainSaveErrorStays(t *testing.T) {
 	send(m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.Action() == Start {
 		t.Fatal("a failed save must not launch")
+	}
+}
+
+func TestPickProvidersAreGrouped(t *testing.T) {
+	be := pickBackend()
+	be.pickStubs = []ProviderStub{
+		{Name: "groq", Label: "Groq", Kind: "free", Ready: true, Detail: "private · fast"},
+		{Name: "openrouter", Label: "OpenRouter", Kind: "free", Detail: "trains · 50/day"},
+		{Name: "zai", Label: "Z.ai", Kind: "plan", Detail: "$18/mo"},
+		{Name: "ollama", Label: "Ollama", Kind: "local", Ready: true, Detail: "http://localhost:11434/v1"},
+	}
+	_, p := pickSetup(t, be)
+	v := viewText(p)
+	for _, want := range []string{"READY", "FREE", "PLANS", "LOCAL", "OpenRouter", "$18/mo"} {
+		if !strings.Contains(v, want) {
+			t.Fatalf("provider browser missing %q:\n%s", want, v)
+		}
+	}
+}
+
+func TestPickProviderWithoutKeyOpensKeyFormAndSaves(t *testing.T) {
+	be := pickBackend()
+	be.pickStubs = []ProviderStub{{Name: "openrouter", Label: "OpenRouter", Kind: "free", Detail: "50/day"}}
+	m, _ := pickSetup(t, be)
+	send(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if _, ok := m.scr.(*keyScreen); !ok {
+		t.Fatalf("provider enter did not open key form, got %T", m.scr)
+	}
+	if strings.Contains(viewText(m.scr), "or-") {
+		t.Fatal("key form leaked a key before one was typed")
+	}
+	typeIn(m, "or-test-key")
+	if strings.Contains(viewText(m.scr), "or-test-key") {
+		t.Fatal("key form echoed the secret")
+	}
+	send(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if be.saved["openrouter"] != "or-test-key" {
+		t.Fatalf("saved keys = %+v", be.saved)
+	}
+	p, ok := m.scr.(*pickScreen)
+	if !ok {
+		t.Fatalf("save did not return to picker, got %T", m.scr)
+	}
+	if p.mode != pickModels || p.provider != "openrouter" || p.in.Value() != "" {
+		t.Fatalf("post-save mode/provider/query = %v/%q/%q", p.mode, p.provider, p.in.Value())
+	}
+}
+
+func TestPickReadyProviderJumpsToItsModels(t *testing.T) {
+	be := pickBackend()
+	be.pickStubs = []ProviderStub{{Name: "groq", Label: "Groq", Kind: "free", Ready: true}}
+	m, _ := pickSetup(t, be)
+	send(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	p, ok := m.scr.(*pickScreen)
+	if !ok {
+		t.Fatalf("ready provider left picker, got %T", m.scr)
+	}
+	if p.mode != pickModels || p.provider != "groq" || p.in.Value() != "" {
+		t.Fatalf("mode/provider/query = %v/%q/%q", p.mode, p.provider, p.in.Value())
+	}
+}
+
+func TestPickEscapeClearsSearchThenQuits(t *testing.T) {
+	m, p := pickSetup(t, pickBackend())
+	typeIn(m, "zai")
+	if p.in.Value() != "zai" {
+		t.Fatalf("query = %q", p.in.Value())
+	}
+	esc(m)
+	if p.in.Value() != "" {
+		t.Fatalf("escape did not clear search, query = %q", p.in.Value())
+	}
+	if m.Action() == Quit {
+		t.Fatal("first escape quit instead of clearing search")
+	}
+	esc(m)
+	if m.Action() != Quit {
+		t.Fatalf("second escape action = %v, want Quit", m.Action())
+	}
+}
+
+func TestChainCannotRemovePrimary(t *testing.T) {
+	m := newTestApp(t, pickBackend(), false)
+	c := newChainScreen(m, "zai/glm-5.3")
+	c.rebuild()
+	c.list.Select("t:zai/glm-5.3")
+	c.removeSelected()
+	if len(c.targets) != 1 || c.targets[0] != "zai/glm-5.3" {
+		t.Fatalf("primary was removed: %v", c.targets)
+	}
+}
+
+func TestChainEscapeReturnsToPicker(t *testing.T) {
+	m := newTestApp(t, pickBackend(), false)
+	m.setScreen(newChainScreen(m, "zai/glm-5.3"))
+	esc(m)
+	if _, ok := m.scr.(*pickScreen); !ok {
+		t.Fatalf("escape did not return to picker, got %T", m.scr)
+	}
+}
+
+func TestChainSaveErrorIsVisible(t *testing.T) {
+	be := pickBackend()
+	be.chainErr = errors.New("config is read-only")
+	m := newTestApp(t, be, false)
+	m.setScreen(newChainScreen(m, "zai/glm-5.3"))
+	send(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	c := m.scr.(*chainScreen)
+	if c.err == nil || !strings.Contains(viewText(c), "config is read-only") {
+		t.Fatalf("save error not visible: err=%v\n%s", c.err, viewText(c))
+	}
+}
+
+func TestChainReordersTargets(t *testing.T) {
+	m := newTestApp(t, pickBackend(), false)
+	c := newChainScreen(m, "a/1")
+	c.targets = []string{"a/1", "b/2", "c/3"}
+	c.rebuild()
+	c.list.Select("t:c/3")
+	m.setScreen(c)
+	send(m, tea.KeyPressMsg{Code: '[', Text: "["})
+	got := strings.Join(c.targets, ",")
+	if got != "a/1,c/3,b/2" {
+		t.Fatalf("targets after move = %s", got)
+	}
+}
+
+func TestChainDoesNotOfferGenericClaudeAsFallback(t *testing.T) {
+	be := pickBackend()
+	be.pickRows = append(be.pickRows, PickRow{Name: ClaudeModel, Label: "Claude (your subscription)", State: StateReady})
+	m := newTestApp(t, be, false)
+	m.pickRows = be.pickRows
+	c := newChainScreen(m, "zai/glm-5.3")
+	m.setScreen(c)
+	c = c.startAdding().(*chainScreen)
+	for _, row := range c.list.Rows {
+		if row.Value == "f:"+ClaudeModel {
+			t.Fatalf("generic Claude offered as fallback:\n%s", viewText(c))
+		}
+	}
+}
+
+func TestCardEnterSkipsTheHold(t *testing.T) {
+	m := newTestApp(t, pickBackend(), false)
+	card := newCardScreen(m)
+	m.scr = card
+	_, cmd := card.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if cmd == nil {
+		t.Fatal("enter did not finish the card")
+	}
+	if _, ok := cmd().(cardDoneMsg); !ok {
+		t.Fatalf("enter command = %T, want cardDoneMsg", cmd())
+	}
+}
+
+func TestMergeDetectedRowsAddsLiveModelsOnce(t *testing.T) {
+	rows := []PickRow{{Name: "groq/a", Label: "groq/a", Prov: "groq", State: StateReady, Used: 10}}
+	got := mergeDetectedRows(rows, map[string][]string{"groq": {"a", "b"}, "localtest": {"tiny"}}, map[string]State{"localtest": StateFree})
+	var names []string
+	for _, r := range got {
+		names = append(names, r.Name)
+		if r.Name == "localtest/tiny" && r.State != StateFree {
+			t.Fatalf("live row state = %v", r.State)
+		}
+	}
+	joined := strings.Join(names, ",")
+	for _, want := range []string{"groq/a", "groq/b", "localtest/tiny"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("merged rows lack %s: %s", want, joined)
+		}
+	}
+	count := 0
+	for _, r := range got {
+		if r.Name == "groq/a" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("catalogue row duplicated: %s", joined)
+	}
+}
+
+func TestStateRefreshUsesProviderKey(t *testing.T) {
+	_, p := pickSetup(t, pickBackend())
+	p.Update(statesMsg{"zai": StateOutOfQuota})
+	for _, row := range p.rows {
+		if row.Name == "zai/glm-5.3" && row.State != StateOutOfQuota {
+			t.Fatalf("state refresh did not reach model row: %+v", row)
+		}
+	}
+}
+
+func TestChainExpandsAComboInsteadOfNestingIt(t *testing.T) {
+	be := pickBackend()
+	be.pickRows = append(be.pickRows, PickRow{
+		Name: "free/auto", Label: "free/auto", State: StateReady,
+		Targets: []string{"groq/llama", "google/gemini"},
+	})
+	m := newTestApp(t, be, false)
+	m.pickRows = be.pickRows
+	c := newChainScreen(m, "free/auto")
+	if got := strings.Join(c.targets, ","); got != "groq/llama,google/gemini" {
+		t.Fatalf("expanded targets = %s", got)
+	}
+	// Saving the untouched expansion keeps using the original combo name.
+	m.setScreen(c)
+	send(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if got := strings.Join(be.chain, ","); got != "free/auto" {
+		t.Fatalf("untouched combo saved as %s", got)
+	}
+}
+
+func TestChainChangedComboSavesFlattenedTargets(t *testing.T) {
+	be := pickBackend()
+	be.pickRows = append(be.pickRows, PickRow{
+		Name: "free/auto", Label: "free/auto", State: StateReady,
+		Targets: []string{"groq/llama", "google/gemini"},
+	})
+	m := newTestApp(t, be, false)
+	m.pickRows = be.pickRows
+	c := newChainScreen(m, "free/auto")
+	c.targets = append(c.targets[:1], c.targets[2:]...) // remove google/gemini
+	m.setScreen(c)
+	send(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	if got := strings.Join(be.chain, ","); got != "groq/llama" {
+		t.Fatalf("changed combo saved as %s", got)
+	}
+}
+
+func TestProviderBrowserHasNoLeadingBlankWhenNothingIsReady(t *testing.T) {
+	be := pickBackend()
+	be.pickStubs = []ProviderStub{{Name: "openrouter", Label: "OpenRouter", Kind: "free"}}
+	_, p := pickSetup(t, be)
+	if len(p.list.Rows) > 0 && p.list.Rows[0].Kind == tui.RowDim {
+		t.Fatalf("provider browser starts with a separator:\n%s", viewText(p))
+	}
+}
+
+func TestAuthProviderDoesNotOpenKeyForm(t *testing.T) {
+	be := pickBackend()
+	be.pickStubs = []ProviderStub{{Name: "chatgpt", Label: "ChatGPT", Kind: "paid", Auth: "chatgpt"}}
+	m, _ := pickSetup(t, be)
+	send(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	p, ok := m.scr.(*pickScreen)
+	if !ok {
+		t.Fatalf("auth provider left picker, got %T", m.scr)
+	}
+	if !strings.Contains(viewText(p), "tsunagi login chatgpt") {
+		t.Fatalf("sign-in guidance missing:\n%s", viewText(p))
+	}
+	if !strings.Contains(viewText(p), "sign in") {
+		t.Fatalf("sign-in badge missing:\n%s", viewText(p))
+	}
+}
+
+func TestCatalogReloadKeepsDetectedLiveRows(t *testing.T) {
+	be := pickBackend()
+	be.pickRows = nil
+	m := newTestApp(t, be, false)
+	send(m, modelsDetectedMsg{"groq": {"live-model"}})
+	if len(m.pickRows) != 1 {
+		t.Fatalf("detected rows = %+v", m.pickRows)
+	}
+	send(m, catalogSyncMsg{})
+	if len(m.pickRows) != 1 || m.pickRows[0].Name != "groq/live-model" {
+		t.Fatalf("catalog reload dropped live rows: %+v", m.pickRows)
+	}
+}
+
+func TestMouseClickAccountsForPickerChrome(t *testing.T) {
+	be := pickBackend()
+	m := newTestApp(t, be, false)
+	f := m.frame(m.scr)
+	ps := m.scr.(*pickScreen)
+	if ps.mtop != 2 {
+		t.Fatalf("list top = %d", ps.mtop)
+	}
+	send(m, tea.MouseClickMsg{X: f.indent + 3, Y: f.headerRows + ps.mtop + 1, Button: tea.MouseLeft})
+	ps = m.scr.(*pickScreen)
+	if ps.mode != pickModels {
+		t.Fatalf("click on first provider did not open models, mode %v", ps.mode)
+	}
+	send(m, tea.MouseClickMsg{X: f.indent + 3, Y: f.headerRows + ps.mtop + 1, Button: tea.MouseLeft})
+	if _, ok := m.scr.(*chainScreen); !ok {
+		t.Fatalf("click on first model did not open chain, got %T", m.scr)
+	}
+}
+
+func TestMouseClickAboveListDoesNotChooseARow(t *testing.T) {
+	be := pickBackend()
+	m := newTestApp(t, be, false)
+	f := m.frame(m.scr)
+	send(m, tea.MouseClickMsg{X: f.indent + 3, Y: f.headerRows, Button: tea.MouseLeft})
+	if _, ok := m.scr.(*pickScreen); !ok {
+		t.Fatalf("click on search opened another screen, got %T", m.scr)
+	}
+}
+
+func TestCardChainUsesASCIIArrowInPlainMode(t *testing.T) {
+	c := &cardScreen{opts: tui.Options{UTF8: false}, targets: []string{"groq/a", "groq/b"}}
+	if strings.Contains(c.View().Content, "→") {
+		t.Fatalf("ASCII mode kept unicode arrow: %q", c.View().Content)
+	}
+	if !strings.Contains(c.View().Content, " -> ") {
+		t.Fatalf("ASCII arrow missing: %q", c.View().Content)
+	}
+}
+
+func TestSavedChainsDoNotOutrankReadyProviders(t *testing.T) {
+	be := pickBackend()
+	be.pickRows = append(be.pickRows, PickRow{
+		Name: "zai/auto", Label: "zai/auto", State: StateReady,
+		Targets: []string{"zai/glm-5.3", "kimi-code/k3.1-pro"}, Used: 99,
+	})
+	_, p := pickSetup(t, be)
+	first, _ := p.list.Selected()
+	if first.Value != "p:zai" {
+		t.Fatalf("first row = %q, want ready provider before saved chain", first.Value)
+	}
+	v := viewText(p)
+	if strings.Index(v, "READY") > strings.Index(v, "SAVED CHAINS") {
+		t.Fatalf("saved chains appear before ready providers:\n%s", v)
+	}
+}
+
+func TestEscapeReturnsFromModelsToProviders(t *testing.T) {
+	m, _ := pickSetup(t, pickBackend())
+	enter(m)
+	if m.scr.(*pickScreen).mode != pickModels {
+		t.Fatal("provider did not open models")
+	}
+	esc(m)
+	p := m.scr.(*pickScreen)
+	if p.mode != pickProviders || p.provider != "" {
+		t.Fatalf("escape mode/provider = %v/%q", p.mode, p.provider)
+	}
+	if m.Action() == Quit {
+		t.Fatal("escape from models quit instead of going back")
+	}
+}
+
+func TestChainBackRestoresTheModelSearch(t *testing.T) {
+	m, _ := pickSetup(t, pickBackend())
+	enter(m) // zai provider
+	typeIn(m, "glm")
+	enter(m) // zai/glm-5.3 model
+	if _, ok := m.scr.(*chainScreen); !ok {
+		t.Fatalf("model did not open chain, got %T", m.scr)
+	}
+	esc(m)
+	p, ok := m.scr.(*pickScreen)
+	if !ok {
+		t.Fatalf("chain escape did not return to picker, got %T", m.scr)
+	}
+	if p.mode != pickModels || p.provider != "zai" || p.in.Value() != "glm" {
+		t.Fatalf("restored mode/provider/query = %v/%q/%q", p.mode, p.provider, p.in.Value())
+	}
+}
+
+func TestReadyProvidersSortBeforeKeylessProviders(t *testing.T) {
+	be := pickBackend()
+	be.pickStubs = []ProviderStub{
+		{Name: "kilo", Label: "Kilo", Kind: "free", Keyless: true, Ready: true},
+		{Name: "mistral", Label: "Mistral", Kind: "paid", Ready: true},
+	}
+	_, p := pickSetup(t, be)
+	first, _ := p.list.Selected()
+	if first.Value != "p:mistral" {
+		t.Fatalf("first ready provider = %q, want keyed provider first", first.Value)
+	}
+}
+
+func TestChainsUsingClaudeAreNotOffered(t *testing.T) {
+	be := pickBackend()
+	be.pickRows = append(be.pickRows,
+		PickRow{Name: "mixed/auto", Label: "mixed/auto", State: StateReady, Targets: []string{"groq/a", "claude/claude-sonnet-4-5"}},
+		PickRow{Name: "plain/auto", Label: "plain/auto", State: StateReady, Targets: []string{"groq/a", "zai/glm-5.3"}},
+	)
+	_, p := pickSetup(t, be)
+	v := viewText(p)
+	if strings.Contains(v, "mixed/auto") {
+		t.Fatalf("chain using Claude offered:\n%s", v)
+	}
+	if !strings.Contains(v, "plain/auto") {
+		t.Fatalf("non-Claude chain missing:\n%s", v)
+	}
+}
+
+func TestKeyCancelRestoresProviderSearch(t *testing.T) {
+	be := pickBackend()
+	be.pickStubs = []ProviderStub{{Name: "openrouter", Label: "OpenRouter", Kind: "free"}}
+	m, _ := pickSetup(t, be)
+	typeIn(m, "openrouter")
+	enter(m)
+	if _, ok := m.scr.(*keyScreen); !ok {
+		t.Fatalf("provider did not open key form, got %T", m.scr)
+	}
+	esc(m)
+	p, ok := m.scr.(*pickScreen)
+	if !ok {
+		t.Fatalf("cancel did not return to picker, got %T", m.scr)
+	}
+	if p.mode != pickProviders || p.in.Value() != "openrouter" {
+		t.Fatalf("restored mode/query = %v/%q", p.mode, p.in.Value())
 	}
 }

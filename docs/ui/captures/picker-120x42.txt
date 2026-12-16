@@ -1,42 +1,42 @@
-◆ tsunagi dev                                                                                                     Models
+◆ tsunagi dev                                                                                                  Providers
 
-      › Search models…
+      › Search providers…
 
-        YOUR MODELS
-      ❯   Claude (your subscription)   [ready]  default
-          groq/auto                    [ready]  combo, 2 targets
-          groq/llama-3.3-70b-versatile [ready]
-          groq/gpt-oss-120b            [ready]
-          cerebras/llama3.1-8b         [no key]
+        READY
+      ❯   Cerebras                    [paid]  [ready]    https://api.cerebras.ai/v1
+          Groq                        [free]  [ready]    private · per-model request and token caps, see the…
+          OpenRouter                  [free]  [ready]    trains · 20 requests/min, 50/day; 1000/day after $10 of…
 
-        ADD A PROVIDER
-          alibaba-coding-plan                   plan
-          cerebras                              paid
-          chatgpt                               paid
-          cohere                                free
-          deepseek                              paid
-          fireworks                             paid
-          google                                free
-          groq                                  free
-          kimi-code-plan-global                 plan
-          llamacpp                              local
-          lmstudio                              local
-          minimax                               plan
-          mistral                               paid
-          moonshot                              paid
-          ollama                                local
-          ollama-cloud                          plan
-          openai                                paid
-          opencode                              paid
-          opencode-go                           plan
-          openrouter                            free
-          qwen                                  paid
-          together                              paid
-          vllm                                  local
-          volcengine-coding-plan                plan
-          xai                                   paid
-          zai                                   plan
-          zai-api                               free
+        SAVED CHAINS
+          groq/auto                   [ready]            combo, 2 targets
 
+        FREE
+          Cohere (trial key)          [free]  [no key]   trains · 20 requests/min, 1,000 calls/month; trial keys…
+          Google AI Studio            [free]  [no key]   trains · free tier on selected models, flagship models…
+          Z.ai API (GLM Flash)        [free]  [no key]   private · GLM-4.7-Flash and GLM-4.5-Flash only; other…
 
-      ↑↓ move   ↵ choose   tab providers   / search   q quit
+        PLANS
+          Alibaba Cloud Coding Plan   [plan]  [no key]   $50/mo (Pro) · 6,000 requests per 5 hours, 45,000 per…
+          Kimi Code                   [plan]  [no key]   included in Kimi membership · by membership tier
+          MiniMax M Plan (Token Plan) [plan]  [no key]   subscription, see the plan page · shared monthly quota
+          Ollama Cloud                [plan]  [no key]   pay as you go; Pro $20/mo with $60 of credits, Max…
+          OpenCode Go                 [plan]  [no key]   $10/mo Go, $40/mo Go Plus · included usage on open…
+          Volcengine Ark Coding Plan  [plan]  [no key]   Lite and Pro tiers · per-period request quota
+          Z.ai GLM Coding Plan        [plan]  [no key]   from $18/mo (Lite, Pro, Max) · 5-hour and weekly credit…
+
+        PAID
+          ChatGPT                     [paid]  [sign in]  https://api.openai.com/v1
+          DeepSeek                    [paid]  [no key]   https://api.deepseek.com/anthropic
+          Fireworks                   [paid]  [no key]   https://api.fireworks.ai/inference
+          Mistral                     [paid]  [no key]   https://api.mistral.ai/v1
+          Moonshot                    [paid]  [no key]   https://api.moonshot.ai/anthropic
+          OpenAI                      [paid]  [no key]   https://api.openai.com/v1
+          opencode                    [paid]  [no key]   https://opencode.ai/inference/anthropic
+          Qwen                        [paid]  [no key]   https://dashscope-intl.aliyuncs.com/apps/anthropic
+          Together                    [paid]  [no key]   https://api.together.xyz/v1
+          xAI                         [paid]  [no key]   https://api.x.ai/v1
+
+        LOCAL
+        ↓ 4 more
+
+      type search   ↑↓ move   ↵ open   esc quit

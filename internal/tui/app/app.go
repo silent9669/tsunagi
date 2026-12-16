@@ -1,10 +1,11 @@
-// Package app is the tsunagi interactive shell: pick a model, order its
-// fallbacks, start Claude Code on it. It talks to the rest of tsunagi only
+// Package app is the tsunagi interactive shell: pick a provider and model,
+// order its fallbacks, start Claude Code on it. It talks to the rest of tsunagi only
 // through Backend, so tests can drive it with a fake.
 package app
 
 import (
 	"context"
+	"sort"
 	"time"
 
 	"charm.land/bubbletea/v2"
@@ -37,9 +38,17 @@ type Backend interface {
 	Status() []StatusRow
 	// SaveKey stores a provider's key; name is the provider, key its secret.
 	SaveKey(provider, account, key string) error
-	// ProbeLocals reports which local providers answer, once, in the
-	// background. A nil channel means "no probe".
-	ProbeLocals(ctx context.Context) <-chan map[string]bool
+}
+
+// DiscoveryBackend is optional background model discovery. Package main
+// implements it; tests can omit it and no channels are started.
+type DiscoveryBackend interface {
+	// SyncCatalog refreshes the provider catalogue when stale. Nil means no
+	// sync is needed.
+	SyncCatalog(ctx context.Context) <-chan error
+	// DetectModels probes usable providers whose models the catalogue does
+	// not know. Nil means there is nothing to probe.
+	DetectModels(ctx context.Context) <-chan map[string][]string
 }
 
 // StatusRow is one setup check.
@@ -63,35 +72,39 @@ var Version = "dev"
 
 // App is the root model.
 type App struct {
-	opts     tui.Options
-	theme    tui.Theme
-	be       Backend
-	snap     Snapshot
-	scr      tea.Model
-	phase    float64
-	action   Action
-	targets  []string  // chain the picker saved; the head is the launch model
-	pickRows []PickRow // every launchable model, shared with the chain's add stage
-	seaKey   string
-	seaLines []string
-	locals   map[string]bool
-	localCh  <-chan map[string]bool
+	opts         tui.Options
+	theme        tui.Theme
+	be           Backend
+	snap         Snapshot
+	scr          tea.Model
+	phase        float64
+	action       Action
+	targets      []string       // chain the picker saved; the head is the launch model
+	pickRows     []PickRow      // every launchable model, shared with the chain's add stage
+	pickStubs    []ProviderStub // provider browser rows, loaded once with the models
+	seaKey       string
+	seaLines     []string
+	catalogCh    <-chan error
+	detectCh     <-chan map[string][]string
+	detected     map[string][]string
+	pickMode     pickMode
+	pickProvider string
+	pickQuery    string
 }
 
-// New builds the app on the model picker.
+// New builds the app on the provider picker.
 func New(o tui.Options, be Backend, firstRun bool) (*App, error) {
 	th, err := o.ThemeOr()
 	if err != nil {
 		return nil, err
 	}
 	a := &App{opts: o, theme: th, be: be}
-	a.refresh()
-	if ch := be.ProbeLocals(context.Background()); ch != nil {
-		a.localCh = ch
-	}
 	if be, ok := be.(PickBackend); ok {
 		a.pickRows = be.PickModels()
+		a.pickStubs = be.PickProviders()
 	}
+	a.startCatalogSync()
+	a.startDetection()
 	a.setScreen(newPickScreen(a))
 	return a, nil
 }
@@ -112,10 +125,62 @@ func (a *App) Init() tea.Cmd {
 			cmds = append(cmds, c)
 		}
 	}
+	if a.catalogCh != nil {
+		cmds = append(cmds, waitCatalog(a.catalogCh))
+	}
+	if a.detectCh != nil {
+		cmds = append(cmds, waitDetected(a.detectCh))
+	}
 	if a.opts.Anim {
 		cmds = append(cmds, a.tickCmd())
 	}
 	return tea.Batch(cmds...)
+}
+
+// catalogSyncMsg reports the background catalogue refresh. A nil error means
+// new provider and model data is ready to read.
+type catalogSyncMsg struct{ err error }
+
+// modelsDetectedMsg carries live provider -> model discoveries.
+type modelsDetectedMsg map[string][]string
+
+func waitCatalog(ch <-chan error) tea.Cmd {
+	return func() tea.Msg {
+		err, ok := <-ch
+		if !ok {
+			return nil
+		}
+		return catalogSyncMsg{err: err}
+	}
+}
+
+func waitDetected(ch <-chan map[string][]string) tea.Cmd {
+	return func() tea.Msg {
+		models, ok := <-ch
+		if !ok {
+			return nil
+		}
+		return modelsDetectedMsg(models)
+	}
+}
+
+func (a *App) startCatalogSync() {
+	if a.catalogCh != nil {
+		return
+	}
+	if be, ok := a.be.(DiscoveryBackend); ok {
+		a.catalogCh = be.SyncCatalog(context.Background())
+	}
+}
+
+func (a *App) startDetection() bool {
+	if a.detectCh != nil {
+		return false
+	}
+	if be, ok := a.be.(DiscoveryBackend); ok {
+		a.detectCh = be.DetectModels(context.Background())
+	}
+	return a.detectCh != nil
 }
 
 func (a *App) tickCmd() tea.Cmd {
@@ -125,7 +190,6 @@ func (a *App) tickCmd() tea.Cmd {
 const artTickDur = 83 * time.Millisecond
 
 type tickMsg struct{}
-type localsMsg map[string]bool
 
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
@@ -148,35 +212,57 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.opts.Anim {
 			return a, a.tickCmd()
 		}
-	case localsMsg:
-		a.locals = msg.(localsMsg)
+	case catalogSyncMsg:
+		a.catalogCh = nil
+		if v.err == nil {
+			a.reloadPicks()
+		}
+		return a, nil
+	case modelsDetectedMsg:
+		a.detectCh = nil
+		a.mergeDetected(map[string][]string(v))
+		return a, nil
 	case pickChainMsg:
+		a.pickMode = v.mode
+		a.pickProvider = v.provider
+		a.pickQuery = v.query
 		return a, a.setScreen(newChainScreen(a, v.primary))
+	case providerKeyMsg:
+		return a, a.setScreen(newKeyScreen(a, v.stub, v.mode, v.query))
+	case keyDoneMsg:
+		if v.saved {
+			a.reloadPicks() // catalogue rows for the newly keyed provider appear immediately
+		}
+		ps := newPickScreen(a)
+		if v.saved {
+			ps.showProvider(v.provider)
+		} else {
+			ps.restore(v.mode, "", v.query)
+		}
+		cmd := a.setScreen(ps)
+		if v.saved && a.startDetection() {
+			cmd = tea.Batch(cmd, waitDetected(a.detectCh))
+		}
+		return a, cmd
 	case chainSavedMsg:
+		a.refresh() // the card shows the current provider readiness chips
 		a.targets = v.targets
 		a.action = Start
 		return a, a.setScreen(newCardScreen(a))
+	case chainBackMsg:
+		ps := newPickScreen(a)
+		ps.restore(a.pickMode, a.pickProvider, a.pickQuery)
+		return a, a.setScreen(ps)
 	case cardDoneMsg:
 		if _, ok := a.scr.(*cardScreen); !ok {
 			return a, nil
 		}
 		return a, tea.Quit
-	case chainErrMsg:
-		return a, nil
 	case tea.QuitMsg:
 		if a.action == None {
 			a.action = Quit
 		}
 		return a, tea.Quit
-	}
-	if a.localCh != nil {
-		select {
-		case v := <-a.localCh:
-			a.localCh = nil
-			a.locals = v
-			a.refresh()
-		default:
-		}
 	}
 	if a.scr == nil {
 		return a, nil
@@ -186,10 +272,77 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return a, cmd
 }
 
-// screenModel is implemented by screens that need snapshot/local updates.
-type screenModel interface {
-	setSnap(Snapshot)
-	setLocals(map[string]bool)
+// reloadPicks re-reads model and provider rows after a catalogue sync and
+// updates the picker in place; the chain screen reads pickRows from App when
+// its add stage opens, so it needs no direct update.
+func (a *App) reloadPicks() {
+	be, ok := a.be.(PickBackend)
+	if !ok {
+		return
+	}
+	a.pickRows = be.PickModels()
+	if len(a.detected) > 0 {
+		states := be.PollStates()
+		a.pickRows = mergeDetectedRows(a.pickRows, a.detected, states)
+	}
+	sort.SliceStable(a.pickRows, func(i, j int) bool { return a.pickRows[i].Used > a.pickRows[j].Used })
+	a.pickStubs = be.PickProviders()
+	if ps, ok := a.scr.(*pickScreen); ok {
+		ps.rows = a.pickRows
+		ps.stubs = a.pickStubs
+		ps.rebuild()
+	}
+}
+
+// mergeDetected adds live-discovered models without replacing catalogue rows.
+func (a *App) mergeDetected(detected map[string][]string) {
+	if len(detected) == 0 {
+		return
+	}
+	states := map[string]State{}
+	if be, ok := a.be.(PickBackend); ok {
+		states = be.PollStates()
+	}
+	if a.detected == nil {
+		a.detected = map[string][]string{}
+	}
+	for prov, models := range detected {
+		a.detected[prov] = models
+	}
+	a.pickRows = mergeDetectedRows(a.pickRows, detected, states)
+	sort.SliceStable(a.pickRows, func(i, j int) bool { return a.pickRows[i].Used > a.pickRows[j].Used })
+	if ps, ok := a.scr.(*pickScreen); ok {
+		ps.rows = a.pickRows
+		ps.rebuild()
+	}
+}
+
+func mergeDetectedRows(rows []PickRow, detected map[string][]string, states map[string]State) []PickRow {
+	seen := map[string]bool{}
+	for _, r := range rows {
+		seen[r.Name] = true
+	}
+	providers := make([]string, 0, len(detected))
+	for name := range detected {
+		providers = append(providers, name)
+	}
+	sort.Strings(providers)
+	out := append([]PickRow{}, rows...)
+	for _, prov := range providers {
+		st := StateReady
+		if x, ok := states[prov]; ok {
+			st = x
+		}
+		for _, model := range detected[prov] {
+			name := prov + "/" + model
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			out = append(out, PickRow{Name: name, Label: name, Prov: prov, State: st, Note: "live", Used: 20})
+		}
+	}
+	return out
 }
 
 // fit resizes a freshly built component to the area the screen last saw;
@@ -204,12 +357,6 @@ func fit(m tea.Model, w, h int) tea.Model {
 
 func (a *App) setScreen(s tea.Model) tea.Cmd {
 	a.scr = s
-	if sm, ok := s.(screenModel); ok {
-		sm.setSnap(a.snap)
-		if a.locals != nil {
-			sm.setLocals(a.locals)
-		}
-	}
 	if s == nil {
 		return nil
 	}

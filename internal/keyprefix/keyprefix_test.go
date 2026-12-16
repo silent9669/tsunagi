@@ -76,3 +76,12 @@ func TestCheckRefusesClaude(t *testing.T) {
 		t.Fatalf("names=%v err=%v", names, err)
 	}
 }
+
+func TestKnownOnlyCoversCanonicalProviders(t *testing.T) {
+	if !Known("openrouter") || !Known("google") {
+		t.Fatal("canonical providers missing")
+	}
+	if Known("openrouter-proxy") {
+		t.Fatal("custom provider claimed by prefix table")
+	}
+}

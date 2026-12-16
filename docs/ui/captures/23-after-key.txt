@@ -1,0 +1,30 @@
+◆ tsunagi dev                                                                 Providers › OpenRouter
+
+  › Search models…
+
+    MODELS
+  ❯   openrouter/free-code [ready]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  type search   ↑↓ move   ↵ choose   esc back

@@ -580,7 +580,7 @@ func (m Input) line() string {
 		prompt = "›"
 	}
 	content := m.theme.Text.Render(m.ti.View())
-	if m.masked {
+	if m.masked && m.ti.Value() != "" {
 		n := len([]rune(m.ti.Value()))
 		if n > 24 {
 			n = 24

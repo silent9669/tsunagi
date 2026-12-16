@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -643,5 +644,85 @@ func TestComboCheapestContextAndLeastUsed(t *testing.T) {
 	e.rt.healthNote("pb/m", 200, 5)
 	if got := strings.Join(order("least_used"), ","); got != c+","+b+","+a {
 		t.Fatalf("least_used = %s", got)
+	}
+}
+
+func TestComboClaudeTargetUsesClientCredentialAndRewritesModel(t *testing.T) {
+	e := setup(t)
+	up1, _ := newStub(t, 429, `{"error":{"type":"rate_limit_error","message":"slow down"}}`)
+	e.rt.Providers["opencode"] = provider.Provider{Name: "opencode", BaseURL: up1.URL, Dialect: provider.Anthropic}
+	e.rt.Key = func(provider.Provider, string) (string, error) { return "provider-key", nil }
+	e.rt.Combos = map[string]Combo{
+		"chain": {Targets: []string{"opencode/m1", "claude/claude-sonnet-5-5"}},
+	}
+
+	resp := e.post(t, "/v1/messages?beta=true", `{"model":"chain","messages":[]}`, map[string]string{
+		"Authorization":   "Bearer oauth-claude-login",
+		"X-Claude-Marker": "keep-me",
+	})
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatalf("status = %d", resp.StatusCode)
+	}
+	if e.claude.hits != 1 {
+		t.Fatalf("claude hits = %d", e.claude.hits)
+	}
+	var body struct {
+		Model string `json:"model"`
+	}
+	if err := json.Unmarshal(e.claude.body, &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Model != "claude-sonnet-5-5" {
+		t.Fatalf("claude model = %q body %s", body.Model, e.claude.body)
+	}
+	if got := e.claude.header.Get("Authorization"); got != "Bearer oauth-claude-login" {
+		t.Fatalf("authorization = %q", got)
+	}
+	if got := e.claude.header.Get("X-Claude-Marker"); got != "keep-me" {
+		t.Fatalf("marker = %q", got)
+	}
+	if e.claude.path != "/v1/messages?beta=true" {
+		t.Fatalf("path = %q", e.claude.path)
+	}
+	ev := <-e.events
+	if ev.Provider != "claude" || !strings.Contains(ev.Why, "claude/claude-sonnet-5-5 ok") {
+		t.Fatalf("event = %+v", ev)
+	}
+}
+
+func TestComboClaudeTargetFallsThroughWhenLimited(t *testing.T) {
+	e := setup(t)
+	cs, claudeRec := newStub(t, 429, `{"error":{"type":"rate_limit_error","message":"slow down"}}`)
+	cu, _ := url.Parse(cs.URL)
+	e.rt.Claude = cu
+	up2, providerRec := newStub(t, 200, anthropicSSE)
+	e.rt.Providers["opencode"] = provider.Provider{Name: "opencode", BaseURL: up2.URL, Dialect: provider.Anthropic}
+	e.rt.Key = func(provider.Provider, string) (string, error) { return "provider-key", nil }
+	e.rt.Combos = map[string]Combo{
+		"chain": {Targets: []string{"claude/claude-sonnet-5-5", "opencode/m1"}},
+	}
+
+	resp := e.post(t, "/v1/messages", `{"model":"chain","messages":[]}`, map[string]string{"Authorization": "Bearer oauth-claude-login"})
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(string(b), "message_start") {
+		t.Fatalf("status %d body %s", resp.StatusCode, b)
+	}
+	if claudeRec.hits.Load() != 1 || providerRec.hits.Load() != 1 {
+		t.Fatalf("hits claude/provider = %d/%d", claudeRec.hits.Load(), providerRec.hits.Load())
+	}
+	ev := <-e.events
+	if ev.Provider != "opencode" || !strings.Contains(ev.Why, "claude/claude-sonnet-5-5 429") {
+		t.Fatalf("event = %+v", ev)
+	}
+}
+
+func TestPlanMarksClaudeTargetReady(t *testing.T) {
+	e := setup(t)
+	e.rt.Combos = map[string]Combo{"chain": {Targets: []string{"claude/claude-sonnet-5-5"}}}
+	plan := e.rt.Plan("chain", Need{Tools: true})
+	if len(plan.Steps) != 1 || plan.Steps[0].Status != "ready" {
+		t.Fatalf("plan = %+v", plan)
 	}
 }

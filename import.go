@@ -124,16 +124,20 @@ func cmdModels(t *ui.Term, args []string) int {
 		return modelsSummary(t, asJSON)
 	}
 	live := false
+	all := false
 	var rest []string
 	for _, a := range args {
-		if a == "--live" {
+		switch a {
+		case "--live":
 			live = true
-		} else {
+		case "--all":
+			all = true
+		default:
 			rest = append(rest, a)
 		}
 	}
 	if len(rest) != 1 {
-		return fail(t, "usage: tsunagi models [--live] [--json] <provider>")
+		return fail(t, "usage: tsunagi models [--live] [--all] [--json] <provider>")
 	}
 	name := rest[0]
 	emit := func(list []string) int {
@@ -170,7 +174,9 @@ func cmdModels(t *ui.Term, args []string) int {
 			if e.ID == name && len(e.Models) > 0 {
 				var names []string
 				for _, m := range e.Models {
-					names = append(names, e.ID+"/"+m)
+					if all || codingCapableModel(e.ID, m) {
+						names = append(names, e.ID+"/"+m)
+					}
 				}
 				return emit(names)
 			}
@@ -196,7 +202,9 @@ func cmdModels(t *ui.Term, args []string) int {
 		}
 		var names []string
 		for _, m := range models {
-			names = append(names, name+"/"+m)
+			if all || codingCapableModel(name, m) {
+				names = append(names, name+"/"+m)
+			}
 		}
 		return emit(names)
 	}
@@ -229,9 +237,14 @@ func modelsSummary(t *ui.Term, asJSON bool) int {
 		if p.Local || ready(p) == 0 {
 			continue
 		}
-		models := byID[p.Name]
-		if len(models) > 6 {
-			models = models[:6]
+		var models []string
+		for _, m := range byID[p.Name] {
+			if codingCapableModel(p.Name, m) {
+				models = append(models, m)
+			}
+			if len(models) == 6 {
+				break
+			}
 		}
 		data[p.Name] = models
 		names = append(names, p.Name)

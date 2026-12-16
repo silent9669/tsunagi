@@ -309,6 +309,10 @@ func showLaunch(t *ui.Term, host, claude string, targets, notes []string) {
 	t.Printf("  %s %s  %s %s\n", t.Dim("router"), host, t.Dim("claude"), claude)
 	t.Printf("  %s %s\n", t.Dim("routes"), strings.Join(targets, "  "))
 	for _, n := range notes {
+		if strings.HasPrefix(n, "starting on ") {
+			t.Printf("  %s\n", t.Dim(n))
+			continue
+		}
 		t.Printf("  %s %s\n", t.Paint(ui.Amber, "[!!]"), n)
 	}
 }

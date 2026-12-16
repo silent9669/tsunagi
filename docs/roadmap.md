@@ -145,3 +145,14 @@
 - [x] `tsunagi setup` folded into `tsunagi login <provider>`
 - [x] `e2e/ui.sh` rewritten for picker → chain → card → launch; `go test -race`, `make e2e` and `make e2e-ui` all pass
 - [ ] Live check with a real `/model` switch and a real quota failure mid-chain
+
+## Phase 12: provider-first picking and routing hardening (v0.9.0)
+
+- [x] Provider-first picker: ready/free/plan/paid/local groups, provider-scoped model lists, breadcrumbs and state-preserving back navigation
+- [x] The picker no longer offers the Claude subscription as a target; saved chains containing Claude targets stay out of the interface while existing config semantics remain compatible
+- [x] Provider browser details, human provider names, masked key entry and browser sign-in guidance without leaving the picker
+- [x] Background catalogue refresh and live model detection filtered to Claude-Code-capable chat/tool models; `tsunagi models --all` keeps the unfiltered list
+- [x] Chain editing and persistence hardening: existing combos expand for editing, targets reorder, and empty/duplicate/nested/self-referential chains are rejected
+- [x] Router failover treats classified retryable replies, 408 and 5xx as target failures without falsely cooling account keys for endpoint-wide failures
+- [x] Explicit `claude/claude-*` combo targets keep the client's Claude credential inside the Anthropic boundary while rewriting only the model field
+- [x] `tsunagi doctor --fix` repairs malformed combos with a backup; router e2e runs with isolated HOME and Claude config

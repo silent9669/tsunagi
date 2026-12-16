@@ -171,7 +171,7 @@ Each target's health is tracked by consecutive failures, EWMA latency and a circ
 
 Every routed request's event gains `via` (the combo name) and `why` (a compact trace such as `opencode/big-pickle 429 -> openrouter/qwen/qwen3-coder:free ok; skipped groq/x: no tool calling`, or `tier haiku -> free/auto` for a rewrite). `tsunagi route <model> [--tools] [--think] [--web-search] [--tokens N] [--json]` prints the plan the router would use without sending anything, and `tsunagi watch --log` shows `via=`/`why=` when present.
 
-Claude models are not allowed as combo targets in v1: a combo exists to pick among non-Claude providers, and letting one name a Claude model would blur the credential boundary the router keeps.
+A combo target may also be `claude/claude-*`. That target is not a provider account and cannot pin one: the router forwards the client's own Claude credential byte for byte and changes only the model field. This keeps the credential boundary explicit while still allowing a chain such as a Claude model first and a non-Claude model behind it. The bare backend sentinel `claude` is never a combo target and is not offered by the picker.
 
 ## Agent skills
 
