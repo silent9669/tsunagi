@@ -1,0 +1,8 @@
+◆ tsunagi dev            Chain
+
+  › Search a fallback mod
+
+  ❯   1  groq/auto
+      + add a target
+
+  a add fallback   d remove

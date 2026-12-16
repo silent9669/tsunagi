@@ -1,0 +1,30 @@
+◆ tsunagi dev                                                                                 Models
+
+  › Search models…
+
+    YOUR MODELS
+  ❯   Claude (your subscription)   [ready]  default
+      groq/llama-3.3-70b-versatile [ready]
+      groq/gpt-oss-120b            [ready]
+      cerebras/llama3.1-8b         [no key]
+
+    ADD A PROVIDER
+      alibaba-coding-plan                   plan
+      cerebras                              paid
+      chatgpt                               paid
+      cohere                                free
+      deepseek                              paid
+      fireworks                             paid
+      google                                free
+      groq                                  free
+      kimi-code-plan-global                 plan
+      llamacpp                              local
+      lmstudio                              local
+      minimax                               plan
+      mistral                               paid
+      moonshot                              paid
+      ollama                                local
+      ollama-cloud                          plan
+    ↓ 11 more
+
+  ↑↓ move   ↵ choose   tab providers   / search   q quit

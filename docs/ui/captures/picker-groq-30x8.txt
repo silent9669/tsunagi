@@ -1,0 +1,8 @@
+◆ tsunagi dev           Models
+
+  › groq
+
+    ↑ 1 more
+  ❯   groq/auto
+    ↓ 5 more
+  ↑↓ move   ↵ choose

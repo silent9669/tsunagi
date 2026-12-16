@@ -439,7 +439,7 @@ func TestSpinnerGaugeFrame(t *testing.T) {
 	if s.View().Content == "" {
 		t.Fatal("spinner view empty")
 	}
-	g := NewGauge(0.5, 10, th)
+	g := NewGauge(0.5, 10, th, true)
 	gv := g.View().Content
 	if !strings.Contains(gv, "[") || !strings.Contains(gv, "]") || !strings.Contains(gv, "%") {
 		t.Fatalf("gauge view %q", gv)
@@ -490,5 +490,57 @@ func TestRunPanic(t *testing.T) {
 	_, err := Run(panicModel{}, o)
 	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "panic") {
 		t.Fatalf("panic should surface as error, got %v", err)
+	}
+}
+
+func TestListClickFirstVisibleRowWhenScrolled(t *testing.T) {
+	th := testTheme(t, "mono", colorprofile.TrueColor)
+	l := NewList(th, true)
+	var rows []ListRow
+	for i := 0; i < 10; i++ {
+		rows = append(rows, ListRow{Kind: RowItem, Label: "row " + string(rune('0'+i)), Value: "r" + string(rune('0'+i))})
+	}
+	l.SetRows(rows)
+	nm, _ := l.Update(tea.WindowSizeMsg{Width: 40, Height: 4})
+	l = nm.(List)
+	nm, _ = l.Update(tea.KeyPressMsg{Code: tea.KeyEnd})
+	l = nm.(List)
+	if l.top == 0 {
+		t.Fatalf("list must be scrolled for this test, top = %d", l.top)
+	}
+	// the first visible row sits under the "N more" indicator at Y=1
+	nm, cmd := l.Update(tea.MouseClickMsg{X: 2, Y: 1, Button: tea.MouseLeft})
+	l = nm.(List)
+	if cmd == nil {
+		t.Fatalf("click on first visible row must choose it, top = %d", l.top)
+	}
+	if got := cmd().(Chosen).Value; got != l.Rows[l.top].Value {
+		t.Fatalf("click chose %q, want %q (row above would be %q)", got, l.Rows[l.top].Value, l.Rows[l.top-1].Value)
+	}
+	// a click below the visible window must be a miss
+	if _, cmd := l.Update(tea.MouseClickMsg{X: 2, Y: l.h + 3, Button: tea.MouseLeft}); cmd != nil {
+		t.Fatalf("click below the window chose a row")
+	}
+}
+
+// Every palette must render the brand bar and a badge without panicking, in
+// both glyph modes, and Gradient must stay nil-safe where the palette has no
+// art stops (mono).
+func TestEveryThemeRendersBrandBarAndBadge(t *testing.T) {
+	for _, name := range ThemeNames {
+		for _, utf8 := range []bool{true, false} {
+			th := testTheme(t, name, colorprofile.TrueColor)
+			if got := th.BrandBar("v1", "3 ready", 60, utf8); strings.TrimSpace(got) == "" {
+				t.Fatalf("%s utf8=%v: empty BrandBar", name, utf8)
+			}
+			if got := th.BrandBar("v1", "3 ready", 9, utf8); strings.TrimSpace(got) == "" {
+				t.Fatalf("%s utf8=%v: empty BrandBar at narrow width", name, utf8)
+			}
+			if got := th.Badge("free"); got == "" {
+				t.Fatalf("%s utf8=%v: empty Badge", name, utf8)
+			}
+			_ = th.Gradient(0.25) // must not panic, mono included
+			_ = th.Gradient(0.75)
+		}
 	}
 }

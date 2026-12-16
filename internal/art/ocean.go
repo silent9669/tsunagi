@@ -93,5 +93,41 @@ func Ocean(w, h int, phase float64) Bitmap {
 			}
 		}
 	}
+
+	// fish: a small school crosses against the eel, plus one loner deeper
+	for i := 0; i < 4; i++ {
+		fx := fw - math.Mod(phase*0.011*span+float64(i)*fw*0.06, span)
+		fy := fh*0.34 + fh*0.03*math.Sin(phase*0.5+float64(i)*1.3)
+		fish(b, fx, fy, fw*0.035, -1)
+	}
+	fish(b, math.Mod(phase*0.007*span, span), fh*0.78, fw*0.05, 1)
 	return *b
+}
+
+// fish draws a small lenticular body with a tail at (x, y); dir -1 swims
+// left, 1 right. The param sits between water and eel so it reads as its own
+// colour in the colour theme and a mid tone in mono.
+func fish(b *Bitmap, x, y, size, dir float64) {
+	if size < 1.5 {
+		return
+	}
+	put := func(px, py int, lum float64) {
+		if i := b.At(px, py); i >= 0 {
+			b.add(i, lum, 0.5, true)
+		}
+	}
+	for dx := -size; dx <= size; dx++ {
+		h := size * 0.45 * math.Sqrt(math.Max(0, 1-(dx/size)*(dx/size)))
+		for dy := -h; dy <= h; dy++ {
+			put(int(x+dx), int(y+dy), 0.55)
+		}
+	}
+	// tail triangle on the trailing side
+	tx := x - dir*size
+	for t := 0.0; t <= 1; t += 0.34 {
+		th := t * size * 0.4
+		for dy := -th; dy <= th; dy++ {
+			put(int(tx-dir*t*size*0.55), int(y+dy), 0.45)
+		}
+	}
 }

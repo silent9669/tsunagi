@@ -1,0 +1,30 @@
+◆ tsunagi dev                                                                                 Models
+
+  › groq
+
+    YOUR MODELS
+  ❯   groq/llama-3.3-70b-versatile [ready]
+      groq/gpt-oss-120b            [ready]
+
+    ADD A PROVIDER
+      groq                                  free
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ↑↓ move   ↵ choose   tab providers   / search   q quit

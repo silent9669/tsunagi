@@ -25,9 +25,40 @@ type wizStager interface{ wizStage() (cur int, on bool) }
 // blockWidth is the width of the one column every screen's body lives in.
 func blockWidth(w int) int { return max(min(w-4, 108), min(w, 20)) }
 
+// body is the screen body plus the body-row each part starts at, so callers
+// can hit-test the mouse without recomputing offsets. An absent part is -1.
+type body struct {
+	Lines                         []string
+	Field, Chip, Note, List, Menu int
+}
+
+// stackBody composes the parts a screen actually has, in the fixed order
+// field, chip, note, list, menu, with exactly one blank row between any two
+// present parts and none at the edges.
+func stackBody(field, chip, note, list, menu []string) body {
+	b := body{Field: -1, Chip: -1, Note: -1, List: -1, Menu: -1}
+	emit := func(at *int, rows []string) {
+		if len(rows) == 0 {
+			return
+		}
+		if len(b.Lines) > 0 {
+			b.Lines = append(b.Lines, "")
+		}
+		*at = len(b.Lines)
+		b.Lines = append(b.Lines, rows...)
+	}
+	emit(&b.Field, field)
+	emit(&b.Chip, chip)
+	emit(&b.Note, note)
+	emit(&b.List, list)
+	emit(&b.Menu, menu)
+	return b
+}
+
 // frame is how the terminal is divided: the brand bar and optional banner or
 // wizard rail, the body the screen draws in, and a key legend on the last
-// row. It depends only on the terminal size and the kind of screen.
+// row. W and H hold the terminal size; bodyW and bodyH are the area a screen
+// draws in. It depends only on the terminal size and the kind of screen.
 type frame struct {
 	W, H       int
 	headerRows int
@@ -54,8 +85,8 @@ func (a *App) frame(scr tea.Model) frame {
 			f.headerRows++
 		}
 	}
-	_, isHome := scr.(*homeScreen)
-	if isHome {
+	_, isCard := scr.(*cardScreen)
+	if isCard {
 		wmRows := 6 // ANSI-Shadow wordmark
 		if !a.opts.UTF8 {
 			wmRows = 1 // a single bold "tsunagi" line
@@ -102,6 +133,8 @@ func (a *App) bodyMouse(msg tea.Msg) (tea.Msg, bool) {
 }
 
 // sea is the animated sea scene sized for a frame, centered in the width.
+// The bitmap only changes when phase advances (each tick), so the rendered
+// lines are cached and keypresses between ticks don't redraw it.
 func (a *App) sea(f frame) []string {
 	ao := a.opts
 	ao.W, ao.H = min(f.W-2, 72), f.seaRows
@@ -109,12 +142,16 @@ func (a *App) sea(f frame) []string {
 	if !a.opts.Anim {
 		phase = artStillPhase
 	}
-	pad := strings.Repeat(" ", max((f.W-ao.W)/2, 0))
-	var out []string
-	for _, l := range strings.Split(tui.OceanArt(ao, a.theme, phase), "\n") {
-		out = append(out, pad+l)
+	key := fmt.Sprintf("%dx%d@%g", ao.W, ao.H, phase)
+	if key != a.seaKey {
+		pad := strings.Repeat(" ", max((f.W-ao.W)/2, 0))
+		a.seaLines = a.seaLines[:0]
+		for _, l := range strings.Split(tui.OceanArt(ao, a.theme, phase), "\n") {
+			a.seaLines = append(a.seaLines, pad+l)
+		}
+		a.seaKey = key
 	}
-	return out
+	return a.seaLines
 }
 
 const artStillPhase = 36.0 // art.OceanStaticPhase
@@ -134,8 +171,8 @@ func (a *App) crumbOf(scr tea.Model) string {
 	return strings.Join(parts, sep)
 }
 
-// homeChips is the right side of the brand bar on the home screen.
-func (a *App) homeChips() string {
+// launchChips is the right side of the brand bar on the launch card.
+func (a *App) launchChips() string {
 	check, cross, dot := "✓", "✗", "·"
 	if !a.opts.UTF8 {
 		check, cross, dot = "+", "x", "-"
@@ -154,16 +191,13 @@ func (a *App) homeChips() string {
 	if ready > 0 {
 		chips += " " + dot + " " + itoa(ready) + " ready"
 	}
-	if n := len(a.snap.FreeTargets); n > 0 {
-		chips += " " + dot + " free/auto " + itoa(n)
-	}
 	return chips
 }
 
 // wizRailLine renders the wizard progress rail and collapses to "◆ n/3"
 // when narrow.
 func (a *App) wizRailLine(cur int, w int) string {
-	steps := []string{"Providers", "Skills", "Ready"}
+	steps := []string{"Providers", "Ready"}
 	done, now, next, sep := "◇", "◆", "○", " ─ "
 	if !a.opts.UTF8 {
 		done, now, next, sep = "o", "*", ".", " - "
@@ -202,8 +236,8 @@ func (a *App) View() tea.View {
 	indent := strings.Repeat(" ", f.indent)
 
 	right := a.crumbOf(a.scr)
-	if _, isHome := a.scr.(*homeScreen); isHome {
-		right = a.homeChips()
+	if _, isCard := a.scr.(*cardScreen); isCard {
+		right = a.launchChips()
 	}
 	lines := []string{a.theme.BrandBar(Version, right, f.W, a.opts.UTF8)}
 	if f.wizRail >= 0 {

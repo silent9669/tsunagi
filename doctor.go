@@ -12,7 +12,7 @@ import (
 	"github.com/silent9669/tsunagi/internal/claudecfg"
 	"github.com/silent9669/tsunagi/internal/config"
 	"github.com/silent9669/tsunagi/internal/events"
-	"github.com/silent9669/tsunagi/internal/slash"
+
 	"github.com/silent9669/tsunagi/internal/ui"
 )
 
@@ -101,13 +101,6 @@ func doctorChecks() []doctorRow {
 		os.Remove(f)
 	}
 	check(err == nil, "state", "cache directory writable", "cannot write the cache directory: "+errText(err))
-
-	exe, err := os.Executable()
-	if err == nil {
-		err = slash.Write(filepath.Join(os.TempDir(), "tsunagi-doctor-plugin"), exe)
-		os.RemoveAll(filepath.Join(os.TempDir(), "tsunagi-doctor-plugin"))
-	}
-	check(err == nil, "slash", strings.Join(slash.Names()[:3], " ")+" ...", errText(err)+" (set TSUNAGI_NO_PLUGIN=1 to ignore)")
 
 	cwd, _ := os.Getwd()
 	cs := claudecfg.Read(cwd)

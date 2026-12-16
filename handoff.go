@@ -10,11 +10,12 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/silent9669/tsunagi/internal/events"
 	"github.com/silent9669/tsunagi/internal/handoff"
-	"github.com/silent9669/tsunagi/internal/slash"
+
 	"github.com/silent9669/tsunagi/internal/ui"
 )
 
@@ -277,19 +278,18 @@ func cmdHandoff(t *ui.Term, args []string) int {
 	return 0
 }
 
-// pluginArgs adds the tsunagi slash commands to the launched session through
-// --plugin-dir. TSUNAGI_NO_PLUGIN turns it off.
-func pluginArgs(args []string, exe string) []string {
-	if os.Getenv("TSUNAGI_NO_PLUGIN") != "" {
-		return args
+// sweepPlugins removes plugin dirs left by old launches that died (their
+// process is gone). Kept as a one-time cleanup; new launches install no
+// plugin.
+func sweepPlugins(base string) {
+	matches, _ := filepath.Glob(filepath.Join(base, "plugin-*"))
+	for _, dir := range matches {
+		pid, err := strconv.Atoi(strings.TrimPrefix(filepath.Base(dir), "plugin-"))
+		if err != nil {
+			continue
+		}
+		if syscall.Kill(pid, 0) != nil {
+			_ = os.RemoveAll(dir)
+		}
 	}
-	base, err := events.Dir()
-	if err != nil {
-		return args
-	}
-	dir := filepath.Join(base, "plugin")
-	if err := slash.Write(dir, exe); err != nil {
-		return args
-	}
-	return append([]string{"--plugin-dir", dir}, args...)
 }

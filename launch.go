@@ -96,7 +96,9 @@ func launch(t *ui.Term, args []string) int {
 	defer unregister()
 	if exe, err := os.Executable(); err == nil {
 		args = stopHookArgs(args, exe)
-		args = pluginArgs(args, exe)
+		if base, err := events.Dir(); err == nil {
+			sweepPlugins(base) // drop plugin dirs left by older versions
+		}
 	}
 	cwd, _ := os.Getwd()
 	settings := claudecfg.Read(cwd)
@@ -110,11 +112,15 @@ func launch(t *ui.Term, args []string) int {
 		}
 		notes = append(notes, note)
 	}
+	if cfg.Model != "" {
+		notes = append(notes, "starting on "+cfg.Model)
+	}
 	showLaunch(t, host, claude, targets, notes)
 	cmd := exec.Command(claude, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	cmd.Env = append(append(withoutEnv(os.Environ(), "ANTHROPIC_BASE_URL"),
-		"ANTHROPIC_BASE_URL=http://"+host+"/"+token), sessionEnv...)
+	cmd.Env = sessionModelEnv(
+		append(append(withoutEnv(os.Environ(), "ANTHROPIC_BASE_URL"),
+			"ANTHROPIC_BASE_URL=http://"+host+"/"+token), sessionEnv...), cfg)
 
 	// Ctrl+C reaches claude directly through the terminal; the router must
 	// outlive it, so only forward termination signals.
@@ -215,6 +221,36 @@ func withoutEnv(env []string, name string) []string {
 		}
 	}
 	return out
+}
+
+// sessionModelEnv adds the model env for the launched session only: the
+// launch model picked in the dashboard (also offered in the /model picker)
+// and the tier mappings, so Claude Code's own Opus/Sonnet/Haiku roles route
+// the way tsunagi is configured. Everything is per-process env; nothing is
+// written to ~/.claude, so a plain claude session running at the same time
+// keeps its own defaults.
+func sessionModelEnv(env []string, cfg config.Config) []string {
+	if cfg.Model != "" {
+		for _, k := range []string{"ANTHROPIC_MODEL", "ANTHROPIC_CUSTOM_MODEL_OPTION",
+			"ANTHROPIC_CUSTOM_MODEL_OPTION_NAME"} {
+			env = withoutEnv(env, k)
+		}
+		env = append(env,
+			"ANTHROPIC_MODEL="+cfg.Model,
+			"ANTHROPIC_CUSTOM_MODEL_OPTION="+cfg.Model,
+			"ANTHROPIC_CUSTOM_MODEL_OPTION_NAME="+cfg.Model)
+	}
+	for _, tr := range []struct{ tier, key string }{
+		{"opus", "ANTHROPIC_DEFAULT_OPUS_MODEL"},
+		{"sonnet", "ANTHROPIC_DEFAULT_SONNET_MODEL"},
+		{"haiku", "ANTHROPIC_DEFAULT_HAIKU_MODEL"},
+		{"haiku", "ANTHROPIC_SMALL_FAST_MODEL"}, // background/subagent tasks follow the haiku role
+	} {
+		if v := cfg.Tiers[tr.tier]; v != "" {
+			env = append(withoutEnv(env, tr.key), tr.key+"="+v)
+		}
+	}
+	return env
 }
 
 // startModelGuard keeps `/model` choices made in this session out of the

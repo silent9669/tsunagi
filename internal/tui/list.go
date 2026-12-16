@@ -142,6 +142,25 @@ func (l *List) reveal() {
 
 func (l List) Init() tea.Cmd { return nil }
 
+// rowAtY maps a list-relative Y to a row index. When the list is scrolled the
+// "N more" indicator takes the first row, and only the rows inside the
+// visible window are hits.
+func (l List) rowAtY(y int) (int, bool) {
+	vis := l.h
+	if l.top > 0 {
+		y--
+		vis = l.h - 1
+	}
+	if y < 0 || y >= vis {
+		return 0, false
+	}
+	i := l.top + y
+	if i >= len(l.Rows) || l.Rows[i].Kind != RowItem {
+		return 0, false
+	}
+	return i, true
+}
+
 // Update moves the cursor. Mouse clicks must already be in list coordinates.
 func (l List) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
@@ -149,12 +168,8 @@ func (l List) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		l.w, l.h = v.Width, v.Height
 		l.reveal()
 	case tea.MouseClickMsg:
-		if mo := tea.Mouse(v); mo.Button == tea.MouseLeft && mo.Y >= 0 {
-			y := mo.Y
-			if l.top > 0 {
-				y-- // the "N more" indicator occupies the first row
-			}
-			if i := l.top + y; y >= 0 && i < len(l.Rows) && i < l.top+l.h && l.Rows[i].Kind == RowItem {
+		if mo := tea.Mouse(v); mo.Button == tea.MouseLeft {
+			if i, ok := l.rowAtY(mo.Y); ok {
 				l.sel = i
 				return l, func() tea.Msg { return Chosen{Value: l.Rows[i].Value, Ref: l.Rows[i].Ref} }
 			}

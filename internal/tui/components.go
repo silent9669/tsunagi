@@ -187,11 +187,12 @@ type Gauge struct {
 	Frac  float64
 	Width int
 	theme Theme
+	utf8  bool
 }
 
 // NewGauge builds a gauge; width is the number of fill cells.
-func NewGauge(frac float64, width int, th Theme) Gauge {
-	return Gauge{Frac: frac, Width: width, theme: th}
+func NewGauge(frac float64, width int, th Theme, utf8 bool) Gauge {
+	return Gauge{Frac: frac, Width: width, theme: th, utf8: utf8}
 }
 
 func (g Gauge) Init() tea.Cmd { return nil }
@@ -220,8 +221,12 @@ func (g Gauge) View() tea.View {
 	case frac < 0.5:
 		st = g.theme.Warn
 	}
-	fill := strings.Repeat("#", n)
-	empty := strings.Repeat("-", w-n)
+	fillCh, emptyCh := "#", "-"
+	if g.utf8 {
+		fillCh, emptyCh = "█", "░"
+	}
+	fill := strings.Repeat(fillCh, n)
+	empty := strings.Repeat(emptyCh, w-n)
 	pct := fmt.Sprintf(" %3d%%", int(frac*100+0.5))
 	return tea.NewView(g.theme.Border.Render("[") + st.Render(fill) + g.theme.Border.Render(empty+"]") + g.theme.Dim.Render(pct))
 }

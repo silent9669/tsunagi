@@ -1,0 +1,30 @@
+◆ tsunagi dev                                                                                  Chain
+
+  › Search a fallback model…
+
+  ❯   1  groq/llama-3.3-70b-versa…  primary
+      + add a target
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  a add fallback   d remove   ↵ save and start   esc back

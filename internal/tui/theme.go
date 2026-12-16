@@ -102,8 +102,8 @@ func NewTheme(name string, prof colorprofile.Profile) (Theme, error) {
 		t.Dim = lipgloss.NewStyle().Faint(true)
 		t.Accent = lipgloss.NewStyle().Bold(true)
 		t.OK = lipgloss.NewStyle().Bold(true)
-		t.Warn = lipgloss.NewStyle().Underline(true)
-		t.Err = lipgloss.NewStyle().Reverse(true)
+		t.Warn = lipgloss.NewStyle()
+		t.Err = lipgloss.NewStyle().Bold(true)
 		t.Selected = lipgloss.NewStyle().Reverse(true)
 		t.Title = lipgloss.NewStyle().Bold(true)
 		t.Border = lipgloss.NewStyle().Faint(true)
@@ -147,11 +147,10 @@ func (t Theme) Badge(kind string) string {
 	case "plan", "next":
 		fg = t.pal.accent
 	}
+	// text only, no background: a filled pill reads as a black block on light
+	// terminals and inverted ones.
 	st := lipgloss.NewStyle().Foreground(t.color(fg))
-	if t.pal.badgebg != "" {
-		st = st.Background(t.color(t.pal.badgebg))
-	}
-	return st.Render(" " + kind + " ")
+	return st.Render("[" + kind + "]")
 }
 
 // color converts a palette hex to the profile's color space. It returns nil

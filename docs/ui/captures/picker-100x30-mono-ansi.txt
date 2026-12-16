@@ -1,0 +1,30 @@
+[1m◆ tsunagi[0m [2mdev[0m                                                                                 [2mModels
+
+[0m  [1m›[0m Search models…                                                                             ▌
+
+    [2mYOUR MODELS[0m
+  [1;7m❯ [0m  Claude (your subscription)   [ready]  [2mdefault[0;7m                                               [0m
+      groq/auto                    [ready]  [2mcombo, 2 targets[0m
+      groq/llama-3.3-70b-versatile [ready]
+      groq/gpt-oss-120b            [ready]
+      cerebras/llama3.1-8b         [no key]
+
+    [2mADD A PROVIDER[0m
+      alibaba-coding-plan                   [2mplan[0m
+      cerebras                              [2mpaid[0m
+      chatgpt                               [2mpaid[0m
+      cohere                                [2mfree[0m
+      deepseek                              [2mpaid[0m
+      fireworks                             [2mpaid[0m
+      google                                [2mfree[0m
+      groq                                  [2mfree[0m
+      kimi-code-plan-global                 [2mplan[0m
+      llamacpp                              [2mlocal[0m
+      lmstudio                              [2mlocal[0m
+      minimax                               [2mplan[0m
+      mistral                               [2mpaid[0m
+      moonshot                              [2mpaid[0m
+      ollama                                [2mlocal[0m
+    [2m↓ 12 more[0m
+
+  [1m↑↓[0m [2mmove[0m   [1m↵[0m [2mchoose[0m   [1mtab[0m [2mproviders[0m   [1m/[0m [2msearch[0m   [1mq[0m [2mquit[0m

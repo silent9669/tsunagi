@@ -32,25 +32,6 @@ func appOptions(t *ui.Term) (tui.Options, error) {
 	return tui.Resolve(flag, env, cfgReq, cfg.UI.Anim, base)
 }
 
-// needsWizard reports whether the app should open the first-run wizard:
-// not onboarded and nothing set up yet.
-func needsWizard(snap app.Snapshot) bool {
-	if snap.Onboarded {
-		return false
-	}
-	for _, p := range snap.Providers {
-		if p.Ready && !p.Keyless && p.Group != "local" {
-			return false
-		}
-	}
-	for _, s := range snap.Skills {
-		if s.State == "installed" {
-			return false
-		}
-	}
-	return true
-}
-
 // cmdApp runs the interactive shell. forceWizard opens it straight into the
 // first-run wizard (`tsunagi setup`).
 func cmdApp(t *ui.Term, forceWizard bool) int {
@@ -60,8 +41,7 @@ func cmdApp(t *ui.Term, forceWizard bool) int {
 	}
 	be := backend{}
 	app.Version = version
-	first := forceWizard || needsWizard(be.Snapshot())
-	m, err := app.New(opts, be, first)
+	m, err := app.New(opts, be, forceWizard)
 	if err != nil {
 		return fail(t, "%v", err)
 	}
@@ -74,13 +54,11 @@ func cmdApp(t *ui.Term, forceWizard bool) int {
 	return 0
 }
 
-// cmdSetup opens the app into the first-run wizard.
+// cmdSetup is the old wizard entry point, now just the one setup step that is
+// left: storing a provider's key.
 func cmdSetup(t *ui.Term, args []string) int {
-	if len(args) > 0 {
-		return fail(t, "usage: tsunagi setup")
+	if len(args) == 0 {
+		return fail(t, "usage: tsunagi setup <provider>   (tsunagi providers lists the names)")
 	}
-	if !t.TTY {
-		return fail(t, "tsunagi setup needs a terminal")
-	}
-	return cmdApp(t, true)
+	return cmdLogin(t, args)
 }

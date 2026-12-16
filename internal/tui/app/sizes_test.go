@@ -15,36 +15,22 @@ func TestEveryScreenFitsEverySize(t *testing.T) {
 	heights := []int{5, 6, 8, 10, 12, 16, 20, 24, 30, 40, 50}
 	// keys are typed into the always-focused search boxes; \r picks the top row
 	screens := map[string][]string{
-		"home":       {},
-		"providers":  {"p", "r", "o", "v", "\r"},
-		"detail":     {"p", "r", "o", "v", "\r", "g", "r", "o", "\r"},
-		"rail":       {"p", "r", "o", "v", "\r", "g", "r", "o", "\r", "1"},
-		"envcard":    {"p", "r", "o", "v", "\r", "\r"},
-		"skills":     {"s", "k", "i", "\r"},
-		"free":       {"f", "r", "e", "\r"},
-		"settings":   {"s", "e", "t", "\r"},
-		"routing":    {"s", "e", "t", "\r", "1"},
-		"status":     {"s", "t", "a", "t", "u", "\r"},
-		"scrolled":   {"p", "r", "o", "v", "\r", "END"},
-		"plans":      {"p", "r", "o", "v", "\r", "RIGHT", "RIGHT"},
-		"plandetail": {"p", "r", "o", "v", "\r", "a", "l", "i", "\r"},
+		"picker":    {},
+		"search":    {"k", "i", "m", "i"},
+		"chain":     {"\r"},
+		"adding":    {"\r", "a", "g"},
+		"fallbacks": {"\r", "a", "\x1b", "a"},
 	}
 	for name, keys := range screens {
 		for _, W := range widths {
 			for _, H := range heights {
 				opts := testOpts
 				opts.W, opts.H = W, H
-				be := moreBackend()
-				if name == "envcard" {
-					be.envKeys = []EnvKey{{Provider: "groq", Var: "GROQ_API_KEY"}}
-				}
-				if name == "scrolled" {
-					for i := 0; i < 40; i++ {
-						be.snap.Providers = append(be.snap.Providers, ProviderRow{Name: "prov" + itoa(i), Group: "paid"})
-					}
-				}
-				if name == "plans" || name == "plandetail" {
-					be.snap.Providers = planSnap().Providers
+				be := pickBackend()
+				if name == "fallbacks" {
+					be.pickRows = append(be.pickRows, PickRow{
+						Name: "openrouter/x/y", Label: "openrouter/x/y", State: StateReady, Used: 0,
+					})
 				}
 				m, err := New(opts, be, false)
 				if err != nil {
@@ -52,16 +38,11 @@ func TestEveryScreenFitsEverySize(t *testing.T) {
 				}
 				send(m, tea.WindowSizeMsg{Width: W, Height: H})
 				for _, k := range keys {
-					switch {
-					case k == "\r":
+					if k == "\r" {
 						enter(m)
-					case k == "END":
-						key(m, tea.KeyEnd, "")
-					case k == "RIGHT":
-						key(m, tea.KeyRight, "")
-					case k >= "0" && k <= "9":
-						press(m, k)
-					default:
+					} else if k == "\x1b" {
+						esc(m)
+					} else {
 						typeIn(m, k)
 					}
 				}
@@ -81,15 +62,16 @@ func TestEveryScreenFitsEverySize(t *testing.T) {
 }
 
 func TestListKeepsTheCursorVisible(t *testing.T) {
-	be := moreBackend()
+	be := pickBackend()
 	for i := 0; i < 60; i++ {
-		be.snap.Providers = append(be.snap.Providers, ProviderRow{Name: "prov" + itoa(i), Group: "paid"})
+		be.pickRows = append(be.pickRows, PickRow{
+			Name: "prov" + itoa(i) + "/m", Label: "prov" + itoa(i) + "/m", Used: 0,
+		})
 	}
 	opts := testOpts
 	opts.W, opts.H = 60, 14
 	m, _ := New(opts, be, false)
 	send(m, tea.WindowSizeMsg{Width: 60, Height: 14})
-	choose(m, "providers")
 	for i := 0; i < 40; i++ {
 		key(m, tea.KeyDown, "")
 	}
@@ -97,77 +79,20 @@ func TestListKeepsTheCursorVisible(t *testing.T) {
 	if !strings.Contains(v, "❯") {
 		t.Fatalf("the cursor row scrolled out of view:\n%s", v)
 	}
-	typeIn(m, "prov")
-	key(m, tea.KeyEnd, "")
+	typeIn(m, "prov59")
 	if !strings.Contains(viewText(m), "prov59") {
-		t.Fatalf("End did not reach the last row:\n%s", viewText(m))
+		t.Fatalf("search did not reach the last provider:\n%s", viewText(m))
 	}
 }
 
-func TestSearchFindsCatalogueProviders(t *testing.T) {
-	be := moreBackend()
-	for i := 0; i < 10; i++ {
-		be.snap.Providers = append(be.snap.Providers, ProviderRow{Name: "cat" + itoa(i), Group: ""})
-	}
-	be.snap.Providers = append(be.snap.Providers, ProviderRow{Name: "hyperbolic", Group: ""})
-	m := newTestApp(t, be, false)
-	choose(m, "providers")
-	v := viewText(m)
-	if strings.Contains(v, "hyperbolic") || !strings.Contains(v, "3 more") {
-		t.Fatalf("catalogue providers must stay behind the search:\n%s", v)
-	}
-	typeIn(m, "hyper")
-	v = viewText(m)
-	if !strings.Contains(v, "hyperbolic") || strings.Contains(v, "cat0") {
-		t.Fatalf("search must filter:\n%s", v)
-	}
-	esc(m) // clears the query first
-	if strings.Contains(viewText(m), "hyperbolic") || !strings.Contains(viewText(m), "Providers") {
-		t.Fatalf("esc must clear the search, not leave:\n%s", viewText(m))
-	}
-}
-
-func TestMouseClickOpensARowAndWheelMoves(t *testing.T) {
-	be := moreBackend()
+func TestMouseClickOpensARow(t *testing.T) {
+	be := pickBackend()
 	m := newTestApp(t, be, false)
 	f := m.frame(m.scr)
-	hs := m.scr.(*homeScreen)
+	ps := m.scr.(*pickScreen)
 	_ = viewText(m) // render once so mtop is set
-	// home rows: Start, next-step, Providers, Free models, Skills, Settings, Status
-	send(m, tea.MouseClickMsg{X: f.indent + 3, Y: f.headerRows + hs.mtop + 6, Button: tea.MouseLeft})
-	if !strings.Contains(viewText(m), "no keys yet") {
-		t.Fatalf("a click on Status did not open it:\n%s", viewText(m))
-	}
-	enter(m) // back
-	send(m, tea.MouseWheelMsg{Button: tea.MouseWheelDown})
-	send(m, tea.MouseWheelMsg{Button: tea.MouseWheelDown})
-	enter(m)
-	if !strings.Contains(viewText(m), "Providers") || !strings.Contains(viewText(m), "OpenRouter") {
-		// two wheel steps move the cursor from Start to Providers
-		t.Fatalf("wheel + enter did not open Providers:\n%s", viewText(m))
-	}
-}
-
-func TestRailAdaptsToSize(t *testing.T) {
-	be := moreBackend()
-	be.snap.Providers = []ProviderRow{{Name: "groq", Group: "free", Tag: "private", FreeEntry: true}}
-	for _, w := range []int{100, 40} {
-		opts := testOpts
-		opts.W, opts.H = w, 24
-		m, _ := New(opts, be, false)
-		send(m, tea.WindowSizeMsg{Width: w, Height: 24})
-		choose(m, "groq")
-		press(m, "1") // Set up
-		v := viewText(m)
-		if w == 100 {
-			for _, want := range []string{"Account", "Key", "Verify", "Done", "Set up"} {
-				if !strings.Contains(v, want) {
-					t.Fatalf("rail missing %q at %d:\n%s", want, w, v)
-				}
-			}
-		}
-		if w == 40 && !strings.Contains(v, "2/4") {
-			t.Fatalf("compact stepper missing at %d:\n%s", w, v)
-		}
+	send(m, tea.MouseClickMsg{X: f.indent + 3, Y: f.headerRows + ps.mtop + 1, Button: tea.MouseLeft})
+	if _, ok := m.scr.(*chainScreen); !ok {
+		t.Fatalf("a click on a model did not open the chain, got %T", m.scr)
 	}
 }

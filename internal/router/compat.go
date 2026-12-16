@@ -45,14 +45,15 @@ func chatOptions(p provider.Provider, model string) translate.ChatOptions {
 		o.MaxTokensField = c.MaxTokensField
 	}
 
+	mistral := has(model, "mistral", "codestral", "devstral", "magistral", "ministral", "pixtral") || has(p.Name, "mistral")
+
 	// DeepSeek-style thinking models want the reasoning field on every earlier
-	// assistant message.
+	// assistant message. Mistral's API rejects the field outright, so the
+	// model-name heuristic does not apply there (a deepseek on mistral).
 	o.ReasoningField = c.ReasoningField
-	o.RequireReasoning = boolOr(c.RequireReasoning, c.ReasoningField != "" || has(model, "deepseek") || has(p.Name, "deepseek"))
+	o.RequireReasoning = boolOr(c.RequireReasoning, c.ReasoningField != "" || !mistral && (has(model, "deepseek") || has(p.Name, "deepseek")))
 
 	o.StreamUsage = boolOr(c.StreamUsage, true)
-
-	mistral := has(model, "mistral", "codestral", "devstral", "magistral", "ministral", "pixtral") || has(p.Name, "mistral")
 	o.AssistantAfterTool = boolOr(c.AssistantAfterTool, mistral)
 	o.ShortToolIDs = c.ToolIDs == "alnum9" || (c.ToolIDs == "" && mistral)
 

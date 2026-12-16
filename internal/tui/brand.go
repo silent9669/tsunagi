@@ -11,17 +11,26 @@ import (
 func CardsOK(w, h int) bool { return w >= 50 && h >= 14 }
 
 // BrandBar renders the one-row top bar: the gem, name and version on the
-// left, chips or a breadcrumb dim on the right.
+// left, chips or a breadcrumb dim on the right. As width shrinks the version
+// goes first, then the right side; the name is the last thing standing.
 func (t Theme) BrandBar(version, right string, w int, utf8 bool) string {
 	gem := "◆"
 	if !utf8 {
 		gem = "*"
 	}
 	left := t.Accent.Render(gem + " tsunagi")
+	if w <= lipgloss.Width(left)+1 {
+		return truncateCells(left, max(w, 1))
+	}
 	if version != "" {
-		left += " " + t.Dim.Render(version)
+		if v := t.Dim.Render(version); lipgloss.Width(left)+1+lipgloss.Width(v)+3 <= w {
+			left += " " + v
+		}
 	}
 	r := t.Dim.Render(truncateCells(right, max(w-lipgloss.Width(left)-2, 0)))
+	if r == "" {
+		return left
+	}
 	gap := w - lipgloss.Width(left) - lipgloss.Width(r)
 	if gap < 1 {
 		gap = 1

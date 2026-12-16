@@ -1,6 +1,6 @@
-// Package app is the tsunagi interactive shell: intro, main menu, the
-// first-run wizard and the Providers/Skills screens. It talks to the rest of
-// tsunagi only through Backend, so tests can drive it with a fake.
+// Package app is the tsunagi interactive shell: pick a model, order its
+// fallbacks, start Claude Code on it. It talks to the rest of tsunagi only
+// through Backend, so tests can drive it with a fake.
 package app
 
 import (
@@ -9,119 +9,44 @@ import (
 
 	"charm.land/bubbletea/v2"
 
-	"github.com/silent9669/tsunagi/internal/skills"
 	"github.com/silent9669/tsunagi/internal/tui"
 )
 
-// VerifyResult is one provider verification attempt.
-type VerifyResult struct {
-	OK     bool
-	Model  string
-	Millis int64
-	Err    string
-}
-
-// ProviderRow is one provider line in the Providers screen.
+// ProviderRow is one provider, as the launch checks see it.
 type ProviderRow struct {
-	Name      string
-	Group     string // "free", "plan", "paid" or "local"
-	Ready     bool   // a key or sign-in (or local) is stored
-	Accounts  []string
-	Tag       string    // data label: private|trains|unknown|plan|""
-	Setup     string    // extra setup the provider needs, e.g. "account-id"
-	FreeEntry bool      // Name matches a free.Registry entry
-	Keyless   bool      // answers with no account and no key
-	Limits    string    // registry limits text, "" outside the registry
-	Plan      *PlanInfo // set on Group "plan" rows, nil for chatgpt
-}
-
-// PlanInfo is what the providers screen shows for a coding plan. Verified
-// means the details come from the provider's own docs on Checked; an
-// unverified plan only carries the flat-fee Terms line.
-type PlanInfo struct {
-	Price, Quota, Models, Needs, KeyHint, Terms, Source, Checked string
-	Signup, KeyURL                                               string
-	Verified                                                     bool
-}
-
-// EnvKey is a routable provider that an environment variable can key. The
-// value itself is never exposed through the interface.
-type EnvKey struct {
-	Provider string
-	Var      string
-}
-
-// StatusRow is one health check line in the Status screen.
-type StatusRow struct {
-	Name   string
-	OK     bool
-	Detail string
-}
-
-// ProbeRow is one free-model probe result.
-type ProbeRow struct {
-	Target string
-	OK     bool
-	Tools  bool
-	Millis int64
-	Err    string
-}
-
-// SettingsView is the editable part of the config the Settings screen shows.
-type SettingsView struct {
-	Tiers     map[string]string // opus|sonnet|haiku -> model or combo; absent = Claude
-	Scenarios map[string]string // think|long_context|web_search -> model or combo
-	Combos    []string          // combo names a tier or scenario can point at, sorted
-	Look      string
-	Theme     string
-	Anim      bool
+	Name    string
+	Group   string // "free", "plan", "paid" or "local"
+	Ready   bool   // a key or sign-in (or local) is stored
+	Keyless bool   // answers with no account and no key
 }
 
 // Snapshot is the world as the screens see it; Backend.Snapshot builds it.
 type Snapshot struct {
 	ClaudePath  string // "" when claude is not in PATH
 	ConfigPath  string
+	LaunchModel string // model new sessions start on, "" means Claude's own
 	Providers   []ProviderRow
-	FreeTargets []string // free/auto combo targets, nil when unset
-	AllowTrains map[string]bool
-	Skills      []skills.StatusEntry
-	Onboarded   bool
 }
 
 // Backend is everything the screens need from tsunagi. Package main
-// implements it; the app never touches keychain, network, browser, files or
-// exec itself.
+// implements it; the app never touches keychain, network, files or exec.
 type Backend interface {
 	Snapshot() Snapshot
+	// Status reports setup problems, in launch-check order. An empty result
+	// means the session can start.
+	Status() []StatusRow
+	// SaveKey stores a provider's key; name is the provider, key its secret.
 	SaveKey(provider, account, key string) error
-	RemoveKey(provider, account string) error
-	SignInChatGPT(ctx context.Context, account string, onURL func(url string)) (email string, err error)
-	AddGateway(name, url, dialect string, local bool) error
-	ImportOpencode() (summary string, err error)
-	Verify(ctx context.Context, provider string) VerifyResult
-	BuildFreeCombo(allowTrains map[string]bool) ([]string, error)
-	SetAllowTrains(provider string, on bool) error
-	OpenURL(url string) error
-	InstallSkills(targets []string) []skills.Result
-	RemoveSkills(targets []string) []skills.Result
-	MarkOnboarded() error
 	// ProbeLocals reports which local providers answer, once, in the
 	// background. A nil channel means "no probe".
 	ProbeLocals(ctx context.Context) <-chan map[string]bool
-	Status() []StatusRow
-	Settings() SettingsView
-	SetTier(tier, value string) error
-	SetScenario(name, value string) error
-	SetUI(look, theme string, anim bool) error
-	ResetUI() error
-	Plan(model string) []string
-	ProbeFree(ctx context.Context) ([]ProbeRow, error)
-	// EnvKeys lists unkeyed routable providers an environment variable can
-	// key, names only. ImportEnvKey stores that variable's value for the
-	// provider; DetectKey guesses providers from a pasted key's prefix.
-	EnvKeys() []EnvKey
-	ImportEnvKey(provider string) error
-	DetectKey(key string) ([]string, error)
+}
+
+// StatusRow is one setup check.
+type StatusRow struct {
+	Name   string
+	OK     bool
+	Detail string
 }
 
 // Action is what the app asks main to do when it exits.
@@ -138,21 +63,22 @@ var Version = "dev"
 
 // App is the root model.
 type App struct {
-	opts    tui.Options
-	theme   tui.Theme
-	be      Backend
-	snap    Snapshot
-	envKeys []EnvKey
-	scr     tea.Model
-	phase   float64
-	action  Action
-	wizard  bool
-	locals  map[string]bool
-	localCh <-chan map[string]bool
+	opts     tui.Options
+	theme    tui.Theme
+	be       Backend
+	snap     Snapshot
+	scr      tea.Model
+	phase    float64
+	action   Action
+	targets  []string  // chain the picker saved; the head is the launch model
+	pickRows []PickRow // every launchable model, shared with the chain's add stage
+	seaKey   string
+	seaLines []string
+	locals   map[string]bool
+	localCh  <-chan map[string]bool
 }
 
-// New builds the app. When firstRun is true it opens the wizard; otherwise
-// the intro plays (when animation is on) and lands on the menu.
+// New builds the app on the model picker.
 func New(o tui.Options, be Backend, firstRun bool) (*App, error) {
 	th, err := o.ThemeOr()
 	if err != nil {
@@ -163,22 +89,20 @@ func New(o tui.Options, be Backend, firstRun bool) (*App, error) {
 	if ch := be.ProbeLocals(context.Background()); ch != nil {
 		a.localCh = ch
 	}
-	if firstRun {
-		a.wizard = true
-		a.setScreen(newWizardWelcome(a))
-	} else {
-		a.setScreen(newHomeScreen(a))
+	if be, ok := be.(PickBackend); ok {
+		a.pickRows = be.PickModels()
 	}
+	a.setScreen(newPickScreen(a))
 	return a, nil
 }
 
 // Action reports what main should do after Run returns.
 func (a *App) Action() Action { return a.action }
 
-func (a *App) refresh() {
-	a.snap = a.be.Snapshot()
-	a.envKeys = a.be.EnvKeys()
-}
+// Targets reports the chain the picker saved, head first.
+func (a *App) Targets() []string { return a.targets }
+
+func (a *App) refresh() { a.snap = a.be.Snapshot() }
 
 // Init starts the animation tick.
 func (a *App) Init() tea.Cmd {
@@ -202,8 +126,6 @@ const artTickDur = 83 * time.Millisecond
 
 type tickMsg struct{}
 type localsMsg map[string]bool
-type startMsg struct{}
-type quitAppMsg struct{}
 
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
@@ -228,59 +150,19 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case localsMsg:
 		a.locals = msg.(localsMsg)
-	case startMsg:
+	case pickChainMsg:
+		return a, a.setScreen(newChainScreen(a, v.primary))
+	case chainSavedMsg:
+		a.targets = v.targets
 		a.action = Start
+		return a, a.setScreen(newCardScreen(a))
+	case cardDoneMsg:
+		if _, ok := a.scr.(*cardScreen); !ok {
+			return a, nil
+		}
 		return a, tea.Quit
-	case quitAppMsg:
-		a.action = Quit
-		return a, tea.Quit
-	case menuPickMsg:
-		return a, a.onMenuPick(v.value)
-	case openProviderMsg:
-		s := newProvidersScreen(a, a.wizard)
-		if v.chip == "free" {
-			s.chip = chipFree
-			s.rebuild()
-		}
-		if v.name != "" {
-			_, _ = s.open(v.name)
-		}
-		return a, a.setScreen(s)
-	case openSettingsMsg:
-		s := newSettingsScreen(a)
-		switch v.sub {
-		case "routing":
-			s.open(ssRouting, 0)
-		case "appearance":
-			s.open(ssAppearance, 0)
-		case "advanced":
-			s.open(ssAdvanced, 0)
-		}
-		return a, a.setScreen(s)
-	case providersDoneMsg:
-		a.refresh()
-		if a.wizard {
-			return a, a.setScreen(newSkillsScreen(a, true))
-		}
-		return a, a.setScreen(newHomeScreen(a))
-	case providersBackMsg:
-		return a, a.setScreen(newHomeScreen(a))
-	case skillsDoneMsg:
-		a.refresh()
-		if a.wizard {
-			return a, a.setScreen(newWizardReady(a))
-		}
-		return a, a.setScreen(newHomeScreen(a))
-	case skillsBackMsg, screenBackMsg:
-		a.refresh()
-		return a, a.setScreen(newHomeScreen(a))
-	case rerunSetupMsg:
-		a.wizard = true
-		return a, a.setScreen(newWizardWelcome(a))
-	case wizPickMsg:
-		return a, a.onWizPick(v.value)
-	case wizSkipMsg:
-		return a, a.finishWizard()
+	case chainErrMsg:
+		return a, nil
 	case tea.QuitMsg:
 		if a.action == None {
 			a.action = Quit
@@ -300,53 +182,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 	}
 	nm, cmd := a.scr.Update(msg)
-	if sm, ok := nm.(tea.Model); ok {
-		a.scr = sm
-	}
+	a.scr = nm
 	return a, cmd
-}
-
-func (a *App) onMenuPick(v string) tea.Cmd {
-	switch v {
-	case "start":
-		a.action = Start
-		return tea.Quit
-	case "providers":
-		return a.setScreen(newProvidersScreen(a, a.wizard))
-	case "skills":
-		return a.setScreen(newSkillsScreen(a, a.wizard))
-	case "free":
-		return a.setScreen(newFreeScreen(a))
-	case "settings":
-		return a.setScreen(newSettingsScreen(a))
-	case "status":
-		return a.setScreen(newStatusScreen(a))
-	}
-	a.action = Quit
-	return tea.Quit
-}
-
-func (a *App) onWizPick(v string) tea.Cmd {
-	switch v {
-	case "continue":
-		return a.setScreen(newProvidersScreen(a, true))
-	case "start":
-		a.wizard = false
-		_ = a.be.MarkOnboarded()
-		a.action = Start
-		return tea.Quit
-	case "menu":
-		return a.finishWizard()
-	}
-	return a.finishWizard() // "skip"
-}
-
-// finishWizard marks onboarding done and lands on home.
-func (a *App) finishWizard() tea.Cmd {
-	a.wizard = false
-	_ = a.be.MarkOnboarded()
-	a.refresh()
-	return a.setScreen(newHomeScreen(a))
 }
 
 // screenModel is implemented by screens that need snapshot/local updates.

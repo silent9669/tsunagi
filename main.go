@@ -30,6 +30,7 @@ func commandList() []command {
 		{"usage", "Accounts", "traffic per account, plus balances", "tsunagi usage [--days N] [--json]", cmdUsage},
 		{"providers", "Providers", "list providers and key status", "tsunagi providers [--all] [--json]", cmdProviders},
 		{"models", "Providers", "list a provider's model names", "tsunagi models [--live] [--json] <provider>", cmdModels},
+		{"model", "Providers", "show or set the launch model", "tsunagi model [<provider/model>|combo|claude-*] [--clear]", cmdModel},
 		{"add", "Providers", "add your own gateway or provider", "tsunagi add <name> <url> [--dialect d] [--local] [--header \"K: V\"] [--auth-header h] [--strategy s]", cmdAdd},
 		{"remove", "Providers", "remove a provider you added", "tsunagi remove <name>", cmdRemove},
 		{"sync", "Providers", "refresh the models.dev catalogue", "tsunagi sync", func(t *ui.Term, _ []string) int { return cmdSync(t) }},
@@ -45,8 +46,8 @@ func commandList() []command {
 		{"done", "Sessions", "record that this session finished", "tsunagi done <summary>", cmdDone},
 		{"statusline", "Info", "one-line status for Claude Code's status line", "tsunagi statusline   (reads Claude Code's JSON on stdin)", cmdStatusline},
 		{"look", "Info", "preview the interface art style and theme", "tsunagi look [--style <look>] [--theme <theme>] [--static]", cmdLook},
-		{"skills", "Info", "install tsunagi's agent skills for other tools", "tsunagi skills [--json]\n  tsunagi skills install|remove [--target claude|agents|all]", cmdSkills},
-		{"setup", "Info", "open the setup wizard", "tsunagi setup", cmdSetup},
+
+		{"setup", "Info", "add a provider key (alias of login)", "tsunagi setup <provider>", cmdSetup},
 		{"claude", "Info", "launch Claude Code through the router", "tsunagi claude [claude args]", func(t *ui.Term, a []string) int { return launch(t, a) }},
 		{"uninstall", "Info", "remove what tsunagi installed", "tsunagi uninstall [--keys] [--config] [--yes]", cmdUninstall},
 		{"completion", "Info", "shell completion script", "tsunagi completion zsh|bash|fish", cmdCompletion},

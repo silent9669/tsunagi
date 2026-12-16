@@ -21,6 +21,10 @@ func TestChatOptionsDetection(t *testing.T) {
 	if !o.AssistantAfterTool || !o.ShortToolIDs {
 		t.Errorf("mistral: %+v", o)
 	}
+	o = chatOptions(provider.Provider{Name: "mistral", BaseURL: "https://api.mistral.ai/v1"}, "deepseek-v4-1-flash-1017")
+	if o.RequireReasoning {
+		t.Errorf("mistral rejects reasoning_content; a deepseek name must not force it: %+v", o)
+	}
 	o = chatOptions(provider.Provider{Name: "gw", BaseURL: "http://127.0.0.1:4000/v1"}, "mistral-large")
 	if !o.AssistantAfterTool {
 		t.Errorf("a mistral model behind a gateway must be detected by model name: %+v", o)

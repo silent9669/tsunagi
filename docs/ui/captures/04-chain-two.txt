@@ -1,0 +1,30 @@
+◆ tsunagi dev                                                                                  Chain
+
+  › cerebras
+
+  ❯   1  groq/llama-3.3-70b-versa…  primary
+      2  cerebras/llama3.1-8b       fallback 2
+      + add a target
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  a add fallback   d remove   ↵ save and start   esc back

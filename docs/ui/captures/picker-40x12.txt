@@ -1,0 +1,12 @@
+◆ tsunagi dev                     Models
+
+  › Search models…
+
+    YOUR MODELS
+  ❯   Claude (your subscription)
+      groq/auto
+      groq/llama-3.3-70b-versatile
+      groq/gpt-oss-120b
+    ↓ 30 more
+
+  ↑↓ move   ↵ choose   tab providers

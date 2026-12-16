@@ -239,10 +239,6 @@ func modelsSummary(t *ui.Term, asJSON bool) int {
 	if asJSON {
 		return printJSON(t, data)
 	}
-	if len(names) == 0 {
-		t.Printf("  %s\n", t.Dim("no ready providers. Run: tsunagi login <provider>"))
-		return 0
-	}
 	for _, n := range names {
 		list := "(run: tsunagi models " + n + ")"
 		if len(data[n]) > 0 {
@@ -250,6 +246,27 @@ func modelsSummary(t *ui.Term, asJSON bool) int {
 		}
 		t.Printf("  %-14s %s\n", n, list)
 	}
-	t.Printf("  %s\n", t.Dim("all names: tsunagi models <provider>. Switch with /model <provider>/<model>"))
+	var combos []string
+	for name, c := range cfg.Combos {
+		combos = append(combos, name)
+		data[name] = c.Targets
+	}
+	sort.Strings(combos)
+	for _, n := range combos {
+		t.Printf("  %-14s %s\n", n, t.Dim("combo: "+strings.Join(data[n], ", ")))
+	}
+	var aliases []string
+	for n := range cfg.Aliases {
+		aliases = append(aliases, n)
+	}
+	sort.Strings(aliases)
+	for _, n := range aliases {
+		t.Printf("  %-14s %s\n", n, t.Dim("alias: "+cfg.Aliases[n]))
+	}
+	if len(names) == 0 && len(combos) == 0 && len(aliases) == 0 {
+		t.Printf("  %s\n", t.Dim("no ready providers. Run: tsunagi login <provider>"))
+		return 0
+	}
+	t.Printf("  %s\n", t.Dim("all names: tsunagi models <provider>. Switch with /model <name>"))
 	return 0
 }

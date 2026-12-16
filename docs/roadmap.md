@@ -135,3 +135,13 @@
 - [x] Plans in the Providers screen: `Plans` chip, a Plans section, plan detail cards with terms and links, sign-up and key-page actions
 - [x] Client headers (User-Agent, session id, anthropic-beta) pass unchanged to Anthropic-dialect providers — required by OpenCode Go and Alibaba plan terms
 - [ ] Live check of each plan with a real plan key (none on the test machine)
+
+## Phase 11: the three-screen interface (v0.8.0)
+
+- [x] `tsunagi` opens the model picker, always: one search box over `YOUR MODELS` (most recently used first) and `ADD A PROVIDER`, with a state pill per row
+- [x] Fallback order authored in the interface: choosing a model opens its chain, up to three targets, saved as a combo and pointed at by `model`
+- [x] Launch card: the sea, then the chain about to run, then the terminal belongs to Claude Code
+- [x] Deleted the home menu, providers browser, settings, free, plans, status and wizard screens (3,400 lines); `backend.go` cut from 810 to ~210 lines
+- [x] `tsunagi setup` folded into `tsunagi login <provider>`
+- [x] `e2e/ui.sh` rewritten for picker → chain → card → launch; `go test -race`, `make e2e` and `make e2e-ui` all pass
+- [ ] Live check with a real `/model` switch and a real quota failure mid-chain

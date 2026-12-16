@@ -52,6 +52,10 @@ var (
 
 type Config struct {
 	Default string
+	// Model is the launch model: the model new sessions start on, passed to
+	// the child as ANTHROPIC_MODEL and offered in its /model picker. "" means
+	// Claude Code's own default.
+	Model string
 	// Aliases rewrite a model name before routing, e.g. "fast" or the
 	// "claude-haiku-5-5" Claude Code uses for background work.
 	Aliases map[string]string
@@ -86,6 +90,7 @@ func (c Config) All() []provider.Provider {
 
 type file struct {
 	Default   string              `json:"default"`
+	Model     string              `json:"model"`
 	Providers []provider.Provider `json:"providers"`
 	Models    map[string]string   `json:"models"`
 	Combos    map[string]Combo    `json:"combos"`
@@ -198,6 +203,47 @@ func SetKey(path, key string, v any) error {
 	return os.Chmod(path, 0o600)
 }
 
+// SetCombo writes one named combo into the config file, keeping the others.
+// The combo is stored with the priority strategy, which is what a chain
+// authored in the interface means: try these in the order given.
+func SetCombo(path, name string, targets []string) error {
+	doc := map[string]json.RawMessage{}
+	if b, err := os.ReadFile(path); err == nil {
+		if err := json.Unmarshal(b, &doc); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	combos := map[string]Combo{}
+	if raw, ok := doc["combos"]; ok {
+		if err := json.Unmarshal(raw, &combos); err != nil {
+			return fmt.Errorf("%s: combos: %w", path, err)
+		}
+	}
+	combos[name] = Combo{Targets: targets, Strategy: "priority"}
+	b, err := json.Marshal(combos)
+	if err != nil {
+		return err
+	}
+	doc["combos"] = b
+	return writeDoc(path, doc)
+}
+
+func writeDoc(path string, doc map[string]json.RawMessage) error {
+	b, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, append(b, '\n'), 0o600); err != nil {
+		return err
+	}
+	return os.Chmod(path, 0o600)
+}
+
 // User returns only what the config file at path defines.
 func User(path string) (string, []provider.Provider, error) {
 	b, err := os.ReadFile(path)
@@ -233,6 +279,10 @@ func LoadFrom(path string) (Config, error) {
 	if f.Default != "" {
 		cfg.Default = f.Default
 	}
+	if strings.ContainsAny(f.Model, " \t\r\n") {
+		return cfg, fmt.Errorf("%s: model %q is not a model name", path, f.Model)
+	}
+	cfg.Model = f.Model
 	cfg.Aliases = f.Models
 	for _, up := range f.Providers {
 		if up.Name == "" || up.BaseURL == "" {
