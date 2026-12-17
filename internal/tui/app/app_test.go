@@ -112,6 +112,12 @@ func typeIn(m *App, s string) {
 	}
 }
 
+// searchIn opens the picker's vim-style search and types the query.
+func searchIn(m *App, s string) {
+	typeIn(m, "/")
+	typeIn(m, s)
+}
+
 func enter(m *App) { send(m, tea.KeyPressMsg{Code: tea.KeyEnter}) }
 
 func esc(m *App) { send(m, tea.KeyPressMsg{Code: tea.KeyEscape}) }

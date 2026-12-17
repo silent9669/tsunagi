@@ -1,30 +1,6 @@
 ◆ tsunagi dev                                                                              Providers
 
-  › openrouter
+  / openrouter
 
     FREE
-  ❯   OpenRouter [free]  [no key]   trains · 20 requests/min, 50/day; 1000/day after $10 of…
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  type search   ↑↓ move   ↵ open   esc quit
+  ❯   OpenRouter [no key]   trains

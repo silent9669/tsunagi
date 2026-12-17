@@ -90,6 +90,7 @@ func Builtin() []Provider {
 		{Name: "minimax", BaseURL: "https://api.minimax.io/anthropic", Dialect: Anthropic},
 		{Name: "qwen", BaseURL: "https://dashscope-intl.aliyuncs.com/apps/anthropic", Dialect: Anthropic},
 		{Name: "fireworks", BaseURL: "https://api.fireworks.ai/inference", Dialect: Anthropic},
+		{Name: "tokenharbor", BaseURL: "https://tokenharbor.ai", Dialect: Anthropic},
 		{Name: "llamacpp", BaseURL: "http://127.0.0.1:8080", Dialect: Anthropic, Local: true},
 		{Name: "ollama", BaseURL: "http://127.0.0.1:11434/v1", Dialect: OpenAIChat, Local: true},
 		{Name: "lmstudio", BaseURL: "http://127.0.0.1:1234/v1", Dialect: OpenAIChat, Local: true},

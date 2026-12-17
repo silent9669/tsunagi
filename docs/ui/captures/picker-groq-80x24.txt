@@ -1,24 +1,9 @@
 ◆ tsunagi dev                                                          Providers
 
-  › groq
+  / groq
 
     READY
-  ❯   Groq      [free]  [ready]    private · per-model request and token…
+  ❯   Groq       private
 
     SAVED CHAINS
-      groq/auto [ready]            combo, 2 targets
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  type search   ↑↓ move   ↵ open   esc quit
+      groq/auto

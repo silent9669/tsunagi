@@ -9,7 +9,7 @@ import (
 	"github.com/silent9669/tsunagi/internal/tui"
 )
 
-// State is what a model row's pill reports, so colour carries meaning.
+// State is the provider access state the backend attached to a model row.
 type State int
 
 const (
@@ -44,7 +44,7 @@ type ProviderStub struct {
 	HasKey  bool
 	Ready   bool   // a usable key/sign-in, keyless access, or a local server
 	Keyless bool   // answers with no account and no key
-	Detail  string // limits, price or endpoint, kept to one note column
+	Detail  string // one short access, price or endpoint note
 	Auth    string // sign-in flow used instead of a key, e.g. "chatgpt"
 }
 
@@ -82,6 +82,7 @@ type pickScreen struct {
 	mode     pickMode
 	provider string
 	notice   string
+	vim      vimNav
 }
 
 type pickLoadedMsg struct{ rows []PickRow }
@@ -108,14 +109,8 @@ func newPickScreen(a *App) *pickScreen {
 }
 
 func (s *pickScreen) newInput(value string) tui.Input {
-	ph := "Search providers..."
-	if s.mode == pickModels {
-		ph = "Search models..."
-	}
-	if s.opts.UTF8 {
-		ph = strings.TrimSuffix(ph, "...") + "…"
-	}
-	in := tui.NewInput(ph, false, s.th, s.opts.UTF8)
+	in := tui.NewInput("", false, s.th, s.opts.UTF8)
+	in.SetPrompt("/")
 	in.SetValue(value)
 	return in
 }
@@ -134,22 +129,29 @@ func (s *pickScreen) crumbs() []string {
 	return []string{"Providers", s.providerLabel()}
 }
 
-func (s *pickScreen) legend() []string {
-	if s.mode == pickModels {
-		return []string{"type|search", "↑↓|move", "↵|choose", "esc|back"}
+func (s *pickScreen) searchVisible() bool {
+	return s.vim.searching || strings.TrimSpace(s.in.Value()) != ""
+}
+
+func (s *pickScreen) headerRows() int {
+	rows := 0
+	if s.searchVisible() {
+		rows++
 	}
-	return []string{"type|search", "↑↓|move", "↵|open", "esc|quit"}
+	if s.notice != "" {
+		rows++
+	}
+	if rows > 0 {
+		rows++ // one blank row before the list
+	}
+	return rows
 }
 
 func (s *pickScreen) size() {
-	chrome := 3 // input, blank, list edge
-	s.mtop = 2  // input row plus the blank before the list
-	if s.notice != "" {
-		chrome++
-		s.mtop++
-	}
+	head := s.headerRows()
+	s.mtop = head
 	s.in = fit(s.in, s.w-6, 1).(tui.Input)
-	s.list = fit(s.list, s.w, max(s.h-chrome, 1)).(tui.List)
+	s.list = fit(s.list, s.w, max(s.h-head, 1)).(tui.List)
 }
 
 func (s *pickScreen) reload() {
@@ -187,7 +189,7 @@ func (s *pickScreen) modelRows(q string) []tui.ListRow {
 		}
 		rows = append(rows, tui.ListRow{
 			Kind: tui.RowItem, Label: label, Value: "m:" + r.Name,
-			Note: r.Note, NoteCol: true, Badges: []string{stateBadge(r.State)},
+			Note: r.Note, NoteCol: true,
 		})
 	}
 	if matched == 0 {
@@ -262,7 +264,7 @@ func (s *pickScreen) providerRows(q string) []tui.ListRow {
 		for _, p := range items {
 			rows = append(rows, tui.ListRow{
 				Kind: tui.RowItem, Label: providerLabel(p), Value: "p:" + p.Name,
-				Badges: providerBadges(p), Note: p.Detail, NoteCol: true,
+				Badges: providerBadges(p), Note: providerDetail(p), NoteCol: true,
 			})
 		}
 	}
@@ -296,7 +298,6 @@ func (s *pickScreen) chainRows(q string) []tui.ListRow {
 	for _, r := range items {
 		rows = append(rows, tui.ListRow{
 			Kind: tui.RowItem, Label: r.Label, Value: "m:" + r.Name,
-			Note: r.Note, NoteCol: true, Badges: []string{stateBadge(r.State)},
 		})
 	}
 	return rows
@@ -327,6 +328,35 @@ func (s *pickScreen) providerLabel() string {
 	return s.provider
 }
 
+// providerDetail keeps the one decision fact visible in the browser short.
+// Local endpoints are the only technical detail worth showing, and even those
+// do not need the scheme or API suffix.
+func providerDetail(p ProviderStub) string {
+	if providerKind(p) != "local" {
+		d := p.Detail
+		if i := strings.Index(d, " · "); i >= 0 {
+			d = d[:i]
+		}
+		if i := strings.Index(d, ";"); i >= 0 {
+			d = d[:i]
+		}
+		if strings.HasPrefix(d, "subscription,") {
+			d = "subscription"
+		}
+		if i := strings.Index(d, ", $"); i >= 0 {
+			d = d[:i]
+		}
+		if i := strings.Index(d, " ("); i >= 0 {
+			d = d[:i]
+		}
+		return d
+	}
+	d := strings.TrimPrefix(p.Detail, "http://")
+	d = strings.TrimPrefix(d, "https://")
+	d = strings.TrimSuffix(d, "/v1")
+	return d
+}
+
 func providerKind(p ProviderStub) string {
 	if p.Kind != "" {
 		return p.Kind
@@ -339,41 +369,35 @@ func providerReady(p ProviderStub) bool {
 }
 
 func providerBadges(p ProviderStub) []string {
-	b := []string{providerKind(p)}
 	switch {
 	case p.Keyless:
-		b = append(b, "keyless")
+		return []string{"keyless"}
 	case providerReady(p):
-		b = append(b, "ready")
+		return nil // the READY group already carries that meaning
 	case p.Auth != "":
-		b = append(b, "sign in")
+		return []string{"sign in"}
 	default:
-		b = append(b, "no key")
-	}
-	return b
-}
-
-func stateBadge(st State) string {
-	switch st {
-	case StateReady:
-		return "ready"
-	case StateNoKey:
-		return "no key"
-	case StateOutOfQuota:
-		return "out of quota"
-	default:
-		return "free"
+		return []string{"no key"}
 	}
 }
 
 func (s *pickScreen) Init() tea.Cmd { return s.in.Init() }
 
 func (s *pickScreen) View() tea.View {
-	lines := []string{s.in.View().Content}
+	var lines []string
+	if s.searchVisible() {
+		if s.vim.searching {
+			lines = append(lines, s.in.View().Content)
+		} else {
+			lines = append(lines, s.th.Dim.Render("/ "+s.in.Value()))
+		}
+	}
 	if s.notice != "" {
 		lines = append(lines, s.th.Err.Render(s.notice))
 	}
-	lines = append(lines, "")
+	if len(lines) > 0 {
+		lines = append(lines, "")
+	}
 	lines = append(lines, s.list.View().Content)
 	return tea.NewView(strings.Join(lines, "\n"))
 }
@@ -400,47 +424,64 @@ func (s *pickScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tui.Chosen:
 		return s.choose(v.Value)
 	case tea.KeyPressMsg:
-		switch {
-		case v.Code == 'c' && v.Mod&tea.ModCtrl != 0:
-			return s, tea.Quit
-		case v.Code == tea.KeyEscape:
-			if strings.TrimSpace(s.in.Value()) != "" {
-				s.in.SetValue("")
+		if s.vim.searching {
+			cmd := s.vim.searchKey(v, &s.in, &s.list, func() {
 				s.notice = ""
-				s.size()
-				s.list.Reset()
 				s.rebuild()
-				return s, nil
-			}
-			if s.mode == pickModels {
-				return s.backToProviders(), nil
-			}
+				s.list.Reset()
+			})
+			return s, cmd
+		}
+		cmd, action := s.vim.normalKey(v, &s.list)
+		switch action {
+		case vimSearch:
+			s.vim.startSearch()
+			s.size()
+			s.rebuild()
+			return s, nil
+		case vimEscape:
+			return s.escape()
+		case vimBack:
+			return s.back()
+		case vimQuit:
 			return s, tea.Quit
 		}
+		if cmd != nil {
+			return s, cmd
+		}
+		return s, nil
 	}
 	if v, ok := msg.(tea.MouseClickMsg); ok {
 		mo := tea.Mouse(v)
-		mo.Y -= s.mtop // the input and blank rows are not list rows
+		mo.Y -= s.mtop // the rows above the list are not list rows
 		if mo.Y < 0 {
 			return s, nil
 		}
 		msg = tea.MouseClickMsg(mo)
 	}
-	before := s.in.Value()
-	nm, cmd := s.in.Update(msg)
-	s.in = nm.(tui.Input)
-	nm, cmd2 := s.list.Update(msg)
+	nm, cmd := s.list.Update(msg)
 	s.list = nm.(tui.List)
-	if cmd2 != nil {
-		return s, cmd2
-	}
-	if s.in.Value() != before {
+	return s, cmd
+}
+
+func (s *pickScreen) escape() (tea.Model, tea.Cmd) {
+	if strings.TrimSpace(s.in.Value()) != "" {
+		s.in.SetValue("")
 		s.notice = ""
+		s.vim.searching = false
 		s.size()
 		s.list.Reset()
+		s.rebuild()
+		return s, nil
 	}
-	s.rebuild()
-	return s, cmd
+	return s.back()
+}
+
+func (s *pickScreen) back() (tea.Model, tea.Cmd) {
+	if s.mode == pickModels {
+		return s.backToProviders(), nil
+	}
+	return s, tea.Quit
 }
 
 func (s *pickScreen) choose(value string) (tea.Model, tea.Cmd) {
@@ -487,6 +528,7 @@ func (s *pickScreen) showProvider(name string) {
 	s.notice = ""
 	s.provider = name
 	s.mode = pickModels
+	s.vim = vimNav{}
 	s.in = s.newInput("")
 	s.size()
 	s.list.Reset()
@@ -497,6 +539,7 @@ func (s *pickScreen) backToProviders() tea.Model {
 	s.notice = ""
 	s.provider = ""
 	s.mode = pickProviders
+	s.vim = vimNav{}
 	s.in = s.newInput("")
 	s.size()
 	s.list.Reset()
@@ -507,6 +550,7 @@ func (s *pickScreen) backToProviders() tea.Model {
 func (s *pickScreen) restore(mode pickMode, provider, query string) {
 	s.mode = mode
 	s.provider = provider
+	s.vim = vimNav{}
 	s.in = s.newInput(query)
 	s.size()
 	s.list.Reset()

@@ -132,18 +132,19 @@ func comboNote(c config.Combo) string {
 }
 
 var builtinDisplayNames = map[string]string{
-	"chatgpt":   "ChatGPT",
-	"deepseek":  "DeepSeek",
-	"fireworks": "Fireworks",
-	"llamacpp":  "llama.cpp",
-	"lmstudio":  "LM Studio",
-	"mistral":   "Mistral",
-	"moonshot":  "Moonshot",
-	"openai":    "OpenAI",
-	"qwen":      "Qwen",
-	"together":  "Together",
-	"vllm":      "vLLM",
-	"xai":       "xAI",
+	"chatgpt":     "ChatGPT",
+	"deepseek":    "DeepSeek",
+	"fireworks":   "Fireworks",
+	"llamacpp":    "llama.cpp",
+	"lmstudio":    "LM Studio",
+	"mistral":     "Mistral",
+	"moonshot":    "Moonshot",
+	"openai":      "OpenAI",
+	"qwen":        "Qwen",
+	"together":    "Together",
+	"tokenharbor": "Token Harbor",
+	"vllm":        "vLLM",
+	"xai":         "xAI",
 }
 
 // PickProviders is the provider browser: catalogue and built-in names with
@@ -185,20 +186,13 @@ func (b backend) PickProviders() []app.ProviderStub {
 			stub.Kind = "free"
 			stub.Label = e.Name
 			stub.Detail = e.Data
-			if e.Limits != "" {
-				stub.Detail += " · " + e.Limits
-			}
 		default:
 			if pe, ok := plans.Find(p.Name); ok {
 				stub.Kind = "plan"
 				stub.Label = pe.Name
 				stub.Detail = pe.Price
-				if pe.Quota != "" {
-					stub.Detail += " · " + pe.Quota
-				}
 			} else {
 				stub.Kind = "paid"
-				stub.Detail = p.BaseURL
 			}
 		}
 		if stub.Label == "" {

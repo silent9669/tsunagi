@@ -1,8 +1,8 @@
 ◆ tsunagi dev        Providers
 
-  › Search providers…
-
-    ↑ 1 more
+    READY
   ❯   Cerebras
-    ↓ 37 more
-  type search   ↑↓ move
+      Groq
+      OpenRouter
+
+    ↓ 35 more

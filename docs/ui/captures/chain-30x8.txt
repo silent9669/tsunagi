@@ -1,8 +1,5 @@
 ◆ tsunagi dev            Chain
 
-  ❯   1  groq/llama-3.3-70b-ve
-      + add a target
-
-
-
-  a add fallback   d remove
+  ❯   1  groq/lla…
+      + Add fallb…
+      → Start ses…

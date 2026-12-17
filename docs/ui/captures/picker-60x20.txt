@@ -1,20 +1,20 @@
 ◆ tsunagi dev                                      Providers
 
-  › Search providers…
-
     READY
-  ❯   Cerebras             [paid]  [ready]    https://api…
-      Groq                 [free]  [ready]    private ·…
-      OpenRouter           [free]  [ready]    trains ·…
+  ❯   Cerebras
+      Groq                                   private
+      OpenRouter                             trains
 
     SAVED CHAINS
-      groq/auto            [ready]            combo, 2…
+      groq/auto
 
     FREE
-      Cohere (trial key)   [free]  [no key]   trains ·…
-      Google AI Studio     [free]  [no key]   trains ·…
-      Z.ai API (GLM Flash) [free]  [no key]   private ·…
+      Cohere (trial key)          [no key]   trains
+      Google AI Studio            [no key]   trains
+      Z.ai API (GLM Flash)        [no key]   private
 
-    ↓ 26 more
-
-  type search   ↑↓ move   ↵ open   esc quit
+    PLANS
+      Alibaba Cloud Coding Plan   [no key]   $50/mo
+      Kimi Code                   [no key]   included in…
+      MiniMax M Plan (Token Plan) [no key]   subscription
+    ↓ 23 more

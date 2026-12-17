@@ -13,6 +13,7 @@ import (
 	"github.com/silent9669/tsunagi/internal/catalog"
 	"github.com/silent9669/tsunagi/internal/config"
 	"github.com/silent9669/tsunagi/internal/events"
+	"github.com/silent9669/tsunagi/internal/provider"
 	"github.com/silent9669/tsunagi/internal/tui/app"
 )
 
@@ -267,6 +268,9 @@ func TestCheckKeyProviderRejectsKnownMismatchWithoutLeakingKey(t *testing.T) {
 	if err := checkKeyProvider("openrouter", "sk-or-v1-secret"); err != nil {
 		t.Fatalf("matching key rejected: %v", err)
 	}
+	if err := checkKeyProvider("tokenharbor", "thk_live_secret"); err != nil {
+		t.Fatalf("Token Harbor key rejected: %v", err)
+	}
 	if err := checkKeyProvider("mistral", "sk-ant-secret"); err == nil {
 		t.Fatal("Claude key accepted for a provider")
 	}
@@ -383,7 +387,20 @@ func TestPickProvidersLabelsBuiltins(t *testing.T) {
 	for _, stub := range (backend{}).PickProviders() {
 		labels[stub.Name] = stub.Label
 	}
-	if labels["chatgpt"] != "ChatGPT" || labels["mistral"] != "Mistral" {
+	if labels["chatgpt"] != "ChatGPT" || labels["mistral"] != "Mistral" || labels["tokenharbor"] != "Token Harbor" {
 		t.Fatalf("built-in labels = %+v", labels)
 	}
+}
+
+func TestTokenHarborBuiltinUsesTheAnthropicEndpoint(t *testing.T) {
+	for _, p := range provider.Builtin() {
+		if p.Name != "tokenharbor" {
+			continue
+		}
+		if p.BaseURL != "https://tokenharbor.ai" || p.Dialect != provider.Anthropic {
+			t.Fatalf("tokenharbor = %+v", p)
+		}
+		return
+	}
+	t.Fatal("tokenharbor missing from provider.Builtin")
 }

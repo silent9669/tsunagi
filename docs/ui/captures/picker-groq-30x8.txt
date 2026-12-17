@@ -1,8 +1,8 @@
 ◆ tsunagi dev        Providers
 
-  › groq
+  / groq
 
-    ↑ 1 more
+    READY
   ❯   Groq
-    ↓ 3 more
-  type search   ↑↓ move
+
+    ↓ 2 more

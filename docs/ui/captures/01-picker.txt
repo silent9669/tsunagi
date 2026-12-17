@@ -1,30 +1,30 @@
 ◆ tsunagi dev                                                                              Providers
 
-  › Search providers…
-
     READY
-  ❯   Cerebras                    [paid]  [ready]    https://api.cerebras.ai/v1
-      Groq                        [free]  [ready]    private · per-model request and token caps,…
+  ❯   Cerebras
+      Groq                                   private
 
     FREE
-      Cohere (trial key)          [free]  [no key]   trains · 20 requests/min, 1,000…
-      Google AI Studio            [free]  [no key]   trains · free tier on selected models,…
-      OpenRouter                  [free]  [no key]   trains · 20 requests/min, 50/day; 1000/day…
-      Z.ai API (GLM Flash)        [free]  [no key]   private · GLM-4.7-Flash and GLM-4.5-Flash…
+      Cohere (trial key)          [no key]   trains
+      Google AI Studio            [no key]   trains
+      OpenRouter                  [no key]   trains
+      Z.ai API (GLM Flash)        [no key]   private
 
     PLANS
-      Alibaba Cloud Coding Plan   [plan]  [no key]   $50/mo (Pro) · 6,000 requests per 5 hours,…
-      Kimi Code                   [plan]  [no key]   included in Kimi membership · by membership…
-      MiniMax M Plan (Token Plan) [plan]  [no key]   subscription, see the plan page · shared…
-      Ollama Cloud                [plan]  [no key]   pay as you go; Pro $20/mo with $60 of…
-      OpenCode Go                 [plan]  [no key]   $10/mo Go, $40/mo Go Plus · included usage…
-      Volcengine Ark Coding Plan  [plan]  [no key]   Lite and Pro tiers · per-period request quota
-      Z.ai GLM Coding Plan        [plan]  [no key]   from $18/mo (Lite, Pro, Max) · 5-hour and…
+      Alibaba Cloud Coding Plan   [no key]   $50/mo
+      Kimi Code                   [no key]   included in Kimi membership
+      MiniMax M Plan (Token Plan) [no key]   subscription
+      Ollama Cloud                [no key]   pay as you go
+      OpenCode Go                 [no key]   $10/mo Go
+      Volcengine Ark Coding Plan  [no key]   Lite and Pro tiers
+      Z.ai GLM Coding Plan        [no key]   from $18/mo
 
     PAID
-      ChatGPT                     [paid]  [sign in]  https://api.openai.com/v1
-      DeepSeek                    [paid]  [no key]   https://api.deepseek.com/anthropic
-      Fireworks                   [paid]  [no key]   https://api.fireworks.ai/inference
-    ↓ 13 more
-
-  type search   ↑↓ move   ↵ open   esc quit
+      ChatGPT                     [sign in]
+      DeepSeek                    [no key]
+      Fireworks                   [no key]
+      Mistral                     [no key]
+      Moonshot                    [no key]
+      OpenAI                      [no key]
+      opencode                    [no key]
+    ↓ 10 more

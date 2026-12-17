@@ -16,7 +16,7 @@ func TestEveryScreenFitsEverySize(t *testing.T) {
 	// keys are typed into the always-focused search boxes; \r picks the top row
 	screens := map[string][]string{
 		"picker":    {},
-		"search":    {"k", "i", "m", "i"},
+		"search":    {"/", "k", "i", "m", "i"},
 		"chain":     {"\r", "\r"},
 		"adding":    {"\r", "\r", "a", "g"},
 		"fallbacks": {"\r", "\r", "a", "\x1b", "a"},
@@ -77,7 +77,7 @@ func TestListKeepsTheCursorVisible(t *testing.T) {
 	if !strings.Contains(v, "❯") {
 		t.Fatalf("the cursor row scrolled out of view:\n%s", v)
 	}
-	typeIn(m, "prov59")
+	searchIn(m, "prov59")
 	if !strings.Contains(viewText(m), "prov59") {
 		t.Fatalf("search did not reach the last provider:\n%s", viewText(m))
 	}

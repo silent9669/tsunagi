@@ -112,6 +112,48 @@ func (l *List) move(d int) {
 	}
 }
 
+// Move steps the cursor by d rows, skipping headings and dim rows.
+func (l *List) Move(d int) {
+	l.move(d)
+	l.reveal()
+}
+
+// Page steps by one visible page in direction d.
+func (l *List) Page(d int) {
+	l.Move(d * max(l.h, 1))
+}
+
+// HalfPage steps by half a visible page in direction d.
+func (l *List) HalfPage(d int) {
+	l.Move(d * max(l.h/2, 1))
+}
+
+// Home moves to the first selectable row.
+func (l *List) Home() {
+	l.sel = l.firstSelectable()
+	l.reveal()
+}
+
+// End moves to the last selectable row.
+func (l *List) End() {
+	for i := len(l.Rows) - 1; i >= 0; i-- {
+		if l.Rows[i].Kind == RowItem {
+			l.sel = i
+			break
+		}
+	}
+	l.reveal()
+}
+
+// Choose emits the highlighted row, as enter does.
+func (l *List) Choose() (tea.Cmd, bool) {
+	r, ok := l.Selected()
+	if !ok {
+		return nil, false
+	}
+	return func() tea.Msg { return Chosen{Value: r.Value, Ref: r.Ref} }, true
+}
+
 func (l *List) reveal() {
 	if l.h < 1 {
 		return
@@ -184,25 +226,20 @@ func (l List) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		switch v.Code {
 		case tea.KeyUp:
-			l.move(-1)
+			l.Move(-1)
 		case tea.KeyDown:
-			l.move(1)
+			l.Move(1)
 		case tea.KeyPgUp:
-			l.move(-max(l.h, 1))
+			l.Page(-1)
 		case tea.KeyPgDown:
-			l.move(max(l.h, 1))
+			l.Page(1)
 		case tea.KeyHome:
-			l.sel = l.firstSelectable()
+			l.Home()
 		case tea.KeyEnd:
-			for i := len(l.Rows) - 1; i >= 0; i-- {
-				if l.Rows[i].Kind == RowItem {
-					l.sel = i
-					break
-				}
-			}
+			l.End()
 		case tea.KeyEnter:
-			if r, ok := l.Selected(); ok {
-				return l, func() tea.Msg { return Chosen{Value: r.Value, Ref: r.Ref} }
+			if cmd, ok := l.Choose(); ok {
+				return l, cmd
 			}
 		case tea.KeyEscape:
 			return l, func() tea.Msg { return Quit{} }
@@ -212,14 +249,8 @@ func (l List) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return l, nil
 }
 
-// badgeSlot is the column width each badge slot takes so rows stay aligned:
-// slot 0 is the group badge, slot 1 the data/access badge.
-func badgeSlot(i int) int {
-	if i == 0 {
-		return 5
-	}
-	return 7
-}
+// badgeSlot is the column width each badge slot takes so rows stay aligned.
+func badgeSlot(i int) int { return 7 }
 
 // View renders the windowed rows: ❯ cursor, state glyph, name column,
 // padded badge slots and a dim note cut on a word boundary; headings and
@@ -242,9 +273,9 @@ func (l List) View() tea.View {
 		room--
 	}
 	end := min(len(l.Rows), l.top+max(room, 1))
-	// The name column is the longest name in the visible window, capped at
-	// 28 cells. Measuring every row here made large catalogues expensive on
-	// every animation frame.
+	// The name column is the longest name in the visible window. It is wide
+	// enough for model ids on normal terminals and narrows before small
+	// screens overflow. Measuring only visible rows keeps large catalogues cheap.
 	nameW := 4
 	slots := 0
 	for _, r := range l.Rows[l.top:end] {
@@ -258,7 +289,7 @@ func (l List) View() tea.View {
 			slots = len(r.Badges)
 		}
 	}
-	nameW = min(nameW, 28)
+	nameW = min(nameW, min(36, max(w-24, 12)))
 	if l.top > 0 {
 		rows = append(rows, "  "+l.theme.Dim.Render(up+" "+itoa2(l.top)+" more"))
 	}

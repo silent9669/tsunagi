@@ -1,30 +1,5 @@
 ◆ tsunagi dev                                                                                  Chain
 
-  ❯   1  groq/llama-3.3-70b-versa…  primary
-      + add a target
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  a add fallback   d remove   [ ] move   ↵ save and start   esc back
+  ❯   1  groq/llama-3.3-70b-versatile  primary
+      + Add fallback
+      → Start session

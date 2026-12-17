@@ -28,8 +28,7 @@ func newCardScreen(a *App) *cardScreen {
 	return &cardScreen{opts: a.opts, th: a.theme, targets: a.targets}
 }
 
-func (c *cardScreen) title() string    { return "Start" }
-func (c *cardScreen) legend() []string { return []string{"↵|start"} }
+func (c *cardScreen) title() string { return "Start" }
 
 func (c *cardScreen) Init() tea.Cmd {
 	return tea.Tick(cardHold, func(time.Time) tea.Msg { return cardDoneMsg{} })

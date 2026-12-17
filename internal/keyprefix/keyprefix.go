@@ -22,6 +22,7 @@ var prefixes = []struct {
 	{"csk-", "cerebras"},
 	{"pplx-", "perplexity"},
 	{"fw_", "fireworks"},
+	{"thk_live_", "tokenharbor"},
 	{"hf_", "huggingface"},
 	{"sk-proj-", "openai"},
 	{"oc_sk_", "opencode-go"},

@@ -40,7 +40,7 @@ func TestPickStartsWithProvidersNotAnthropic(t *testing.T) {
 		t.Fatalf("initial mode = %v, want providers", p.mode)
 	}
 	v := viewText(p)
-	for _, want := range []string{"READY", "Z.ai", "Kimi Code", "OpenRouter", "ready", "no key"} {
+	for _, want := range []string{"READY", "Z.ai", "Kimi Code", "OpenRouter", "no key"} {
 		if !strings.Contains(v, want) {
 			t.Fatalf("provider picker missing %q:\n%s", want, v)
 		}
@@ -223,22 +223,26 @@ func TestPickReadyProviderJumpsToItsModels(t *testing.T) {
 	}
 }
 
-func TestPickEscapeClearsSearchThenQuits(t *testing.T) {
+func TestPickEscapeLeavesSearchThenClearsQueryThenQuits(t *testing.T) {
 	m, p := pickSetup(t, pickBackend())
-	typeIn(m, "zai")
+	searchIn(m, "zai")
 	if p.in.Value() != "zai" {
 		t.Fatalf("query = %q", p.in.Value())
 	}
 	esc(m)
+	if p.vim.searching || p.in.Value() != "zai" {
+		t.Fatalf("first escape search/query = %v/%q", p.vim.searching, p.in.Value())
+	}
+	esc(m)
 	if p.in.Value() != "" {
-		t.Fatalf("escape did not clear search, query = %q", p.in.Value())
+		t.Fatalf("second escape did not clear search, query = %q", p.in.Value())
 	}
 	if m.Action() == Quit {
-		t.Fatal("first escape quit instead of clearing search")
+		t.Fatal("clearing the query quit the app")
 	}
 	esc(m)
 	if m.Action() != Quit {
-		t.Fatalf("second escape action = %v, want Quit", m.Action())
+		t.Fatalf("third escape action = %v, want Quit", m.Action())
 	}
 }
 
@@ -435,7 +439,7 @@ func TestMouseClickAccountsForPickerChrome(t *testing.T) {
 	m := newTestApp(t, be, false)
 	f := m.frame(m.scr)
 	ps := m.scr.(*pickScreen)
-	if ps.mtop != 2 {
+	if ps.mtop != 0 {
 		t.Fatalf("list top = %d", ps.mtop)
 	}
 	send(m, tea.MouseClickMsg{X: f.indent + 3, Y: f.headerRows + ps.mtop + 1, Button: tea.MouseLeft})
@@ -505,7 +509,7 @@ func TestEscapeReturnsFromModelsToProviders(t *testing.T) {
 func TestChainBackRestoresTheModelSearch(t *testing.T) {
 	m, _ := pickSetup(t, pickBackend())
 	enter(m) // zai provider
-	typeIn(m, "glm")
+	searchIn(m, "glm")
 	enter(m) // zai/glm-5.3 model
 	if _, ok := m.scr.(*chainScreen); !ok {
 		t.Fatalf("model did not open chain, got %T", m.scr)
@@ -553,7 +557,7 @@ func TestKeyCancelRestoresProviderSearch(t *testing.T) {
 	be := pickBackend()
 	be.pickStubs = []ProviderStub{{Name: "openrouter", Label: "OpenRouter", Kind: "free"}}
 	m, _ := pickSetup(t, be)
-	typeIn(m, "openrouter")
+	searchIn(m, "openrouter")
 	enter(m)
 	if _, ok := m.scr.(*keyScreen); !ok {
 		t.Fatalf("provider did not open key form, got %T", m.scr)
@@ -565,5 +569,159 @@ func TestKeyCancelRestoresProviderSearch(t *testing.T) {
 	}
 	if p.mode != pickProviders || p.in.Value() != "openrouter" {
 		t.Fatalf("restored mode/query = %v/%q", p.mode, p.in.Value())
+	}
+}
+
+func TestPickerUsesVimNormalModeUntilSearchIsOpened(t *testing.T) {
+	be := pickBackend()
+	be.pickStubs = []ProviderStub{
+		{Name: "groq", Label: "Groq", Kind: "free", Ready: true},
+		{Name: "mistral", Label: "Mistral", Kind: "paid", Ready: true},
+		{Name: "zai", Label: "Z.ai", Kind: "paid", Ready: true},
+	}
+	m, p := pickSetup(t, be)
+	if p.searchVisible() || p.mtop != 0 {
+		t.Fatalf("search visible at startup: visible=%v top=%d", p.searchVisible(), p.mtop)
+	}
+	first, _ := p.list.Selected()
+	key(m, 'j', "j")
+	second, _ := p.list.Selected()
+	if second.Value == first.Value {
+		t.Fatalf("j did not move the cursor: %q", second.Value)
+	}
+	if p.in.Value() != "" {
+		t.Fatalf("normal-mode j typed into search: %q", p.in.Value())
+	}
+	key(m, 'k', "k")
+	again, _ := p.list.Selected()
+	if again.Value != first.Value {
+		t.Fatalf("k did not move back to %q, got %q", first.Value, again.Value)
+	}
+	key(m, '/', "/")
+	if !p.vim.searching || !p.searchVisible() || p.mtop == 0 {
+		t.Fatalf("slash did not open search: searching=%v visible=%v top=%d", p.vim.searching, p.searchVisible(), p.mtop)
+	}
+}
+
+func TestPickerVimTopBottomAndPaging(t *testing.T) {
+	be := pickBackend()
+	for i := 0; i < 30; i++ {
+		be.pickStubs = append(be.pickStubs, ProviderStub{Name: "prov" + itoa(i), Label: "prov" + itoa(i), Kind: "paid"})
+	}
+	m, p := pickSetup(t, be)
+	first, _ := p.list.Selected()
+	key(m, 'G', "G")
+	last, _ := p.list.Selected()
+	if last.Value == first.Value {
+		t.Fatalf("G did not move to the bottom: %q", last.Value)
+	}
+	key(m, 'g', "g")
+	key(m, 'g', "g")
+	top, _ := p.list.Selected()
+	if top.Value != first.Value {
+		t.Fatalf("gg did not move to the top: got %q want %q", top.Value, first.Value)
+	}
+	send(m, tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
+	paged, _ := p.list.Selected()
+	if paged.Value == top.Value {
+		t.Fatalf("ctrl+d did not page down from %q", top.Value)
+	}
+	send(m, tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl})
+	back, _ := p.list.Selected()
+	if back.Value != top.Value {
+		t.Fatalf("ctrl+u did not page back to %q, got %q", top.Value, back.Value)
+	}
+}
+
+func TestChainShiftJKReordersTargets(t *testing.T) {
+	m := newTestApp(t, pickBackend(), false)
+	c := newChainScreen(m, "a/1")
+	c.targets = []string{"a/1", "b/2", "c/3"}
+	c.rebuild()
+	c.list.Select("t:c/3")
+	m.setScreen(c)
+
+	key(m, 'K', "K")
+	if got := strings.Join(c.targets, ","); got != "a/1,c/3,b/2" {
+		t.Fatalf("K move = %s", got)
+	}
+	key(m, 'J', "J")
+	if got := strings.Join(c.targets, ","); got != "a/1,b/2,c/3" {
+		t.Fatalf("J move = %s", got)
+	}
+}
+
+func TestChainActionsAreRowsAndSlashOpensFallbackSearch(t *testing.T) {
+	m := newTestApp(t, pickBackend(), false)
+	c := newChainScreen(m, "zai/glm-5.3")
+	m.setScreen(c)
+	v := viewText(c)
+	for _, want := range []string{"+ Add fallback", "Start session"} {
+		if !strings.Contains(v, want) {
+			t.Fatalf("chain action %q missing:\n%s", want, v)
+		}
+	}
+	key(m, '/', "/")
+	cs := m.scr.(*chainScreen)
+	if !cs.adding || !cs.vim.searching {
+		t.Fatalf("slash did not open fallback search: adding=%v searching=%v", cs.adding, cs.vim.searching)
+	}
+}
+
+func TestRootViewHasNoKeyLegend(t *testing.T) {
+	m := newTestApp(t, pickBackend(), false)
+	out := stripANSI(m.View().Content)
+	for _, unwanted := range []string{"move", "select", "esc back"} {
+		if strings.Contains(out, unwanted) {
+			t.Fatalf("key legend still rendered %q:\n%s", unwanted, out)
+		}
+	}
+}
+
+func TestKeySaveOpensProviderScopedModelsWithoutProviderPrefix(t *testing.T) {
+	be := pickBackend()
+	be.pickStubs = []ProviderStub{{Name: "openrouter", Label: "OpenRouter", Kind: "free"}}
+	m, _ := pickSetup(t, be)
+	enter(m)
+	be.pickRows = append(be.pickRows, PickRow{Name: "openrouter/free-code", Label: "openrouter/free-code", Prov: "openrouter", State: StateReady})
+	typeIn(m, "sk-or-v1-test")
+	enter(m)
+	p, ok := m.scr.(*pickScreen)
+	if !ok {
+		t.Fatalf("save did not return to picker, got %T", m.scr)
+	}
+	row, ok := p.list.Selected()
+	if !ok || row.Label != "free-code" {
+		t.Fatalf("provider-scoped row = %+v ok=%v", row, ok)
+	}
+}
+
+func TestChainDoesNotOpenFallbackSearchWhenFull(t *testing.T) {
+	m := newTestApp(t, pickBackend(), false)
+	c := newChainScreen(m, "a/1")
+	c.targets = []string{"a/1", "b/2", "c/3"}
+	m.setScreen(c)
+	key(m, 'a', "a")
+	if c.adding {
+		t.Fatal("full chain opened fallback search")
+	}
+}
+
+func TestProviderDetailKeepsOneShortFact(t *testing.T) {
+	cases := map[string]string{
+		"trains · 20 requests/min, 50/day":       "trains",
+		"$10/mo Go, $40/mo Go Plus":              "$10/mo Go",
+		"from $18/mo (Lite, Pro, Max)":           "from $18/mo",
+		"pay as you go; Pro $20/mo with credits": "pay as you go",
+		"subscription, see the plan page":        "subscription",
+		"included in Kimi membership":            "included in Kimi membership",
+	}
+	for in, want := range cases {
+		if got := providerDetail(ProviderStub{Kind: "plan", Detail: in}); got != want {
+			t.Fatalf("providerDetail(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := providerDetail(ProviderStub{Kind: "local", Detail: "http://127.0.0.1:11434/v1"}); got != "127.0.0.1:11434" {
+		t.Fatalf("local detail = %q", got)
 	}
 }

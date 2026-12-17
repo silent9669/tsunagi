@@ -16,9 +16,6 @@ type titled interface{ title() string }
 // crumber is implemented by screens that carry a deeper breadcrumb path.
 type crumber interface{ crumbs() []string }
 
-// legendary is implemented by screens that name their keys on the last row.
-type legendary interface{ legend() []string }
-
 // wizStager is implemented by wizard screens that show the progress rail.
 type wizStager interface{ wizStage() (cur int, on bool) }
 
@@ -65,7 +62,6 @@ type frame struct {
 	seaRows    int
 	banner     int // 0 none, 1 wordmark+sea, 2 sea, 3 small sea
 	wizRail    int // wizard progress step, -1 none
-	footerRows int
 	bodyW      int
 	bodyH      int
 	indent     int
@@ -104,10 +100,7 @@ func (a *App) frame(scr tea.Model) frame {
 		}
 	}
 	f.headerRows++ // blank separator
-	if H >= 8 {
-		f.footerRows = 1
-	}
-	f.bodyH = max(H-f.headerRows-f.footerRows, 1)
+	f.bodyH = max(H-f.headerRows, 1)
 	return f
 }
 
@@ -265,13 +258,6 @@ func (a *App) View() tea.View {
 	for _, l := range bl {
 		lines = append(lines, indent+l)
 	}
-	if f.footerRows > 0 {
-		for len(lines) < f.H-1 {
-			lines = append(lines, "")
-		}
-		lines = lines[:f.H-1]
-		lines = append(lines, indent+a.legendLine(f))
-	}
 	clip := lipgloss.NewStyle().MaxWidth(f.W)
 	for i, l := range lines {
 		if lipgloss.Width(l) > f.W {
@@ -282,13 +268,4 @@ func (a *App) View() tea.View {
 		lines = lines[:f.H]
 	}
 	return tea.NewView(strings.Join(lines, "\n"))
-}
-
-// legendLine names the keys of the current screen, as many as fit.
-func (a *App) legendLine(f frame) string {
-	pairs := []string{"↑↓|move", "↵|select", "esc|back"}
-	if l, ok := a.scr.(legendary); ok {
-		pairs = l.legend()
-	}
-	return tui.Legend(a.theme, a.opts.UTF8, f.bodyW, pairs...)
 }

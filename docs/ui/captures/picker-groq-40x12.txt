@@ -1,12 +1,9 @@
 ◆ tsunagi dev                  Providers
 
-  › groq
+  / groq
 
     READY
-  ❯   Groq      [free]  [ready]
+  ❯   Groq       private
 
     SAVED CHAINS
-      groq/auto [ready]
-
-
-  type search   ↑↓ move   ↵ open
+      groq/auto

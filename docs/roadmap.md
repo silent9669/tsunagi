@@ -156,3 +156,11 @@
 - [x] Router failover treats classified retryable replies, 408 and 5xx as target failures without falsely cooling account keys for endpoint-wide failures
 - [x] Explicit `claude/claude-*` combo targets keep the client's Claude credential inside the Anthropic boundary while rewriting only the model field
 - [x] `tsunagi doctor --fix` repairs malformed combos with a backup; router e2e runs with isolated HOME and Claude config
+
+## Phase 13: vim-modal interface and Token Harbor (v0.10.0)
+
+- [x] Modal vim navigation in picker and chain screens: normal mode by default, `/` or `i` search, `j/k`, `h/l`, `gg/G`, `ctrl+d/u` half pages and `ctrl+f/b` full pages; arrows, mouse, PgUp/PgDown, Home and End remain
+- [x] Footer key legends removed; chain actions are visible rows (`+ Add fallback`, `→ Start session`)
+- [x] Fallback ordering uses `J`/`K` (with `[`/`]` aliases), deletion uses `d` or `x`, and `a` opens fallback search already typing
+- [x] Provider rows cut down to access state plus one short decision fact; paid endpoints and long quota prose stay out of the picker
+- [x] Token Harbor added as a built-in Anthropic-dialect provider at `https://tokenharbor.ai`, with `thk_live_` key detection and live discovery through its authenticated `GET /v1/models`; docs checked 2026-12-17, no live key test on this machine

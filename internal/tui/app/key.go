@@ -42,8 +42,7 @@ func newKeyScreen(a *App, stub ProviderStub, mode pickMode, query string) *keySc
 	return s
 }
 
-func (s *keyScreen) title() string    { return "Provider key" }
-func (s *keyScreen) legend() []string { return []string{"↵|save", "esc|cancel"} }
+func (s *keyScreen) title() string { return "Provider key" }
 func (s *keyScreen) crumbs() []string {
 	return []string{"Providers", providerLabel(s.stub), "Key"}
 }

@@ -17,6 +17,7 @@ func TestDetect(t *testing.T) {
 		{"csk-abc", []string{"cerebras"}},
 		{"pplx-abc", []string{"perplexity"}},
 		{"fw_abc", []string{"fireworks"}},
+		{"thk_live_abc", []string{"tokenharbor"}},
 		{"hf_abc", []string{"huggingface"}},
 		{"sk-proj-abc", []string{"openai"}},
 		{"oc_sk_abc", []string{"opencode-go", "opencode"}},

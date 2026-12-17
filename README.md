@@ -3,18 +3,14 @@
 Claude Code on other providers' models, free or paid. Pick the provider first, then the model, set what it falls back to, and go. Your Claude credentials are never copied or stored, the picker does not offer your Claude subscription as a target, and your Claude Desktop and plain `claude` sessions carry on exactly as they are.
 
 ```text
-◆ tsunagi 0.9.0                                                                            Providers
-
-  › Search providers…
+◆ tsunagi 0.10.0                                                                           Providers
 
     READY
-  ❯   Mistral                     [paid]  [ready]    https://api.mistral.ai/v1
-      Kilo Gateway                [free]  [keyless]  trains · free models only, best effort…
+  ❯   Mistral
+      Kilo Gateway            [keyless]   trains
 
     FREE
-      OpenRouter                  [free]  [no key]   trains · 20 requests/min, 50/day…
-
-  type search   ↑↓ move   ↵ open   esc quit
+      OpenRouter              [no key]    trains
 ```
 
 macOS only (arm64 and amd64). Open source, built on your own keys.
@@ -51,11 +47,13 @@ Then run `tsunagi`. It opens the provider picker and nothing else.
 
 Four steps.
 
-**Provider.** One search box over ready, free, plan, paid and local providers, with privacy, limits, price and endpoint notes. Keyed providers sort before keyless firehoses. Type to filter, arrows to move, enter to open. A provider that needs a key opens a masked key form; ChatGPT points at its browser sign-in instead.
+**Provider.** Ready, free, plan, paid and local providers in one list, with only the access state and one short decision note. Keyed providers sort before keyless firehoses. Enter opens a provider; one that needs a key opens a masked key form, while ChatGPT points at its browser sign-in instead.
 
-**Model.** Entering a provider opens only its models, without repeating the provider prefix. Live local/provider detection fills in models the catalogue does not know. Escape returns to the provider list. The picker does not offer your Claude subscription as a target.
+**Model.** Entering a provider opens only its models, without repeating the provider prefix. Live local/provider detection fills in models the catalogue does not know. Back returns to the provider list. The picker does not offer your Claude subscription as a target.
 
-**Chain.** Choosing a model opens its fallback order: the model you picked is `primary`, and you can add up to two more. When a primary fails — a 429, a balance that ran out, a rejected key — the router tries the next one before Claude Code ever sees an error. `a` adds a target, `d` removes a fallback, `[` and `]` reorder targets, enter saves and starts.
+**Chain.** Choosing a model opens its fallback order: the model you picked is `primary`, and you can add up to two more. When a primary fails — a 429, a balance that ran out, a rejected key — the router tries the next one before Claude Code ever sees an error. `a` opens fallback search already typing, `d` or `x` removes a fallback, `J`/`K` reorder targets, and enter on a target or the start row saves and starts.
+
+The interface is vim-modal. Normal mode is the default: `j`/`k` or arrows move, `l` or enter opens, `h` or escape goes back, `gg`/`G` jump top/bottom, `ctrl+d`/`ctrl+u` move half pages and `ctrl+f`/`ctrl+b` whole pages. `/` or `i` opens search; escape returns to normal mode with the query preserved. Mouse clicks, wheel, PgUp/PgDown, Home and End still work.
 
 **Start.** The sea, then the chain you are about to run, then the terminal belongs to Claude Code.
 

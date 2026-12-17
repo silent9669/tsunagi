@@ -1,12 +1,12 @@
 ◆ tsunagi dev                  Providers
 
-  › Search providers…
-
     READY
-  ❯   Cerebras   [paid]  [ready]
-      Groq       [free]  [ready]
-      OpenRouter [free]  [ready]
+  ❯   Cerebras
+      Groq        private
+      OpenRouter  trains
 
-    ↓ 34 more
+    SAVED CHAINS
+      groq/auto
 
-  type search   ↑↓ move   ↵ open
+    FREE
+    ↓ 31 more

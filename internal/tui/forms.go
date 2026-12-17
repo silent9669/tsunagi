@@ -546,6 +546,7 @@ type Input struct {
 	theme  Theme
 	masked bool
 	utf8   bool
+	prompt string
 	w      int
 }
 
@@ -572,12 +573,18 @@ func (m Input) Value() string { return m.ti.Value() }
 // SetValue replaces the field's text; an empty string clears it.
 func (m *Input) SetValue(v string) { m.ti.SetValue(v) }
 
+// SetPrompt replaces the leading prompt glyph.
+func (m *Input) SetPrompt(prompt string) { m.prompt = prompt }
+
 // line is the one rendered row of the field: prompt glyph plus the value or
 // its mask.
 func (m Input) line() string {
 	prompt := ">"
 	if m.utf8 {
 		prompt = "›"
+	}
+	if m.prompt != "" {
+		prompt = m.prompt
 	}
 	content := m.theme.Text.Render(m.ti.View())
 	if m.masked && m.ti.Value() != "" {

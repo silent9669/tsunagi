@@ -43,6 +43,7 @@ type chainScreen struct {
 	err         error
 	sourceCombo string
 	sourceChain []string
+	vim         vimNav
 }
 
 func newChainScreen(a *App, primary string) *chainScreen {
@@ -59,11 +60,8 @@ func newChainScreen(a *App, primary string) *chainScreen {
 			break
 		}
 	}
-	ph := "Search a fallback model..."
-	if a.opts.UTF8 {
-		ph = "Search a fallback model…"
-	}
-	s.in = tui.NewInput(ph, false, s.th, a.opts.UTF8)
+	s.in = tui.NewInput("", false, s.th, a.opts.UTF8)
+	s.in.SetPrompt("/")
 	s.list = tui.NewList(s.th, a.opts.UTF8)
 	f := a.frame(s)
 	s.w, s.h = f.bodyW, f.bodyH
@@ -74,20 +72,13 @@ func newChainScreen(a *App, primary string) *chainScreen {
 
 func (s *chainScreen) title() string { return "Chain" }
 
-func (s *chainScreen) legend() []string {
-	if s.adding {
-		return []string{"↑↓|move", "↵|add", "esc|cancel"}
-	}
-	return []string{"a|add fallback", "d|remove", "[ ]|move", "↵|save and start", "esc|back"}
-}
-
 func (s *chainScreen) size() {
 	rows := 0
 	if s.adding {
-		rows += 2
+		rows += 2 // search row and blank
 	}
 	if s.err != nil {
-		rows += 2
+		rows += 2 // error row and blank
 	}
 	s.in = fit(s.in, s.w-6, 1).(tui.Input)
 	s.list = fit(s.list, s.w, max(s.h-rows, 1)).(tui.List)
@@ -112,7 +103,7 @@ func (s *chainScreen) rebuild() {
 			}
 			rows = append(rows, tui.ListRow{
 				Kind: tui.RowItem, Label: r.Label, Value: "f:" + r.Name,
-				Note: stateBadge(r.State), NoteCol: true,
+				Note: r.Note, NoteCol: true,
 			})
 		}
 		if len(rows) == 0 {
@@ -124,7 +115,7 @@ func (s *chainScreen) rebuild() {
 	for i, t := range s.targets {
 		role := "primary"
 		if i > 0 {
-			role = "fallback " + itoa(i+1)
+			role = "fallback"
 		}
 		rows = append(rows, tui.ListRow{
 			Kind: tui.RowItem, Label: itoa(i+1) + "  " + displayTarget(t), Value: "t:" + t,
@@ -132,8 +123,13 @@ func (s *chainScreen) rebuild() {
 		})
 	}
 	if len(s.targets) < maxChain {
-		rows = append(rows, tui.ListRow{Kind: tui.RowItem, Label: "+ add a target", Value: "add"})
+		rows = append(rows, tui.ListRow{Kind: tui.RowItem, Label: "+ Add fallback", Value: "add"})
 	}
+	start := "→ Start session"
+	if !s.opts.UTF8 {
+		start = "-> Start session"
+	}
+	rows = append(rows, tui.ListRow{Kind: tui.RowItem, Label: start, Value: "start"})
 	s.list.SetRows(rows)
 }
 
@@ -173,27 +169,13 @@ func (s *chainScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		s.size()
 		s.rebuild()
 		return s, nil
+	case tea.KeyPressMsg:
+		return s.key(v)
 	case tui.Quit, tui.Skipped, tui.Cancelled:
 		if s.adding {
-			s.adding = false
-			s.err = nil
-			s.size()
-			s.rebuild()
-			return s, nil
+			return s.cancelAdding(), nil
 		}
 		return s, func() tea.Msg { return chainBackMsg{} }
-	}
-	if k, ok := keyOf(msg); ok && !s.adding {
-		switch k {
-		case "a":
-			return s.startAdding(), nil
-		case "d":
-			return s.removeSelected(), nil
-		case "[":
-			return s.moveSelected(-1), nil
-		case "]":
-			return s.moveSelected(1), nil
-		}
 	}
 	if v, ok := msg.(tea.MouseClickMsg); ok {
 		mo := tea.Mouse(v)
@@ -203,27 +185,83 @@ func (s *chainScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		msg = tea.MouseClickMsg(mo)
 	}
-	if s.adding {
-		// the search box takes the typing, the list takes the arrows and enter
-		if k, ok := msg.(tea.KeyPressMsg); ok && k.Code == tea.KeyEnter {
-			nm, cmd := s.list.Update(msg)
-			s.list = nm.(tui.List)
-			return s, cmd
-		}
-		nm, cmd := s.in.Update(msg)
-		s.in = nm.(tui.Input)
-		s.rebuild()
-		return s, cmd
-	}
 	nm, cmd := s.list.Update(msg)
 	s.list = nm.(tui.List)
 	return s, cmd
 }
 
+func (s *chainScreen) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if ctrlRune(k, 'c') {
+		return s, tea.Quit
+	}
+	if s.adding {
+		if s.vim.searching {
+			cmd := s.vim.searchKey(k, &s.in, &s.list, func() {
+				s.rebuild()
+				s.list.Reset()
+			})
+			return s, cmd
+		}
+		cmd, action := s.vim.normalKey(k, &s.list)
+		switch action {
+		case vimSearch:
+			s.vim.startSearch()
+			return s, nil
+		case vimBack, vimEscape, vimQuit:
+			return s.cancelAdding(), nil
+		}
+		if cmd != nil {
+			return s, cmd
+		}
+		if keyRune(k, 'a') {
+			s.vim.startSearch()
+		}
+		return s, nil
+	}
+
+	cmd, action := s.vim.normalKey(k, &s.list)
+	switch action {
+	case vimSearch:
+		return s.startAdding(), nil
+	case vimBack, vimEscape:
+		return s, func() tea.Msg { return chainBackMsg{} }
+	case vimQuit:
+		return s, tea.Quit
+	}
+	if cmd != nil {
+		return s, cmd
+	}
+	switch {
+	case keyRune(k, 'a'):
+		return s.startAdding(), nil
+	case keyRune(k, 'd') || keyRune(k, 'x'):
+		return s.removeSelected(), nil
+	case keyRune(k, 'K') || keyRune(k, '['):
+		return s.moveSelected(-1), nil
+	case keyRune(k, 'J') || keyRune(k, ']'):
+		return s.moveSelected(1), nil
+	}
+	return s, nil
+}
+
 func (s *chainScreen) startAdding() tea.Model {
+	if len(s.targets) >= maxChain {
+		return s
+	}
 	s.adding = true
 	s.err = nil
 	s.in.SetValue("")
+	s.vim = vimNav{searching: true}
+	s.size()
+	s.rebuild()
+	return s
+}
+
+func (s *chainScreen) cancelAdding() tea.Model {
+	s.adding = false
+	s.err = nil
+	s.in.SetValue("")
+	s.vim = vimNav{}
 	s.size()
 	s.rebuild()
 	return s
@@ -280,6 +318,8 @@ func (s *chainScreen) choose(value string) (tea.Model, tea.Cmd) {
 	switch {
 	case value == "add":
 		return s.startAdding(), nil
+	case value == "start":
+		return s.save()
 	case strings.HasPrefix(value, "f:"):
 		return s.addTarget(strings.TrimPrefix(value, "f:")), nil
 	case strings.HasPrefix(value, "t:"):
@@ -300,6 +340,8 @@ func (s *chainScreen) addTarget(name string) tea.Model {
 	}
 	s.targets = append(s.targets, name)
 	s.adding = false
+	s.vim = vimNav{}
+	s.in.SetValue("")
 	s.size()
 	s.rebuild()
 	return s
@@ -322,23 +364,14 @@ func (s *chainScreen) save() (tea.Model, tea.Cmd) {
 
 type chainErrMsg struct{ err error }
 
-// keyOf returns a printable single-character key for shortcut handling.
-func keyOf(msg tea.Msg) (string, bool) {
-	k, ok := msg.(tea.KeyPressMsg)
-	if !ok {
-		return "", false
-	}
-	s := k.String()
-	if len(s) == 1 {
-		return s, true
-	}
-	return "", false
-}
-
 func (s *chainScreen) View() tea.View {
 	var lines []string
 	if s.adding {
-		lines = append(lines, s.in.View().Content, "")
+		search := s.th.Dim.Render("/ " + s.in.Value())
+		if s.vim.searching {
+			search = s.in.View().Content
+		}
+		lines = append(lines, search, "")
 	}
 	if s.err != nil {
 		lines = append(lines, s.th.Err.Render(s.err.Error()), "")

@@ -14,26 +14,23 @@ Four steps. No menu, no wizard, no stepper, no settings screen.
 
 ### 1. Providers — the default screen
 
-One always-focused search box. Ready providers first, then saved chains, free offers, plans, paid APIs and local servers.
+Normal-mode list. Ready providers first, then saved chains, free offers, plans, paid APIs and local servers.
 
 ```
   tsunagi                                                                  Providers
 
-  › Search providers…
-
   READY
-  ❯ Mistral                     [paid]  [ready]   https://api.mistral.ai/v1
-    Kilo Gateway                [free]  [keyless] trains · free models only…
+  ❯ Mistral
+    Kilo Gateway              [keyless]   trains
 
   FREE
-    OpenRouter                  [free]  [no key]  trains · 20 requests/min…
-
-  type search   ↑↓ move   ↵ open   esc quit
+    OpenRouter                [no key]    trains
 ```
 
 - Keyed providers sort before keyless firehoses.
 - Saved chains stay below ready providers so they do not hijack provider search; chains containing Claude targets are not offered here.
-- Enter opens a usable provider's models. A provider that needs a key opens the masked key form. ChatGPT points at its sign-in instead.
+- Enter or `l` opens a usable provider's models. A provider that needs a key opens the masked key form. ChatGPT points at its sign-in instead.
+- The row shows access state and one short decision fact only; endpoints and long quota prose stay out of the picker.
 
 ### 2. Models — scoped to the chosen provider
 
@@ -42,30 +39,27 @@ The breadcrumb carries the provider; rows omit the repeated provider prefix.
 ```
   tsunagi                                                       Providers › Mistral
 
-  › Search models…
-
   MODELS
-  ❯ mistral-large-latest        [ready]   live
-    devstral-2512               [ready]   live
-
-  type search   ↑↓ move   ↵ choose   esc back
+  ❯ mistral-large-latest
+    devstral-2512
 ```
 
-Live local/provider detection fills gaps in the catalogue. Escape returns to providers. The picker never offers the user's Claude subscription as a target.
+Live local/provider detection fills gaps in the catalogue. `h` or escape returns to providers. The picker never offers the user's Claude subscription as a target.
 
 ### 3. Chain — opens on a model pick
 
 ```
-  zai/glm-5.3                                       ● ready
-
   1  zai/glm-5.3                    primary
-  2  kimi-code/k3.1-pro             fallback  2
-  3  + add a target
-
-  a add   d remove   [ ] move   ↵ save and start   esc back
+  2  kimi-code/k3.1-pro             fallback
+  + Add fallback
+  → Start session
 ```
 
-Up to three targets. Saving writes them as a single named entry; the router's existing failover does the rest. This replaces authoring `combos` by hand. `[` and `]` reorder targets; the primary cannot be removed because it is the chain itself.
+Up to three targets. Saving writes them as a single named entry; the router's existing failover does the rest. This replaces authoring `combos` by hand. `a` opens fallback search already in typing mode, `J`/`K` reorder targets (`[` and `]` remain aliases), `d` or `x` removes a fallback, and enter on a target or the start row saves. The primary cannot be removed because it is the chain itself.
+
+### Keys
+
+Normal mode is the default. `j`/`k` or arrows move, `l` or enter opens, `h` or escape goes back, `gg`/`G` jump top and bottom, `ctrl+d`/`ctrl+u` move half pages and `ctrl+f`/`ctrl+b` whole pages. `/` or `i` enters search; escape returns to normal mode with the query preserved, and escape again clears it. Mouse clicks, wheel, PgUp/PgDown, Home and End still work. There is no footer key legend; actions that are not ordinary list rows are visible rows themselves.
 
 ### 4. Card — between picker and Claude Code
 
@@ -130,6 +124,7 @@ All six steps landed; `go test -race ./...`, `make e2e` and `make e2e-ui` pass.
 ### Updates after v1
 
 - The picker was reworked provider-first: providers are the default screen, enter drills into a provider-scoped model list and escape walks back. There is no separate provider/model tab mode.
+- The interface is now vim-modal rather than always typing into search: `/` or `i` opens search, normal mode owns `j/k`, `h/l`, `gg/G` and ctrl paging keys. Footer key legends were removed; chain actions are visible rows.
 - The Claude subscription row is no longer offered. Saved chains containing Claude targets are hidden from the picker, although existing config semantics remain for compatibility.
 - Choosing a provider that needs a key opens a small masked key form. Browser sign-in providers such as ChatGPT are not given a misleading key prompt.
 - The picker auto-refreshes a stale catalogue in the background and probes usable providers for live models the catalogue does not list. Models that cannot serve Claude Code well (non-chat endpoints, and models the catalogue marks as lacking tool calling) are filtered; `tsunagi models --all` still shows everything.

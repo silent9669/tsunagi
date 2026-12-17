@@ -339,7 +339,7 @@ func mergeDetectedRows(rows []PickRow, detected map[string][]string, states map[
 				continue
 			}
 			seen[name] = true
-			out = append(out, PickRow{Name: name, Label: name, Prov: prov, State: st, Note: "live", Used: 20})
+			out = append(out, PickRow{Name: name, Label: name, Prov: prov, State: st, Used: 20})
 		}
 	}
 	return out

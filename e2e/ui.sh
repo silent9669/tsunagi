@@ -46,7 +46,10 @@ cleanup() { for s in $SESS; do tmux kill-session -t "$s" 2>/dev/null || true; do
 trap cleanup EXIT
 
 ENVV="HOME='$HOME' TSUNAGI_E2E_DIR='$E2E' TSUNAGI_E2E_CLAUDE='$E2E/claude-stub' TSUNAGI_NO_ANIM=1"
-cap() { tmux capture-pane -p -t "$1" | expand -t 8 > "$OUT/$2.txt"; }
+cap() {
+  tmux capture-pane -p -t "$1" | expand -t 8 | sed -e 's/[[:space:]]*$//' > "$OUT/$2.txt"
+  awk '{ lines[NR]=$0 } END { last=NR; while (last > 0 && lines[last] == "") last--; for (i = 1; i <= last; i++) print lines[i] }'     "$OUT/$2.txt" > "$OUT/$2.tmp" && mv "$OUT/$2.tmp" "$OUT/$2.txt"
+}
 key() { tmux send-keys -t "$1" "$2"; sleep "${3:-0.4}"; }
 text() { tmux send-keys -l -t "$1" "$2"; sleep "${3:-0.4}"; }
 ok=1
@@ -63,10 +66,10 @@ cap $S 01-picker
 chk 01-picker "READY"
 chk 01-picker "Groq"
 chk 01-picker "Cerebras"
-chk 01-picker "ready"
 nope 01-picker "Claude (your subscription)"
 nope 01-picker "groq/llama-3.3-70b-versatile"
 
+text $S / 0.2
 text $S groq 0.5
 cap $S 02-search
 chk 02-search "Groq"
@@ -76,13 +79,20 @@ key $S C-m 0.7
 key $S C-m 0.8
 cap $S 03-chain
 chk 03-chain "primary"
-chk 03-chain "+ add a target"
+chk 03-chain "+ Add fallback"
 
 key $S a 0.4
 text $S cerebras 0.4
 key $S C-m 0.6
 cap $S 04-chain-two
-chk 04-chain-two "fallback 2"
+chk 04-chain-two "fallback"
+chk 04-chain-two "cerebras/llama3.1-8b"
+
+text $S j 0.2
+text $S K 0.3
+cap $S 06-chain-reorder
+chk 06-chain-reorder "1  cerebras/llama3.1-8b"
+text $S J 0.3
 
 key $S C-m 2.0
 sleep 1
@@ -108,6 +118,7 @@ cap $M 10-picker-all
 chk 10-picker-all "READY"
 chk 10-picker-all "Groq"
 nope 10-picker-all "Claude (your subscription)"
+text $M / 0.2
 text $M cerebras 0.6
 cap $M 11-search-cerebras
 chk 11-search-cerebras "Cerebras"
@@ -124,6 +135,7 @@ tmux kill-session -t $M 2>/dev/null || true
 K=tsunagi-e2e-key; SESS="$SESS $K"
 tmux new-session -d -s $K -x 100 -y 30 "env $ENVV '$T'"
 sleep 1.2
+text $K / 0.2
 text $K openrouter 0.5
 cap $K 20-provider-browser
 chk 20-provider-browser "Providers"
@@ -142,6 +154,38 @@ grep -q '"openrouter":"sk-or-v1-e2e"' "$E2E/keys.json" \
   || { echo "openrouter key was not stored"; ok=0; }
 tmux kill-session -t $K 2>/dev/null || true
 
+# --- session 4: vim motions --------------------------------------------------
+
+V=tsunagi-e2e-vim; SESS="$SESS $V"
+tmux new-session -d -s $V -x 100 -y 30 "env $ENVV '$T'"
+sleep 1.2
+text $V j 0.3
+cap $V 30-vim-j
+chk 30-vim-j "❯   Groq"
+text $V k 0.3
+cap $V 31-vim-k
+chk 31-vim-k "❯   Cerebras"
+text $V G 0.3
+cap $V 32-vim-bottom
+nope 32-vim-bottom "❯   Cerebras"
+text $V g 0.1
+text $V g 0.3
+cap $V 33-vim-top
+chk 33-vim-top "❯   Cerebras"
+key $V C-d 0.3
+cap $V 34-vim-paged
+nope 34-vim-paged "❯   Cerebras"
+key $V C-u 0.3
+cap $V 35-vim-pageback
+chk 35-vim-pageback "❯   Cerebras"
+text $V l 0.5
+cap $V 36-vim-open
+chk 36-vim-open "llama3.1-8b"
+text $V h 0.5
+cap $V 37-vim-back
+chk 37-vim-back "Cerebras"
+tmux kill-session -t $V 2>/dev/null || true
+
 # --- real-size captures ------------------------------------------------------
 
 for sz in "120 42" "100 30" "80 24" "60 20" "40 12" "30 8"; do
@@ -150,6 +194,7 @@ for sz in "120 42" "100 30" "80 24" "60 20" "40 12" "30 8"; do
   tmux new-session -d -s "$s" -x "$w" -y "$h" "env $ENVV '$T'"
   sleep 1.2
   cap "$s" "picker-${w}x${h}"
+  text "$s" / 0.2
   text "$s" groq 0.4
   cap "$s" "picker-groq-${w}x${h}"
   key "$s" C-m 0.5
@@ -159,7 +204,6 @@ for sz in "120 42" "100 30" "80 24" "60 20" "40 12" "30 8"; do
 done
 
 chk "picker-120x42" "READY"
-chk "picker-80x24" "ready"
 chk "chain-80x24" "primary"
 
 # --- theme captures ----------------------------------------------------------

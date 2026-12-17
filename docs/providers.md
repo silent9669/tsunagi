@@ -1,6 +1,6 @@
 # Provider survey
 
-Checked 2026-11-15 from vendor docs and third-party guides. Re-verify an endpoint before shipping it in the built-in list.
+Checked 2026-11-15 from vendor docs and third-party guides; the Token Harbor row was checked 2026-12-17. Re-verify an endpoint before shipping it in the built-in list.
 
 Claude Code only speaks the Anthropic Messages API. A Provider is cheap to support when it already serves that Dialect, and costly when it does not.
 
@@ -20,6 +20,7 @@ Set the base URL to the value below. Claude Code appends `/v1/messages`.
 | MiniMax | `https://api.minimax.io/anthropic` | China endpoint: `api.minimaxi.com/anthropic`. |
 | Alibaba (Qwen) | `https://dashscope-intl.aliyuncs.com/apps/anthropic` | China-hosted. |
 | Fireworks | `https://api.fireworks.ai/inference` | `count_tokens` returns 404. |
+| Token Harbor | `https://tokenharbor.ai` | Universal `thk_live_` key; every catalog model works on `/v1/messages`; `GET /v1/models` needs the key. Large calls may need the user's own spend confirmation choice. |
 | SiliconFlow | not verified | Reported as Anthropic-compatible. |
 | llama.cpp `llama-server` | `http://127.0.0.1:<port>` | Local. Anthropic Messages support added in 2026. |
 | Ollama, LM Studio | not verified | Check whether the Anthropic route is native in the installed version. |
@@ -76,6 +77,9 @@ Sources:
 - https://opencode.ai/docs/console/harnesses/claude-code/
 - https://opencode.ai/docs/console/models/
 - https://docs.fireworks.ai/tools-sdks/anthropic-compatibility
+- https://tokenharbor.ai/docs/api/curl
+- https://tokenharbor.ai/docs/api/models
+- https://tokenharbor.ai/docs/integrations/claude-code
 - https://app.stationx.net/articles/claude-code-other-models
 - https://github.com/Alorse/cc-compatible-models
 - https://code.claude.com/docs/en/llm-gateway
