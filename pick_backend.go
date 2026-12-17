@@ -12,6 +12,7 @@ import (
 	"github.com/silent9669/tsunagi/internal/events"
 	"github.com/silent9669/tsunagi/internal/free"
 	"github.com/silent9669/tsunagi/internal/plans"
+	"github.com/silent9669/tsunagi/internal/router"
 
 	"github.com/silent9669/tsunagi/internal/tui/app"
 )
@@ -314,6 +315,22 @@ func cleanChain(targets []string) ([]string, error) {
 		out = append(out, target)
 	}
 	return out, nil
+}
+
+// NextAccount names the next key for a provider that already has one, so a
+// second account is added beside the first: "tokenharbor.2". The router
+// already tries every account of a target before its fallback.
+func (b backend) NextAccount(providerName string) string {
+	taken := map[string]bool{}
+	for _, a := range accountsOf(providerName) {
+		taken[labelOf(a)] = true
+	}
+	for n := 2; ; n++ {
+		label := itoa(n)
+		if !taken[label] {
+			return router.Account(providerName, label)
+		}
+	}
 }
 
 // PollStates re-reads which providers have a key, so the picker's pills can

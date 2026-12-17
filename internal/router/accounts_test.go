@@ -212,3 +212,44 @@ func TestRankByHeadroomTreatsUnknownAsHalfFull(t *testing.T) {
 		t.Fatalf("ties keep the given order: %v", got)
 	}
 }
+
+// TestComboTriesEveryAccountBeforeTheNextTarget pins the order the picker
+// promises: every key of one provider, then the fallback model.
+func TestComboTriesEveryAccountBeforeTheNextTarget(t *testing.T) {
+	upA, hitsA := keyedUpstream(t, map[string]int{"k-a1": 429, "k-a2": 429}, anthropicSSE)
+	upB, _ := keyedUpstream(t, nil, anthropicSSE)
+	e := setup(t)
+	e.rt.Providers["a"] = provider.Provider{Name: "a", BaseURL: upA.URL, Dialect: provider.Anthropic}
+	e.rt.Providers["b"] = provider.Provider{Name: "b", BaseURL: upB.URL, Dialect: provider.Anthropic}
+	e.rt.Accounts = func(p string) []string {
+		if p == "a" {
+			return []string{"a", "a.two"}
+		}
+		return []string{p}
+	}
+	e.rt.Key = func(_ provider.Provider, acct string) (string, error) {
+		switch acct {
+		case "a":
+			return "k-a1", nil
+		case "a.two":
+			return "k-a2", nil
+		case "b":
+			return "k-b", nil
+		}
+		return "", errors.New("none")
+	}
+	e.rt.Combos = map[string]Combo{"chain": {Targets: []string{"a/m", "b/m"}}}
+
+	resp := e.post(t, "/v1/messages", `{"model":"chain","stream":true}`, nil)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(string(body), "message_delta") {
+		t.Fatalf("client saw status %d body %s", resp.StatusCode, body)
+	}
+	hitsA.mu.Lock()
+	got := map[string]int{"k-a1": hitsA.hits["k-a1"], "k-a2": hitsA.hits["k-a2"]}
+	hitsA.mu.Unlock()
+	if got["k-a1"] != 1 || got["k-a2"] != 1 {
+		t.Fatalf("accounts tried before the fallback = %v, want both", got)
+	}
+}

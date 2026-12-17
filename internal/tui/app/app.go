@@ -93,9 +93,11 @@ type App struct {
 	pickMode     pickMode
 	pickProvider string
 	pickQuery    string
+	chain        *chainScreen // chain awaiting a fallback picked in the browser
 }
 
-// New builds the app on the provider picker.
+// New builds the app on the dashboard when a launch model is saved, and on
+// the provider picker otherwise.
 func New(o tui.Options, be Backend, firstRun bool) (*App, error) {
 	th, err := o.ThemeOr()
 	if err != nil {
@@ -106,9 +108,14 @@ func New(o tui.Options, be Backend, firstRun bool) (*App, error) {
 		a.pickRows = be.PickModels()
 		a.pickStubs = be.PickProviders()
 	}
+	a.refresh()
 	a.startCatalogSync()
 	a.startDetection()
-	a.setScreen(newPickScreen(a))
+	if !firstRun && a.snap.LaunchModel != "" {
+		a.setScreen(newHomeScreen(a))
+	} else {
+		a.setScreen(newPickScreen(a))
+	}
 	return a, nil
 }
 
@@ -119,6 +126,17 @@ func (a *App) Action() Action { return a.action }
 func (a *App) Targets() []string { return a.targets }
 
 func (a *App) refresh() { a.snap = a.be.Snapshot() }
+
+// nextAccount names the key a second key for a provider is stored under. A
+// backend that cannot answer falls back to a suffix the router understands.
+func (a *App) nextAccount(provider string) string {
+	if be, ok := a.be.(PickBackend); ok {
+		if name := be.NextAccount(provider); name != "" {
+			return name
+		}
+	}
+	return provider + ".2"
+}
 
 // Init starts the animation tick.
 func (a *App) Init() tea.Cmd {
@@ -252,17 +270,22 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.pickQuery = v.query
 		return a, a.setScreen(newChainScreen(a, v.primary))
 	case providerKeyMsg:
-		return a, a.setScreen(newKeyScreen(a, v.stub, v.mode, v.query))
+		return a, a.setScreen(newKeyScreen(a, v.stub, v.mode, v.query, v.fallback, v.addKey))
 	case keyDoneMsg:
 		if v.saved {
 			a.reloadPicks() // catalogue rows for the newly keyed provider appear immediately
 		}
 		ps := newPickScreen(a)
+		ps.fallback = v.fallback
 		var fetch tea.Cmd
 		if v.saved {
 			fetch = ps.showProvider(v.provider)
 		} else {
-			ps.restore(v.mode, "", v.query)
+			provider := ""
+			if v.mode == pickModels {
+				provider = v.provider // cancelling an extra key returns to its models
+			}
+			ps.restore(v.mode, provider, v.query)
 		}
 		cmd := a.setScreen(ps)
 		if v.saved && a.startDetection() {
@@ -272,6 +295,38 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmd = tea.Batch(cmd, fetch)
 		}
 		return a, cmd
+	case homeChangeMsg:
+		ps := newPickScreen(a)
+		ps.selectSaved()
+		return a, a.setScreen(ps)
+	case chainAddMsg:
+		c, ok := a.scr.(*chainScreen)
+		if !ok || len(c.targets) >= maxChain {
+			return a, nil
+		}
+		a.chain = c
+		ps := newPickScreen(a)
+		ps.fallback = true
+		ps.exclude = map[string]bool{}
+		for _, t := range c.targets {
+			ps.exclude[t] = true
+		}
+		return a, a.setScreen(ps)
+	case pickFallbackMsg:
+		c := a.chain
+		if c == nil {
+			return a, nil
+		}
+		a.chain = nil
+		c.addTarget(v.name)
+		return a, a.setScreen(c)
+	case fallbackBackMsg:
+		c := a.chain
+		if c == nil {
+			return a, nil
+		}
+		a.chain = nil
+		return a, a.setScreen(c)
 	case chainSavedMsg:
 		a.refresh() // the card shows the current provider readiness chips
 		a.targets = v.targets

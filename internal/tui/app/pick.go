@@ -58,6 +58,9 @@ type PickBackend interface {
 	// SaveChain stores an ordered target list as the launch model; the head
 	// is the model the session starts on. Empty clears back to Claude.
 	SaveChain(targets []string) error
+	// NextAccount is the name a second key for a provider is stored under,
+	// so adding one never replaces the key already working.
+	NextAccount(provider string) string
 	// PollStates re-reads key and quota state without a full reload.
 	PollStates() map[string]State
 }
@@ -85,6 +88,8 @@ type pickScreen struct {
 	notice    string
 	loading   map[string]bool // providers whose live model list is in flight
 	fetchable map[string]bool // providers whose live list the backend can fetch
+	fallback  bool            // choosing a chain fallback: provider first, then model
+	exclude   map[string]bool // targets already in the chain
 	vim       vimNav
 }
 
@@ -92,13 +97,22 @@ type pickLoadedMsg struct{ rows []PickRow }
 type statesMsg map[string]State
 
 // providerKeyMsg asks the root to open the key form for one provider. The
-// picker mode and query ride along so cancel returns exactly where the user
-// was.
+// picker mode, query and fallback context ride along so cancel returns
+// exactly where the user was.
 type providerKeyMsg struct {
-	stub  ProviderStub
-	mode  pickMode
-	query string
+	stub     ProviderStub
+	mode     pickMode
+	query    string
+	fallback bool
+	addKey   bool // a second key for a provider that already has one
 }
+
+// pickFallbackMsg carries the model chosen for the chain waiting behind the
+// browser.
+type pickFallbackMsg struct{ name string }
+
+// fallbackBackMsg returns from the fallback browser to its chain.
+type fallbackBackMsg struct{}
 
 func newPickScreen(a *App) *pickScreen {
 	s := &pickScreen{opts: a.opts, th: a.theme, app: a}
@@ -119,6 +133,9 @@ func (s *pickScreen) newInput(value string) tui.Input {
 }
 
 func (s *pickScreen) title() string {
+	if s.fallback {
+		return "Add fallback"
+	}
 	if s.mode == pickModels {
 		return "Models"
 	}
@@ -126,10 +143,14 @@ func (s *pickScreen) title() string {
 }
 
 func (s *pickScreen) crumbs() []string {
-	if s.mode != pickModels {
-		return []string{"Providers"}
+	crumbs := []string{"Providers"}
+	if s.fallback {
+		crumbs = []string{"Chain", "Add fallback"}
 	}
-	return []string{"Providers", s.providerLabel()}
+	if s.mode == pickModels {
+		crumbs = append(crumbs, s.providerLabel())
+	}
+	return crumbs
 }
 
 func (s *pickScreen) searchVisible() bool {
@@ -182,6 +203,9 @@ func (s *pickScreen) modelRows(q string) []tui.ListRow {
 		}
 		seen[r.Name] = true
 		known++
+		if s.exclude[r.Name] {
+			continue // already a target in the chain being edited
+		}
 		if q != "" && tui.RankMatch(q, r.Label+" "+r.Name) <= 0 {
 			continue
 		}
@@ -192,7 +216,6 @@ func (s *pickScreen) modelRows(q string) []tui.ListRow {
 		}
 		items = append(items, tui.ListRow{
 			Kind: tui.RowItem, Label: label, Value: "m:" + r.Name,
-			Note: r.Note, NoteCol: true,
 		})
 	}
 	head := "MODELS · " + itoa(matched)
@@ -204,22 +227,39 @@ func (s *pickScreen) modelRows(q string) []tui.ListRow {
 		head = "MODELS · fetching" + ellipsis
 	}
 	rows := []tui.ListRow{{Kind: tui.RowHead, Label: head}}
-	if matched > 0 {
-		return append(rows, items...)
-	}
 	switch {
+	case matched > 0:
+		rows = append(rows, items...)
 	case known > 0:
-		return append(rows, tui.ListRow{Kind: tui.RowDim, Label: "No match"})
+		rows = append(rows, tui.ListRow{Kind: tui.RowDim, Label: "No match"})
 	case s.loading[s.provider] || s.app.detectCh != nil:
-		return rows // the head already says a fetch is running
+		// the head already says a fetch is running
 	case s.fetchable[s.provider]:
 		// Nothing is known for this provider and nothing is in flight: a
 		// failed fetch is the usual reason, so offer it as a row to choose.
-		return append(rows, tui.ListRow{
+		rows = append(rows, tui.ListRow{
 			Kind: tui.RowItem, Label: "Fetch this provider's models", Value: "r:" + s.provider,
 		})
+	default:
+		rows = append(rows, tui.ListRow{Kind: tui.RowDim, Label: "No models found"})
 	}
-	return append(rows, tui.ListRow{Kind: tui.RowDim, Label: "No models found"})
+	if s.takesKey() {
+		rows = append(rows, tui.ListRow{
+			Kind: tui.RowItem, Label: "+ Add another key", Value: "k:" + s.provider,
+		})
+	}
+	return rows
+}
+
+// takesKey reports whether this provider's access is a key the user can add
+// a second of. Sign-in providers and local servers have nothing to add.
+func (s *pickScreen) takesKey() bool {
+	for _, p := range s.stubs {
+		if p.Name == s.provider {
+			return !p.Keyless && p.Auth == "" && providerKind(p) != "local"
+		}
+	}
+	return false
 }
 
 // fetch asks the backend for one provider's live models and marks it in
@@ -302,7 +342,6 @@ func (s *pickScreen) providerRows(q string) []tui.ListRow {
 		for _, p := range items {
 			rows = append(rows, tui.ListRow{
 				Kind: tui.RowItem, Label: providerLabel(p), Value: "p:" + p.Name,
-				Badges: providerBadges(p), Note: providerDetail(p), NoteCol: true,
 			})
 		}
 	}
@@ -377,35 +416,6 @@ func (s *pickScreen) providerLabel() string {
 	return s.provider
 }
 
-// providerDetail keeps the one decision fact visible in the browser short.
-// Local endpoints are the only technical detail worth showing, and even those
-// do not need the scheme or API suffix.
-func providerDetail(p ProviderStub) string {
-	if providerKind(p) != "local" {
-		d := p.Detail
-		if i := strings.Index(d, " · "); i >= 0 {
-			d = d[:i]
-		}
-		if i := strings.Index(d, ";"); i >= 0 {
-			d = d[:i]
-		}
-		if strings.HasPrefix(d, "subscription,") {
-			d = "subscription"
-		}
-		if i := strings.Index(d, ", $"); i >= 0 {
-			d = d[:i]
-		}
-		if i := strings.Index(d, " ("); i >= 0 {
-			d = d[:i]
-		}
-		return d
-	}
-	d := strings.TrimPrefix(p.Detail, "http://")
-	d = strings.TrimPrefix(d, "https://")
-	d = strings.TrimSuffix(d, "/v1")
-	return d
-}
-
 func providerKind(p ProviderStub) string {
 	if p.Kind != "" {
 		return p.Kind
@@ -415,19 +425,6 @@ func providerKind(p ProviderStub) string {
 
 func providerReady(p ProviderStub) bool {
 	return p.Ready || p.HasKey || p.Keyless
-}
-
-func providerBadges(p ProviderStub) []string {
-	switch {
-	case p.Keyless:
-		return []string{"keyless"}
-	case providerReady(p):
-		return nil // the READY group already carries that meaning
-	case p.Auth != "":
-		return []string{"sign in"}
-	default:
-		return []string{"no key"}
-	}
 }
 
 func (s *pickScreen) Init() tea.Cmd { return s.in.Init() }
@@ -530,7 +527,18 @@ func (s *pickScreen) back() (tea.Model, tea.Cmd) {
 	if s.mode == pickModels {
 		return s.backToProviders(), nil
 	}
+	if s.fallback {
+		return s, func() tea.Msg { return fallbackBackMsg{} }
+	}
 	return s, tea.Quit
+}
+
+// selectSaved puts the cursor on the provider of the saved launch model, so
+// reopening setup lands where the user left off.
+func (s *pickScreen) selectSaved() {
+	if prov := providerOf(s.app.snap.LaunchModel); prov != "" {
+		s.list.Select("p:" + prov)
+	}
 }
 
 func (s *pickScreen) choose(value string) (tea.Model, tea.Cmd) {
@@ -542,7 +550,24 @@ func (s *pickScreen) choose(value string) (tea.Model, tea.Cmd) {
 		s.rebuild() // the head switches to "fetching…" while the call runs
 		return s, cmd
 	}
+	if strings.HasPrefix(value, "k:") {
+		name := strings.TrimPrefix(value, "k:")
+		stub := ProviderStub{Name: name}
+		for _, p := range s.stubs {
+			if p.Name == name {
+				stub = p
+				break
+			}
+		}
+		mode, query, fallback := s.mode, s.in.Value(), s.fallback
+		return s, func() tea.Msg {
+			return providerKeyMsg{stub: stub, mode: mode, query: query, fallback: fallback, addKey: true}
+		}
+	}
 	name := strings.TrimPrefix(value, "m:")
+	if s.fallback {
+		return s, func() tea.Msg { return pickFallbackMsg{name: name} }
+	}
 	mode, provider, query := s.mode, s.provider, s.in.Value()
 	return s, func() tea.Msg {
 		return pickChainMsg{primary: name, mode: mode, provider: provider, query: query}
@@ -573,7 +598,7 @@ func (s *pickScreen) openProvider(name string) (tea.Model, tea.Cmd) {
 		return s, s.showProvider(stub.Name)
 	}
 	return s, func() tea.Msg {
-		return providerKeyMsg{stub: stub, mode: s.mode, query: s.in.Value()}
+		return providerKeyMsg{stub: stub, mode: s.mode, query: s.in.Value(), fallback: s.fallback}
 	}
 }
 

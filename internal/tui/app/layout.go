@@ -82,7 +82,8 @@ func (a *App) frame(scr tea.Model) frame {
 		}
 	}
 	_, isCard := scr.(*cardScreen)
-	if isCard {
+	_, isHome := scr.(*homeScreen)
+	if isCard || isHome {
 		wmRows := 6 // ANSI-Shadow wordmark
 		if !a.opts.UTF8 {
 			wmRows = 1 // a single bold "tsunagi" line
@@ -230,6 +231,8 @@ func (a *App) View() tea.View {
 
 	right := a.crumbOf(a.scr)
 	if _, isCard := a.scr.(*cardScreen); isCard {
+		right = a.launchChips()
+	} else if _, isHome := a.scr.(*homeScreen); isHome {
 		right = a.launchChips()
 	}
 	lines := []string{a.theme.BrandBar(Version, right, f.W, a.opts.UTF8)}

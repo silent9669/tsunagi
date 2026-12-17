@@ -1,9 +1,30 @@
-◆ tsunagi dev                                                                                  Chain
+◆ tsunagi dev                                                                   Chain › Add fallback
 
-  /
+    READY
+  ❯   Cerebras
+      Groq
 
-    CEREBRAS
-  ❯   llama3.1-8b
+    FREE
+      Cohere (trial key)
+      Google AI Studio
+      OpenRouter
+      Z.ai API (GLM Flash)
 
-    GROQ
-      gpt-oss-120b
+    PLANS
+      Alibaba Cloud Coding Plan
+      Kimi Code
+      MiniMax M Plan (Token Plan)
+      Ollama Cloud
+      OpenCode Go
+      Volcengine Ark Coding Plan
+      Z.ai GLM Coding Plan
+
+    PAID
+      ChatGPT
+      DeepSeek
+      Fireworks
+      Mistral
+      Moonshot
+      OpenAI
+      opencode
+    ↓ 10 more

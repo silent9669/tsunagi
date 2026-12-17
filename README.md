@@ -41,21 +41,30 @@ Update with `brew upgrade --cask tsunagi`. Remove with `tsunagi uninstall`, then
 
 `tsunagi login <provider>` stores a key: one hidden prompt, straight to the macOS keychain. `tsunagi providers` lists the names.
 
-Then run `tsunagi`. It opens the provider picker and nothing else.
+Then run `tsunagi`. With no saved model it opens the provider picker.
 
 ## The interface
 
-Four steps.
+**Home.** A saved launch model is remembered: `tsunagi` opens on it, shows the chain it will run, and enter starts Claude Code. `Change model` opens the picker with the cursor already on the saved provider.
 
-**Provider.** Ready, free, plan, paid and local providers in one list, with only the access state and one short decision note. Keyed providers sort before keyless firehoses. Enter opens a provider; one that needs a key opens a masked key form, while ChatGPT points at its browser sign-in instead.
+```
+    SAVED SETUP
+  ❯   Mistral · zai-glm-5-4                    primary
+      Token Harbor · deepseek-v4.1-flash:free  fallback
 
-**Model.** Entering a provider opens only its models, without repeating the provider prefix. A usable provider's list is fetched from the provider itself when the screen opens — the head reads `MODELS · fetching…` until it answers — so you pick from what that key can serve now, with the catalogue behind it for the rest. A provider that answers with nothing offers a `Fetch this provider's models` row to try again. Back returns to the provider list. The picker does not offer your Claude subscription as a target.
+      → Start Claude Code
+      Change model
+```
 
-**Chain.** Choosing a model opens its fallback order: the model you picked is `primary`, and you can add up to two more. When a primary fails — a 429, a balance that ran out, a rejected key — the router tries the next one before Claude Code ever sees an error. `a` opens fallback search already typing, `d` or `x` removes a fallback, `J`/`K` reorder targets, and enter on a target or the start row saves and starts. The fallback list is grouped by provider with the other providers first, so a fallback can come from any provider you have, not just the primary's.
+**Provider.** Ready, free, plan, paid and local providers in one list, names only, grouped by what you can do with them. Keyed providers sort before keyless firehoses. Enter opens a provider; one that needs a key opens a masked key form, while ChatGPT points at its browser sign-in instead.
+
+**Model.** Entering a provider opens only its models, without repeating the provider prefix. A usable provider's list is fetched from the provider itself when the screen opens — the head reads `MODELS · fetching…` until it answers — so you pick from what that key can serve now, with the catalogue behind it for the rest. A provider that answers with nothing offers a `Fetch this provider's models` row to try again. `+ Add another key` stores a second key for the same provider under its own account; the router uses every account of a model before it moves on to the fallback, so two keys on one provider are one more place to run from a limit. Back returns to the provider list. The picker does not offer your Claude subscription as a target.
+
+**Chain.** Choosing a model opens its fallback order: the model you picked is `primary`, and you can add up to two more. When a primary fails — a 429, a balance that ran out, a rejected key — the router tries the next one before Claude Code ever sees an error. `a` opens the fallback browser: choose the provider, then one of its models, name only. `d` or `x` removes a fallback, `J`/`K` reorder targets, and enter on a target or the start row saves and starts.
 
 The interface is vim-modal. Normal mode is the default: `j`/`k` or arrows move, `l` or enter opens, `h` or escape goes back, `gg`/`G` jump top/bottom, `ctrl+d`/`ctrl+u` move half pages and `ctrl+f`/`ctrl+b` whole pages. `/` or `i` opens search; escape returns to normal mode with the query preserved. Mouse clicks, wheel, PgUp/PgDown, Home and End still work.
 
-**Start.** The sea, then the chain you are about to run, then the terminal belongs to Claude Code.
+**Start.** Choosing a model and saving shows the sea and the chain once, then the terminal belongs to Claude Code.
 
 The chain is saved to `~/.config/tsunagi/config.json` as a combo and becomes the launch model, so the next `tsunagi` starts where you left off.
 

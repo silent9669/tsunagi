@@ -15,6 +15,7 @@ type fakeBackend struct {
 	snap      Snapshot
 	saveErr   error
 	saved     map[string]string
+	savedAs   map[string]string
 	status    []StatusRow
 	pickRows  []PickRow
 	pickStubs []ProviderStub
@@ -33,8 +34,10 @@ func (f *fakeBackend) SaveKey(provider, account, key string) error {
 	}
 	if f.saved == nil {
 		f.saved = map[string]string{}
+		f.savedAs = map[string]string{}
 	}
 	f.saved[provider] = key
+	f.savedAs[provider] = account
 	return f.saveErr
 }
 
@@ -46,6 +49,8 @@ func (f *fakeBackend) SaveChain(targets []string) error {
 	f.chain = append([]string{}, targets...)
 	return f.chainErr
 }
+
+func (f *fakeBackend) NextAccount(provider string) string { return provider + ".2" }
 
 func (f *fakeBackend) PollStates() map[string]State { return f.states }
 

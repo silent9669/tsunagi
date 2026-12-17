@@ -1,6 +1,6 @@
-◆ tsunagi dev                                                                                  Chain
+◆ tsunagi dev                                                                   Chain › Add fallback
 
   / cerebras
 
-    CEREBRAS
-  ❯   llama3.1-8b
+    READY
+  ❯   Cerebras

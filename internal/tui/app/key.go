@@ -15,6 +15,7 @@ type keyDoneMsg struct {
 	saved    bool
 	mode     pickMode
 	query    string
+	fallback bool
 }
 
 // keyScreen is the one-purpose form opened from a provider row. The secret
@@ -25,16 +26,24 @@ type keyScreen struct {
 	app  *App
 	w, h int
 
-	stub  ProviderStub
-	mode  pickMode
-	query string
-	in    tui.Input
-	err   error
+	stub     ProviderStub
+	mode     pickMode
+	query    string
+	fallback bool
+	addKey   bool
+	in       tui.Input
+	err      error
 }
 
-func newKeyScreen(a *App, stub ProviderStub, mode pickMode, query string) *keyScreen {
-	s := &keyScreen{opts: a.opts, th: a.theme, app: a, stub: stub, mode: mode, query: query}
+func newKeyScreen(a *App, stub ProviderStub, mode pickMode, query string, fallback, addKey bool) *keyScreen {
+	s := &keyScreen{
+		opts: a.opts, th: a.theme, app: a, stub: stub,
+		mode: mode, query: query, fallback: fallback, addKey: addKey,
+	}
 	ph := "Paste the " + providerLabel(stub) + " key"
+	if addKey {
+		ph = "Paste another " + providerLabel(stub) + " key"
+	}
 	s.in = tui.NewInput(ph, true, s.th, a.opts.UTF8)
 	f := a.frame(s)
 	s.w, s.h = f.bodyW, f.bodyH
@@ -63,20 +72,24 @@ func (s *keyScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			s.err = errEmptyKey{}
 			return s, nil
 		}
-		if err := s.app.be.SaveKey(s.stub.Name, "", key); err != nil {
+		account := ""
+		if s.addKey {
+			account = s.app.nextAccount(s.stub.Name)
+		}
+		if err := s.app.be.SaveKey(s.stub.Name, account, key); err != nil {
 			s.err = err
 			return s, nil
 		}
 		provider := s.stub.Name
-		mode, query := s.mode, s.query
+		mode, query, fallback := s.mode, s.query, s.fallback
 		return s, func() tea.Msg {
-			return keyDoneMsg{provider: provider, saved: true, mode: mode, query: query}
+			return keyDoneMsg{provider: provider, saved: true, mode: mode, query: query, fallback: fallback}
 		}
 	case tui.Cancelled:
 		provider := s.stub.Name
-		mode, query := s.mode, s.query
+		mode, query, fallback := s.mode, s.query, s.fallback
 		return s, func() tea.Msg {
-			return keyDoneMsg{provider: provider, mode: mode, query: query}
+			return keyDoneMsg{provider: provider, mode: mode, query: query, fallback: fallback}
 		}
 	}
 	nm, cmd := s.in.Update(msg)

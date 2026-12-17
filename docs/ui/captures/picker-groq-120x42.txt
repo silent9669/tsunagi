@@ -3,7 +3,4 @@
       / groq
 
         READY
-      ❯   Groq       private
-
-        SAVED CHAINS
-          groq/auto
+      ❯   Groq

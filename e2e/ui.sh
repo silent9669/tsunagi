@@ -83,12 +83,17 @@ chk 03-chain "+ Add fallback"
 
 key $S a 0.4
 cap $S 04b-chain-add
-chk 04b-chain-add "CEREBRAS"
-chk 04b-chain-add "GROQ"
+chk 04b-chain-add "Cerebras"
+chk 04b-chain-add "Groq"
 nope 04b-chain-add "groq/llama-3.3-70b-versatile"
+text $S / 0.2
 text $S cerebras 0.4
 cap $S 04c-chain-add-search
-nope 04c-chain-add-search "GROQ"
+nope 04c-chain-add-search "Groq"
+key $S C-m 0.6
+cap $S 04d-chain-add-models
+chk 04d-chain-add-models "llama3.1-8b"
+nope 04d-chain-add-models "cerebras/llama3.1-8b"
 key $S C-m 0.6
 cap $S 04-chain-two
 chk 04-chain-two "fallback"
@@ -120,6 +125,13 @@ grep -q '"model": "groq/auto"' "$HOME/.config/tsunagi/config.json" \
 M=tsunagi-e2e-add; SESS="$SESS $M"
 tmux new-session -d -s $M -x 100 -y 30 "env $ENVV '$T'"
 sleep 1.5
+cap $M 09-home
+chk 09-home "SAVED SETUP"
+chk 09-home "Groq · llama-3.3-70b-versatile"
+chk 09-home "Cerebras · llama3.1-8b"
+chk 09-home "Start Claude Code"
+text $M G 0.3
+key $M C-m 0.6
 cap $M 10-picker-all
 chk 10-picker-all "READY"
 chk 10-picker-all "Groq"
@@ -132,9 +144,25 @@ nope 11-search-cerebras "Groq"
 key $M C-m 0.6
 cap $M 12-cerebras-models
 chk 12-cerebras-models "llama3.1-8b"
+chk 12-cerebras-models "+ Add another key"
 nope 12-cerebras-models "cerebras/llama3.1-8b"
 key $M Escape 0.4
 tmux kill-session -t $M 2>/dev/null || true
+
+# --- session 2b: the dashboard starts the saved chain with one enter ---------
+
+H=tsunagi-e2e-home; SESS="$SESS $H"
+tmux new-session -d -s $H -x 100 -y 30 "env $ENVV sh -c '\"$T\"; exec sh'"
+sleep 1.5
+key $H C-m 2.0
+sleep 1
+tmux capture-pane -p -J -S -100 -t $H > "$OUT/09b-home-start.txt"
+tmux kill-session -t $H 2>/dev/null || true
+chk 09b-home-start "STUB-CLAUDE-OK"
+chk 09b-home-start "STUB-MODEL groq/auto"
+
+# the picker flows below start from an empty launch model again
+echo '{}' > "$HOME/.config/tsunagi/config.json"
 
 # --- session 3: provider browser -> masked key form --------------------------
 
@@ -146,7 +174,6 @@ text $K openrouter 0.5
 cap $K 20-provider-browser
 chk 20-provider-browser "Providers"
 chk 20-provider-browser "OpenRouter"
-chk 20-provider-browser "no key"
 key $K C-m 0.5
 cap $K 21-key-form
 chk 21-key-form "Paste the OpenRouter key"

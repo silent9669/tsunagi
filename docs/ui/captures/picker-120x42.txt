@@ -2,41 +2,38 @@
 
         READY
       ❯   Cerebras
-          Groq                                   private
-          OpenRouter                             trains
-
-        SAVED CHAINS
-          groq/auto
+          Groq
+          OpenRouter
 
         FREE
-          Cohere (trial key)          [no key]   trains
-          Google AI Studio            [no key]   trains
-          Z.ai API (GLM Flash)        [no key]   private
+          Cohere (trial key)
+          Google AI Studio
+          Z.ai API (GLM Flash)
 
         PLANS
-          Alibaba Cloud Coding Plan   [no key]   $50/mo
-          Kimi Code                   [no key]   included in Kimi membership
-          MiniMax M Plan (Token Plan) [no key]   subscription
-          Ollama Cloud                [no key]   pay as you go
-          OpenCode Go                 [no key]   $10/mo Go
-          Volcengine Ark Coding Plan  [no key]   Lite and Pro tiers
-          Z.ai GLM Coding Plan        [no key]   from $18/mo
+          Alibaba Cloud Coding Plan
+          Kimi Code
+          MiniMax M Plan (Token Plan)
+          Ollama Cloud
+          OpenCode Go
+          Volcengine Ark Coding Plan
+          Z.ai GLM Coding Plan
 
         PAID
-          ChatGPT                     [sign in]
-          DeepSeek                    [no key]
-          Fireworks                   [no key]
-          Mistral                     [no key]
-          Moonshot                    [no key]
-          OpenAI                      [no key]
-          opencode                    [no key]
-          Qwen                        [no key]
-          Together                    [no key]
-          Token Harbor                [no key]
-          xAI                         [no key]
+          ChatGPT
+          DeepSeek
+          Fireworks
+          Mistral
+          Moonshot
+          OpenAI
+          opencode
+          Qwen
+          Together
+          Token Harbor
+          xAI
 
         LOCAL
-          llama.cpp                              127.0.0.1:8080
-          LM Studio                              127.0.0.1:1234
-          ollama                                 127.0.0.1:11434
-          vLLM                                   127.0.0.1:8000
+          llama.cpp
+          LM Studio
+          ollama
+          vLLM

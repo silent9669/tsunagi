@@ -4,5 +4,3 @@
 
     READY
   ❯   Groq
-
-    ↓ 2 more

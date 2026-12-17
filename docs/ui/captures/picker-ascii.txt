@@ -2,19 +2,19 @@
 
     READY
   >   Cerebras
-      Groq                                   private
-      OpenRouter                             trains
-
-    SAVED CHAINS
-      groq/auto
+      Groq
+      OpenRouter
 
     FREE
-      Cohere (trial key)          [no key]   trains
-      Google AI Studio            [no key]   trains
-      Z.ai API (GLM Flash)        [no key]   private
+      Cohere (trial key)
+      Google AI Studio
+      Z.ai API (GLM Flash)
 
     PLANS
-      Alibaba Cloud Coding Plan   [no key]   $50/mo
-      Kimi Code                   [no key]   included in Kimi membership
-      MiniMax M Plan (Token Plan) [no key]   subscription
-    v 23 more
+      Alibaba Cloud Coding Plan
+      Kimi Code
+      MiniMax M Plan (Token Plan)
+      Ollama Cloud
+      OpenCode Go
+      Volcengine Ark Coding Plan
+    v 20 more

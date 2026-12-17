@@ -15,6 +15,7 @@ func TestEveryScreenFitsEverySize(t *testing.T) {
 	heights := []int{5, 6, 8, 10, 12, 16, 20, 24, 30, 40, 50}
 	// keys are typed into the always-focused search boxes; \r picks the top row
 	screens := map[string][]string{
+		"home":      {},
 		"picker":    {},
 		"search":    {"/", "k", "i", "m", "i"},
 		"chain":     {"\r", "\r"},
@@ -27,6 +28,9 @@ func TestEveryScreenFitsEverySize(t *testing.T) {
 				opts := testOpts
 				opts.W, opts.H = W, H
 				be := pickBackend()
+				if name == "home" {
+					be.snap.LaunchModel = "zai/glm-5.3"
+				}
 				if name == "fallbacks" {
 					be.pickRows = append(be.pickRows, PickRow{
 						Name: "openrouter/x/y", Label: "openrouter/x/y", State: StateReady, Used: 0,

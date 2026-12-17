@@ -2,11 +2,11 @@
 
     READY
   ❯   Cerebras
-      Groq        private
-      OpenRouter  trains
-
-    SAVED CHAINS
-      groq/auto
+      Groq
+      OpenRouter
 
     FREE
-    ↓ 31 more
+      Cohere (tri…
+      Google AI S…
+      Z.ai API (G…
+    ↓ 28 more

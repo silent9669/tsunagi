@@ -1,0 +1,5 @@
+◆ tsunagi dev                                                        Chain › Add fallback › Cerebras
+
+    MODELS · 1
+  ❯   llama3.1-8b
+      + Add another key

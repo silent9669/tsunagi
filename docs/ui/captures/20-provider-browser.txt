@@ -3,4 +3,4 @@
   / openrouter
 
     FREE
-  ❯   OpenRouter [no key]   trains
+  ❯   OpenRouter

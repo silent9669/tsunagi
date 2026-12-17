@@ -2,29 +2,29 @@
 
 [0m    [2mREADY[0m
   [1;7m❯ [0m  Cerebras
-      Groq                                   [2mprivate[0m
-      OpenRouter                             [2mtrains[0m
-
-    [2mSAVED CHAINS[0m
-      groq/auto
+      Groq
+      OpenRouter
 
     [2mFREE[0m
-      Cohere (trial key)          [no key]   [2mtrains[0m
-      Google AI Studio            [no key]   [2mtrains[0m
-      Z.ai API (GLM Flash)        [no key]   [2mprivate[0m
+      Cohere (trial key)
+      Google AI Studio
+      Z.ai API (GLM Flash)
 
     [2mPLANS[0m
-      Alibaba Cloud Coding Plan   [no key]   [2m$50/mo[0m
-      Kimi Code                   [no key]   [2mincluded in Kimi membership[0m
-      MiniMax M Plan (Token Plan) [no key]   [2msubscription[0m
-      Ollama Cloud                [no key]   [2mpay as you go[0m
-      OpenCode Go                 [no key]   [2m$10/mo Go[0m
-      Volcengine Ark Coding Plan  [no key]   [2mLite and Pro tiers[0m
-      Z.ai GLM Coding Plan        [no key]   [2mfrom $18/mo[0m
+      Alibaba Cloud Coding Plan
+      Kimi Code
+      MiniMax M Plan (Token Plan)
+      Ollama Cloud
+      OpenCode Go
+      Volcengine Ark Coding Plan
+      Z.ai GLM Coding Plan
 
     [2mPAID[0m
-      ChatGPT                     [sign in]
-      DeepSeek                    [no key]
-      Fireworks                   [no key]
-      Mistral                     [no key]
-    [2m↓ 13 more[0m
+      ChatGPT
+      DeepSeek
+      Fireworks
+      Mistral
+      Moonshot
+      OpenAI
+      opencode
+    [2m↓ 10 more[0m
