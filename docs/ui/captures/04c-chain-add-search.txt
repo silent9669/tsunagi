@@ -1,0 +1,6 @@
+◆ tsunagi dev                                                                                  Chain
+
+  / cerebras
+
+    CEREBRAS
+  ❯   llama3.1-8b

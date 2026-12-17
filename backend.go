@@ -166,6 +166,63 @@ func (backend) SyncCatalog(ctx context.Context) <-chan error {
 	return ch
 }
 
+// liveChatModels fetches a provider's own model list and keeps the models
+// Claude Code can hold a tool conversation with.
+func liveChatModels(ctx context.Context, cfg config.Config, p provider.Provider) []string {
+	key := ""
+	if !p.Local {
+		k, err := fetchKey(cfg, p)
+		if err != nil {
+			return nil
+		}
+		key = k
+	}
+	models, err := liveModels(ctx, p, key)
+	if err != nil {
+		return nil
+	}
+	var chat []string
+	for _, model := range models {
+		if codingCapableModel(p.Name, model) {
+			chat = append(chat, model)
+		}
+	}
+	return chat
+}
+
+// DetectProvider fetches one provider's live model list now, for the model
+// screen the user just opened. Unlike the startup sweep it takes the time a
+// real /models call needs. Nil means the provider cannot be fetched (no key,
+// a sign-in provider, or the e2e build).
+func (backend) DetectProvider(ctx context.Context, name string) <-chan map[string][]string {
+	if os.Getenv("TSUNAGI_E2E_DIR") != "" {
+		return nil
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		return nil
+	}
+	p, ok := findFreeProvider(cfg, name)
+	if !ok || p.Name == "chatgpt" || !p.Ready() || !hasFreeKey(cfg, name) {
+		return nil
+	}
+	ch := make(chan map[string][]string, 1)
+	go func() {
+		defer close(ch)
+		probeCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		models := liveChatModels(probeCtx, cfg, p)
+		if len(models) == 0 {
+			return
+		}
+		select {
+		case ch <- map[string][]string{name: models}:
+		case <-ctx.Done():
+		}
+	}()
+	return ch
+}
+
 // DetectModels discovers models for usable providers the catalogue cannot
 // describe — local servers first among them — without blocking the picker.
 // Keyed providers are probed even when the catalogue knows them, so new
@@ -220,26 +277,9 @@ func (backend) DetectModels(ctx context.Context) <-chan map[string][]string {
 				defer wg.Done()
 				sem <- struct{}{}
 				defer func() { <-sem }()
-				key := ""
-				if !p.Local {
-					k, err := fetchKey(cfg, p)
-					if err != nil {
-						return
-					}
-					key = k
-				}
 				probeCtx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
 				defer cancel()
-				models, err := liveModels(probeCtx, p, key)
-				if err != nil || len(models) == 0 {
-					return
-				}
-				var chat []string
-				for _, model := range models {
-					if codingCapableModel(p.Name, model) {
-						chat = append(chat, model)
-					}
-				}
+				chat := liveChatModels(probeCtx, cfg, p)
 				if len(chat) == 0 {
 					return
 				}

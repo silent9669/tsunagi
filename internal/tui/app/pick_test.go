@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -93,6 +94,42 @@ func TestPickMostRecentlyUsedFirstWithinProvider(t *testing.T) {
 	first, _ := p.list.Selected()
 	if first.Value != "m:zai/glm-5.4" {
 		t.Fatalf("expected most-recently-used first, got %q", first.Value)
+	}
+}
+
+func TestChainFallbacksGroupAndLeadWithOtherProviders(t *testing.T) {
+	be := pickBackend()
+	be.pickRows = []PickRow{
+		{Name: "zai/glm-5.3", Label: "zai/glm-5.3", Prov: "zai", Used: 9},
+		{Name: "zai/glm-5.4", Label: "zai/glm-5.4", Prov: "zai", Used: 8},
+		{Name: "kimi-code/k3.1-pro", Label: "kimi-code/k3.1-pro", Prov: "kimi-code", Used: 1},
+	}
+	be.pickStubs = []ProviderStub{
+		{Name: "zai", Label: "Z.ai"},
+		{Name: "kimi-code", Label: "Kimi Code"},
+	}
+	m := newTestApp(t, be, false)
+	m.pickRows = be.pickRows
+	m.pickStubs = be.pickStubs
+	c := newChainScreen(m, "zai/glm-5.3").startAdding().(*chainScreen)
+
+	var heads []string
+	firstItem := ""
+	for _, r := range c.list.Rows {
+		switch r.Kind {
+		case tui.RowHead:
+			heads = append(heads, r.Label)
+		case tui.RowItem:
+			if firstItem == "" {
+				firstItem = r.Label
+			}
+		}
+	}
+	if got := strings.Join(heads, ","); got != "KIMI CODE,Z.AI" {
+		t.Fatalf("group order = %q, want the other provider first", got)
+	}
+	if firstItem != "k3.1-pro" {
+		t.Fatalf("first fallback row = %q, want the provider prefix dropped", firstItem)
 	}
 }
 
@@ -206,6 +243,66 @@ func TestPickProviderWithoutKeyOpensKeyFormAndSaves(t *testing.T) {
 	}
 	if p.mode != pickModels || p.provider != "openrouter" || p.in.Value() != "" {
 		t.Fatalf("post-save mode/provider/query = %v/%q/%q", p.mode, p.provider, p.in.Value())
+	}
+}
+
+// discoverBackend adds per-provider live detection to the scripted backend.
+type discoverBackend struct {
+	*fakeBackend
+	live    map[string][]string // provider -> models; absent means unfetchable
+	fetched []string
+}
+
+func (d *discoverBackend) SyncCatalog(context.Context) <-chan error { return nil }
+
+func (d *discoverBackend) DetectModels(context.Context) <-chan map[string][]string { return nil }
+
+func (d *discoverBackend) DetectProvider(_ context.Context, name string) <-chan map[string][]string {
+	models, ok := d.live[name]
+	if !ok {
+		return nil
+	}
+	d.fetched = append(d.fetched, name)
+	ch := make(chan map[string][]string, 1)
+	ch <- map[string][]string{name: models}
+	close(ch)
+	return ch
+}
+
+func TestPickProviderFetchesItsLiveModelsOnOpen(t *testing.T) {
+	be := &discoverBackend{
+		fakeBackend: pickBackend(),
+		live:        map[string][]string{"zai": {"glm-live-9"}},
+	}
+	m, _ := pickSetup(t, be.fakeBackend)
+	m.be = be
+	send(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	p := m.scr.(*pickScreen)
+	if got := strings.Join(be.fetched, ","); got != "zai" {
+		t.Fatalf("fetched = %q", got)
+	}
+	if p.loading["zai"] {
+		t.Fatal("loading flag stayed on after the fetch returned")
+	}
+	if v := viewText(p); !strings.Contains(v, "glm-live-9") {
+		t.Fatalf("live model missing from the model screen:\n%s", v)
+	}
+}
+
+func TestPickEmptyProviderOffersAFetchRow(t *testing.T) {
+	be := &discoverBackend{
+		fakeBackend: pickBackend(),
+		live:        map[string][]string{"zai": nil}, // reachable, no models
+	}
+	be.pickRows = nil
+	m, _ := pickSetup(t, be.fakeBackend)
+	m.be = be
+	m.pickRows = nil
+	send(m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	ps := m.scr.(*pickScreen)
+	first, ok := ps.list.Selected()
+	if !ok || first.Value != "r:zai" {
+		t.Fatalf("empty provider has no fetch row: %+v", ps.list.Rows)
 	}
 }
 

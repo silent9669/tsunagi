@@ -49,6 +49,9 @@ type DiscoveryBackend interface {
 	// DetectModels probes usable providers whose models the catalogue does
 	// not know. Nil means there is nothing to probe.
 	DetectModels(ctx context.Context) <-chan map[string][]string
+	// DetectProvider fetches one usable provider's live models when its model
+	// screen opens. Nil means that provider cannot be fetched.
+	DetectProvider(ctx context.Context, name string) <-chan map[string][]string
 }
 
 // StatusRow is one setup check.
@@ -144,6 +147,20 @@ type catalogSyncMsg struct{ err error }
 // modelsDetectedMsg carries live provider -> model discoveries.
 type modelsDetectedMsg map[string][]string
 
+// providerModelsMsg is one provider's live model list, fetched when its model
+// screen opened.
+type providerModelsMsg struct {
+	provider string
+	models   []string
+}
+
+func waitProviderModels(ch <-chan map[string][]string, provider string) tea.Cmd {
+	return func() tea.Msg {
+		models := <-ch
+		return providerModelsMsg{provider: provider, models: models[provider]}
+	}
+}
+
 func waitCatalog(ch <-chan error) tea.Cmd {
 	return func() tea.Msg {
 		err, ok := <-ch
@@ -222,6 +239,13 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.detectCh = nil
 		a.mergeDetected(map[string][]string(v))
 		return a, nil
+	case providerModelsMsg:
+		a.mergeDetected(map[string][]string{v.provider: v.models})
+		if ps, ok := a.scr.(*pickScreen); ok {
+			delete(ps.loading, v.provider)
+			ps.rebuild()
+		}
+		return a, nil
 	case pickChainMsg:
 		a.pickMode = v.mode
 		a.pickProvider = v.provider
@@ -234,14 +258,18 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.reloadPicks() // catalogue rows for the newly keyed provider appear immediately
 		}
 		ps := newPickScreen(a)
+		var fetch tea.Cmd
 		if v.saved {
-			ps.showProvider(v.provider)
+			fetch = ps.showProvider(v.provider)
 		} else {
 			ps.restore(v.mode, "", v.query)
 		}
 		cmd := a.setScreen(ps)
 		if v.saved && a.startDetection() {
 			cmd = tea.Batch(cmd, waitDetected(a.detectCh))
+		}
+		if fetch != nil {
+			cmd = tea.Batch(cmd, fetch)
 		}
 		return a, cmd
 	case chainSavedMsg:

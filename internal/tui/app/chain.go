@@ -2,6 +2,7 @@ package app
 
 import (
 	"slices"
+	"sort"
 	"strings"
 
 	"charm.land/bubbletea/v2"
@@ -87,29 +88,7 @@ func (s *chainScreen) size() {
 func (s *chainScreen) rebuild() {
 	var rows []tui.ListRow
 	if s.adding {
-		q := strings.TrimSpace(s.in.Value())
-		for _, r := range s.app.pickRows {
-			if r.Name == ClaudeModel {
-				continue // generic Claude is only meaningful as the primary
-			}
-			if len(r.Targets) > 0 {
-				continue // combos cannot nest inside another chain
-			}
-			if q != "" && tui.RankMatch(q, r.Label+" "+r.Name) <= 0 {
-				continue
-			}
-			if s.inChain(r.Name) {
-				continue // already a target
-			}
-			rows = append(rows, tui.ListRow{
-				Kind: tui.RowItem, Label: r.Label, Value: "f:" + r.Name,
-				Note: r.Note, NoteCol: true,
-			})
-		}
-		if len(rows) == 0 {
-			rows = append(rows, tui.ListRow{Kind: tui.RowDim, Label: "No match"})
-		}
-		s.list.SetRows(rows)
+		s.list.SetRows(s.addRows(strings.TrimSpace(s.in.Value())))
 		return
 	}
 	for i, t := range s.targets {
@@ -131,6 +110,74 @@ func (s *chainScreen) rebuild() {
 	}
 	rows = append(rows, tui.ListRow{Kind: tui.RowItem, Label: start, Value: "start"})
 	s.list.SetRows(rows)
+}
+
+// addRows lists fallback candidates grouped by provider, so the other
+// providers are visible instead of hiding under the primary's model list.
+// The primary's own provider is the last group, where it stays reachable but
+// never fills the first screen.
+func (s *chainScreen) addRows(q string) []tui.ListRow {
+	primary := providerOf(s.targets[0])
+	byProv := map[string][]PickRow{}
+	best := map[string]int{}
+	for _, r := range s.app.pickRows {
+		if r.Name == ClaudeModel || r.Prov == "" || len(r.Targets) > 0 {
+			continue // no generic Claude, no combos nesting inside a chain
+		}
+		if s.inChain(r.Name) {
+			continue // already a target
+		}
+		if q != "" && tui.RankMatch(q, r.Label+" "+r.Name) <= 0 {
+			continue
+		}
+		byProv[r.Prov] = append(byProv[r.Prov], r)
+		best[r.Prov] = max(best[r.Prov], r.Used)
+	}
+	provs := make([]string, 0, len(byProv))
+	for p := range byProv {
+		provs = append(provs, p)
+	}
+	sort.SliceStable(provs, func(i, j int) bool {
+		if (provs[i] == primary) != (provs[j] == primary) {
+			return provs[j] == primary
+		}
+		if best[provs[i]] != best[provs[j]] {
+			return best[provs[i]] > best[provs[j]]
+		}
+		return strings.ToLower(s.app.providerDisplay(provs[i])) < strings.ToLower(s.app.providerDisplay(provs[j]))
+	})
+	var rows []tui.ListRow
+	for _, p := range provs {
+		items := byProv[p]
+		sort.SliceStable(items, func(i, j int) bool {
+			if items[i].Used != items[j].Used {
+				return items[i].Used > items[j].Used
+			}
+			return items[i].Name < items[j].Name
+		})
+		if len(rows) > 0 {
+			rows = append(rows, tui.ListRow{Kind: tui.RowDim})
+		}
+		rows = append(rows, tui.ListRow{Kind: tui.RowHead, Label: strings.ToUpper(s.app.providerDisplay(p))})
+		for _, r := range items {
+			rows = append(rows, tui.ListRow{
+				Kind: tui.RowItem, Label: strings.TrimPrefix(r.Label, p+"/"), Value: "f:" + r.Name,
+				Note: r.Note, NoteCol: true,
+			})
+		}
+	}
+	if len(rows) == 0 {
+		rows = append(rows, tui.ListRow{Kind: tui.RowDim, Label: "No match"})
+	}
+	return rows
+}
+
+// providerOf is the provider part of a provider/model target.
+func providerOf(target string) string {
+	if i := strings.Index(target, "/"); i > 0 {
+		return target[:i]
+	}
+	return ""
 }
 
 func (s *chainScreen) inChain(name string) bool {

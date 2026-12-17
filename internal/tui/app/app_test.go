@@ -133,7 +133,7 @@ func snapBase() Snapshot {
 	}
 }
 
-func newTestApp(t *testing.T, be *fakeBackend, firstRun bool) *App {
+func newTestApp(t *testing.T, be Backend, firstRun bool) *App {
 	t.Helper()
 	m, err := New(testOpts, be, firstRun)
 	if err != nil {

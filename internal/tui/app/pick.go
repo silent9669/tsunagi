@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"sort"
 	"strings"
 
@@ -74,15 +75,17 @@ type pickScreen struct {
 	app  *App
 	w, h int
 
-	in       tui.Input
-	list     tui.List
-	mtop     int
-	rows     []PickRow
-	stubs    []ProviderStub
-	mode     pickMode
-	provider string
-	notice   string
-	vim      vimNav
+	in        tui.Input
+	list      tui.List
+	mtop      int
+	rows      []PickRow
+	stubs     []ProviderStub
+	mode      pickMode
+	provider  string
+	notice    string
+	loading   map[string]bool // providers whose live model list is in flight
+	fetchable map[string]bool // providers whose live list the backend can fetch
+	vim       vimNav
 }
 
 type pickLoadedMsg struct{ rows []PickRow }
@@ -170,39 +173,74 @@ func (s *pickScreen) rebuild() {
 }
 
 func (s *pickScreen) modelRows(q string) []tui.ListRow {
-	var rows []tui.ListRow
-	rows = append(rows, tui.ListRow{Kind: tui.RowHead, Label: "MODELS"})
+	var items []tui.ListRow
 	seen := map[string]bool{}
-	matched := 0
+	known, matched := 0, 0
 	for _, r := range s.rows {
 		if r.Prov != s.provider || seen[r.Name] {
 			continue
 		}
+		seen[r.Name] = true
+		known++
 		if q != "" && tui.RankMatch(q, r.Label+" "+r.Name) <= 0 {
 			continue
 		}
-		seen[r.Name] = true
 		matched++
 		label := r.Label
 		if strings.HasPrefix(label, s.provider+"/") {
 			label = strings.TrimPrefix(label, s.provider+"/")
 		}
-		rows = append(rows, tui.ListRow{
+		items = append(items, tui.ListRow{
 			Kind: tui.RowItem, Label: label, Value: "m:" + r.Name,
 			Note: r.Note, NoteCol: true,
 		})
 	}
-	if matched == 0 {
-		label := "No models found"
-		if s.app.detectCh != nil {
-			label = "Loading models..."
-			if s.opts.UTF8 {
-				label = "Loading models…"
-			}
+	head := "MODELS · " + itoa(matched)
+	if s.loading[s.provider] {
+		ellipsis := "..."
+		if s.opts.UTF8 {
+			ellipsis = "…"
 		}
-		rows = append(rows, tui.ListRow{Kind: tui.RowDim, Label: label})
+		head = "MODELS · fetching" + ellipsis
 	}
-	return rows
+	rows := []tui.ListRow{{Kind: tui.RowHead, Label: head}}
+	if matched > 0 {
+		return append(rows, items...)
+	}
+	switch {
+	case known > 0:
+		return append(rows, tui.ListRow{Kind: tui.RowDim, Label: "No match"})
+	case s.loading[s.provider] || s.app.detectCh != nil:
+		return rows // the head already says a fetch is running
+	case s.fetchable[s.provider]:
+		// Nothing is known for this provider and nothing is in flight: a
+		// failed fetch is the usual reason, so offer it as a row to choose.
+		return append(rows, tui.ListRow{
+			Kind: tui.RowItem, Label: "Fetch this provider's models", Value: "r:" + s.provider,
+		})
+	}
+	return append(rows, tui.ListRow{Kind: tui.RowDim, Label: "No models found"})
+}
+
+// fetch asks the backend for one provider's live models and marks it in
+// flight. A nil command means the backend cannot fetch that provider.
+func (s *pickScreen) fetch(name string) tea.Cmd {
+	be, ok := s.app.be.(DiscoveryBackend)
+	if !ok {
+		return nil
+	}
+	ch := be.DetectProvider(context.Background(), name)
+	if ch == nil {
+		return nil
+	}
+	if s.loading == nil {
+		s.loading = map[string]bool{}
+	}
+	if s.fetchable == nil {
+		s.fetchable = map[string]bool{}
+	}
+	s.loading[name], s.fetchable[name] = true, true
+	return waitProviderModels(ch, name)
 }
 
 // providerRows groups the browser by what the user can do next: ready first,
@@ -317,6 +355,17 @@ func providerLabel(p ProviderStub) string {
 		return p.Label
 	}
 	return p.Name
+}
+
+// providerDisplay is the display name for a provider row, falling back to the
+// provider name when no browser stub carries one.
+func (a *App) providerDisplay(name string) string {
+	for _, p := range a.pickStubs {
+		if p.Name == name {
+			return providerLabel(p)
+		}
+	}
+	return name
 }
 
 func (s *pickScreen) providerLabel() string {
@@ -488,6 +537,11 @@ func (s *pickScreen) choose(value string) (tea.Model, tea.Cmd) {
 	if strings.HasPrefix(value, "p:") {
 		return s.openProvider(strings.TrimPrefix(value, "p:"))
 	}
+	if strings.HasPrefix(value, "r:") {
+		cmd := s.fetch(strings.TrimPrefix(value, "r:"))
+		s.rebuild() // the head switches to "fetching…" while the call runs
+		return s, cmd
+	}
 	name := strings.TrimPrefix(value, "m:")
 	mode, provider, query := s.mode, s.provider, s.in.Value()
 	return s, func() tea.Msg {
@@ -516,15 +570,17 @@ func (s *pickScreen) openProvider(name string) (tea.Model, tea.Cmd) {
 		return s, nil
 	}
 	if providerReady(stub) {
-		s.showProvider(stub.Name)
-		return s, nil
+		return s, s.showProvider(stub.Name)
 	}
 	return s, func() tea.Msg {
 		return providerKeyMsg{stub: stub, mode: s.mode, query: s.in.Value()}
 	}
 }
 
-func (s *pickScreen) showProvider(name string) {
+// showProvider opens one provider's models and starts a live fetch for it, so
+// the list holds what that provider serves now, key included, not just what
+// the catalogue remembers.
+func (s *pickScreen) showProvider(name string) tea.Cmd {
 	s.notice = ""
 	s.provider = name
 	s.mode = pickModels
@@ -532,7 +588,9 @@ func (s *pickScreen) showProvider(name string) {
 	s.in = s.newInput("")
 	s.size()
 	s.list.Reset()
+	cmd := s.fetch(name)
 	s.rebuild()
+	return cmd
 }
 
 func (s *pickScreen) backToProviders() tea.Model {

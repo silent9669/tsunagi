@@ -44,7 +44,7 @@ The breadcrumb carries the provider; rows omit the repeated provider prefix.
     devstral-2512
 ```
 
-Live local/provider detection fills gaps in the catalogue. `h` or escape returns to providers. The picker never offers the user's Claude subscription as a target.
+The list is fetched from the provider itself when the screen opens (`MODELS · fetching…` until it answers), so it holds what the stored key can serve now; the catalogue fills gaps and stays visible when the provider cannot be reached. An empty answer leaves a `Fetch this provider's models` row to retry. `h` or escape returns to providers. The picker never offers the user's Claude subscription as a target.
 
 ### 3. Chain — opens on a model pick
 
@@ -55,7 +55,7 @@ Live local/provider detection fills gaps in the catalogue. `h` or escape returns
   → Start session
 ```
 
-Up to three targets. Saving writes them as a single named entry; the router's existing failover does the rest. This replaces authoring `combos` by hand. `a` opens fallback search already in typing mode, `J`/`K` reorder targets (`[` and `]` remain aliases), `d` or `x` removes a fallback, and enter on a target or the start row saves. The primary cannot be removed because it is the chain itself.
+Up to three targets. Saving writes them as a single named entry; the router's existing failover does the rest. This replaces authoring `combos` by hand. `a` opens fallback search already in typing mode, grouped by provider with the primary's own provider last, so other providers are the first thing offered; the provider prefix is dropped under each group head. `J`/`K` reorder targets (`[` and `]` remain aliases), `d` or `x` removes a fallback, and enter on a target or the start row saves. The primary cannot be removed because it is the chain itself.
 
 ### Keys
 

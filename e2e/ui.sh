@@ -82,7 +82,13 @@ chk 03-chain "primary"
 chk 03-chain "+ Add fallback"
 
 key $S a 0.4
+cap $S 04b-chain-add
+chk 04b-chain-add "CEREBRAS"
+chk 04b-chain-add "GROQ"
+nope 04b-chain-add "groq/llama-3.3-70b-versatile"
 text $S cerebras 0.4
+cap $S 04c-chain-add-search
+nope 04c-chain-add-search "GROQ"
 key $S C-m 0.6
 cap $S 04-chain-two
 chk 04-chain-two "fallback"

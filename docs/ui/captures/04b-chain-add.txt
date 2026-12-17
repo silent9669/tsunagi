@@ -1,0 +1,9 @@
+◆ tsunagi dev                                                                                  Chain
+
+  /
+
+    CEREBRAS
+  ❯   llama3.1-8b
+
+    GROQ
+      gpt-oss-120b

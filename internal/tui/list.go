@@ -289,7 +289,7 @@ func (l List) View() tea.View {
 			slots = len(r.Badges)
 		}
 	}
-	nameW = min(nameW, min(36, max(w-24, 12)))
+	nameW = min(nameW, max(w-24, 12))
 	if l.top > 0 {
 		rows = append(rows, "  "+l.theme.Dim.Render(up+" "+itoa2(l.top)+" more"))
 	}

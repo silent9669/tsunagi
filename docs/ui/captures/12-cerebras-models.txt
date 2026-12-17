@@ -1,4 +1,4 @@
 ◆ tsunagi dev                                                                   Providers › Cerebras
 
-    MODELS
+    MODELS · 1
   ❯   llama3.1-8b

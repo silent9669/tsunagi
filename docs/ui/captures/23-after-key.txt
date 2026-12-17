@@ -1,4 +1,4 @@
 ◆ tsunagi dev                                                                 Providers › OpenRouter
 
-    MODELS
+    MODELS · 1
   ❯   openrouter/free-code
