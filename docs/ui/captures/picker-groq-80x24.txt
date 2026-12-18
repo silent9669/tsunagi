@@ -1,6 +1,0 @@
-◆ tsunagi dev                                                          Providers
-
-  / groq
-
-    READY
-  ❯   Groq

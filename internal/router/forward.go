@@ -201,6 +201,12 @@ func (rt *Router) withAccounts(rec *recorder, p provider.Provider, label string,
 			continue
 		}
 		retry, d := classify(resp.StatusCode, resp.Header)
+		if soft && unsellable(resp.StatusCode) {
+			io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+			resp.Body.Close()
+			rt.healthNote(hk, resp.StatusCode, float64(lat))
+			return false, resp.StatusCode
+		}
 		if retryable(resp.StatusCode, retry) && !last {
 			io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 			resp.Body.Close()
@@ -233,6 +239,16 @@ func (rt *Router) withAccounts(rec *recorder, p provider.Provider, label string,
 // faults and are delivered as they are.
 func retryable(status int, classified bool) bool {
 	return classified || status == http.StatusRequestTimeout || status >= 500
+}
+
+// unsellable reports whether a reply means this target cannot serve this
+// model at all: the key is not entitled to it, or the provider does not
+// offer it. A combo falls through to its next target on one of these, so a
+// tier the key does not have costs one failed attempt instead of the
+// session. 400 is deliberately absent: a malformed request fails the same
+// way everywhere, and spending a fallback on it would hide the real fault.
+func unsellable(status int) bool {
+	return status == http.StatusNotFound || status == http.StatusForbidden
 }
 
 func (rt *Router) forwardProvider(rec *recorder, r *http.Request, body []byte, model string, d decision, soft bool, hk string) (bool, int) {

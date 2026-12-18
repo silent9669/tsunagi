@@ -54,6 +54,7 @@ func launch(t *ui.Term, args []string) int {
 		return fail(t, "%v", err)
 	}
 	rt := newRouter(cfg, host, token)
+	rt.SetLaunch(cfg.Model)
 	if dir, err := events.Dir(); err == nil {
 		if w, err := events.NewWriter(dir); err == nil {
 			defer w.Close()
@@ -94,10 +95,12 @@ func launch(t *ui.Term, args []string) int {
 
 	sessionEnv, unregister := registerSession()
 	defer unregister()
+	args = modArgs(args)
 	if exe, err := os.Executable(); err == nil {
 		args = stopHookArgs(args, exe)
 		if base, err := events.Dir(); err == nil {
 			sweepPlugins(base) // drop plugin dirs left by older versions
+			sweepMods(base)    // and mod dirs left by launches that died
 		}
 	}
 	cwd, _ := os.Getwd()

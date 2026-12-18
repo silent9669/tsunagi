@@ -39,9 +39,8 @@ func cmdApp(t *ui.Term, forceWizard bool) int {
 	if err != nil {
 		return fail(t, "%v", err)
 	}
-	be := backend{}
 	app.Version = version
-	m, err := app.New(opts, be, forceWizard)
+	m, err := app.New(opts, workspace{})
 	if err != nil {
 		return fail(t, "%v", err)
 	}

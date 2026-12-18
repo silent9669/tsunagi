@@ -1,6 +1,0 @@
-◆ tsunagi dev                                                                                  Chain
-
-  ❯   1  groq/llama-3.3-70b-versatile  primary
-      2  cerebras/llama3.1-8b          fallback
-      + Add fallback
-      → Start session

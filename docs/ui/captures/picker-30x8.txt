@@ -1,8 +1,0 @@
-◆ tsunagi dev        Providers
-
-    READY
-  ❯   Cerebras
-      Groq
-      OpenRouter
-
-    ↓ 32 more

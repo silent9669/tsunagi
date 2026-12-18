@@ -89,6 +89,13 @@ type Router struct {
 	pool   pool
 	cstate comboState
 
+	// statusMu guards the recent request list and the Claude counter that
+	// GET /tsunagi/status reads. They never hold a prompt or a credential.
+	statusMu     sync.Mutex
+	recent       []requestNote
+	claudeEvents int
+	launch       string
+
 	fbMu        sync.Mutex
 	claudeUntil time.Time // Claude is skipped until then after a 429 or 529
 }
@@ -135,6 +142,12 @@ func (rt *Router) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.URL.Path, r.URL.RawPath = path, ""
+	// The mod pane reads the routing picture here. It sits behind the same
+	// session token as every routed request and spends no upstream call.
+	if path == statusPath && r.Method == http.MethodGet {
+		rt.StatusHandler().ServeHTTP(w, r)
+		return
+	}
 
 	var body []byte
 	if r.Body != nil && r.Body != http.NoBody {
@@ -186,13 +199,15 @@ func (rt *Router) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	rec.tap.Done()
+	ev := events.Event{
+		Time: start, Provider: name, Model: model, Path: r.URL.Path,
+		Status: rec.status, Millis: time.Since(start).Milliseconds(),
+		Account: rec.account, In: rec.tap.In, Out: rec.tap.Out, Skipped: rec.skipped,
+		Via: via, Why: evWhy,
+	}
+	rt.recordRequest(ev)
 	if rt.OnEvent != nil {
-		rt.OnEvent(events.Event{
-			Time: start, Provider: name, Model: model, Path: r.URL.Path,
-			Status: rec.status, Millis: time.Since(start).Milliseconds(),
-			Account: rec.account, In: rec.tap.In, Out: rec.tap.Out, Skipped: rec.skipped,
-			Via: via, Why: evWhy,
-		})
+		rt.OnEvent(ev)
 	}
 }
 

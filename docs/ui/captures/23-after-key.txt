@@ -1,5 +1,0 @@
-◆ tsunagi dev                                                                 Providers › OpenRouter
-
-    MODELS · 1
-  ❯   openrouter/free-code
-      + Add another key

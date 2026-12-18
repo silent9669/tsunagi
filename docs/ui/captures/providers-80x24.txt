@@ -1,0 +1,24 @@
+◆ tsunagi dev                                               Providers › Cerebras
+
+                   READY
+  Home           ❯ Cerebras
+  Plan      2      Groq
+❯ Providers 3      FREE
+  Usage            Cohere (trial key) needs a key
+  Watch            Google AI Studio needs a key
+  Status           OpenRouter needs a key
+                   Z.ai API (GLM Flash) needs a key
+                   PLANS
+                   Alibaba Cloud Coding Plan needs a key
+                   Kimi Code needs a key
+                   MiniMax M Plan (Token Plan) needs a key
+                   Ollama Cloud needs a key
+                   OpenCode Go needs a key
+                   Volcengine Ark Coding Plan needs a key
+                   Z.ai GLM Coding Plan needs a key
+                   PAID
+                   ChatGPT sign-in
+                   DeepSeek needs a key
+                   ↓ 14 more
+
+ 1-6 tabs · tab next tab · j/k move · enter open · q quit · q quit

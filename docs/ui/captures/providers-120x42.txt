@@ -1,0 +1,42 @@
+◆ tsunagi dev                                                                                       Providers › Cerebras
+
+                   READY                                      Cerebras
+  Home           ❯ Cerebras                                   paid · openai-chat · https://api.cerebras.ai/v1
+  Plan      2      Groq                                     ❯ default           key         ready
+❯ Providers 3      FREE                                       + Add another key
+  Usage            Cohere (trial key) needs a key             MODELS
+  Watch            Google AI Studio needs a key               llama3.1-8b       unverified
+  Status           OpenRouter needs a key                     ACTIONS
+                   Z.ai API (GLM Flash) needs a key           Refresh models
+                   PLANS
+                   Alibaba Cloud Coding Plan needs a key
+                   Kimi Code needs a key
+                   MiniMax M Plan (Token Plan) needs a key
+                   Ollama Cloud needs a key
+                   OpenCode Go needs a key
+                   Volcengine Ark Coding Plan needs a key
+                   Z.ai GLM Coding Plan needs a key
+                   PAID
+                   ChatGPT sign-in
+                   DeepSeek needs a key
+                   Fireworks needs a key
+                   Mistral needs a key
+                   Moonshot needs a key
+                   OpenAI needs a key
+                   opencode needs a key
+                   Qwen needs a key
+                   Together needs a key
+                   Token Harbor needs a key
+                   xAI needs a key
+                   LOCAL
+                   Ollama
+                   llama.cpp needs a key
+                   LM Studio needs a key
+                   vLLM needs a key
+
+
+
+
+
+
+ 1-6 tabs · tab next tab · j/k move · enter open · q quit · q quit
