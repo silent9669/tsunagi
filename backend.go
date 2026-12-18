@@ -19,6 +19,11 @@ import (
 	"github.com/silent9669/tsunagi/internal/provider"
 )
 
+// e2eBuild is true only for the -tags e2e binary. A release binary must ignore
+// TSUNAGI_E2E_DIR even when the shell still exports it, or every check and
+// fetch silently turns itself off.
+var e2eBuild = false
+
 // backend holds the key, plan and probe logic; workspace is the app.Backend
 // built on it.
 type backend struct{}
@@ -70,7 +75,7 @@ func checkKeyProvider(providerName, key string) error {
 // fresh. The picker stays on built-in data until the completion message
 // arrives; startup is never blocked on the network.
 func (backend) SyncCatalog(ctx context.Context) <-chan error {
-	if os.Getenv("TSUNAGI_E2E_DIR") != "" {
+	if e2eBuild && os.Getenv("TSUNAGI_E2E_DIR") != "" {
 		return nil // e2e supplies its own catalogue fixture
 	}
 	if !catalog.Stale(24 * time.Hour) {
@@ -118,7 +123,7 @@ func liveChatModels(ctx context.Context, cfg config.Config, p provider.Provider)
 // real /models call needs. Nil means the provider cannot be fetched (no key,
 // a sign-in provider, or the e2e build).
 func (backend) DetectProvider(ctx context.Context, name string) <-chan map[string][]string {
-	if os.Getenv("TSUNAGI_E2E_DIR") != "" {
+	if e2eBuild && os.Getenv("TSUNAGI_E2E_DIR") != "" {
 		return nil
 	}
 	cfg, err := config.Load()
@@ -152,7 +157,7 @@ func (backend) DetectProvider(ctx context.Context, name string) <-chan map[strin
 // models appear before the next catalogue publication; keyless catalogues
 // are not probed again.
 func (backend) DetectModels(ctx context.Context) <-chan map[string][]string {
-	if os.Getenv("TSUNAGI_E2E_DIR") != "" {
+	if e2eBuild && os.Getenv("TSUNAGI_E2E_DIR") != "" {
 		return nil // e2e must not probe the developer's real local servers
 	}
 	cfg, err := config.Load()

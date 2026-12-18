@@ -1,14 +1,12 @@
-◆ tsunagi dev                                           Plan
+◆ tsunagi dev                                           Home
 
-                 CHANNEL  …
-  Home
-❯ Plan      2    ❯ …
-  Providers 3                    2 …
-  Usage            ACTIONS
-  Watch            + Add target
-  Status           → Start session
-
-
+                 HOW THIS SESSION RUNS
+❯ Home
+  Plan      2      SAVED CHANNEL
+  Providers 3    ❯ llama-3.3-70b-vers… groq      primary
+  Usage            llama3.1-8b         cerebras  fallback 1
+  Watch            SESSION
+  Status           → Start Claude Code on the saved channel
 
 
 
@@ -17,4 +15,6 @@
 
 
 
- 1-6 tabs · tab next tab · j/k move · space grab · J/K swap
+
+
+ 1-6 tabs · tab next tab · j/k move · enter open · 1-6 tabs

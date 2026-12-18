@@ -11,7 +11,7 @@
                    PLANS
                    Alibaba Cloud Coding Plan needs a key
                    Kimi Code needs a key
-                   MiniMax M Plan (Token Plan)
+                   MiniMax M Plan (Token Plan) needs a key
                    Ollama Cloud needs a key
                    OpenCode Go needs a key
                    Volcengine Ark Coding Plan needs a key

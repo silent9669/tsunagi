@@ -7,7 +7,7 @@
 // here can read or change anything outside that session.
 
 const PANE = 'tsunagi'
-const TAB_KEYS = ['route', 'health', 'claude']
+const TAB_KEYS = ['route', 'health']
 
 // State the pane draws from. Everything is replaced on each poll, so a
 // dropped request leaves no stale row behind.
@@ -62,8 +62,7 @@ export function register(on) {
 
     let body
     if (tab === 'route') body = routeTree(Box, Text)
-    else if (tab === 'health') body = healthTree(Box, Text)
-    else body = claudeTree(Box, Text)
+    else body = healthTree(Box, Text)
 
     return Box({
       flexDirection: 'column',
@@ -87,8 +86,7 @@ export function register(on) {
 
 function tabLabel(key) {
   if (key === 'route') return 'Route'
-  if (key === 'health') return 'Health'
-  return 'Claude'
+  return 'Health'
 }
 
 // poll fetches the router's status and asks for a redraw when it changes.
@@ -146,18 +144,6 @@ function healthTree(Box, Text) {
     rows.push(Text({ color: colour, children: [pad(k, 32), pad(state, 14), h.ms ? h.ms + 'ms' : ''] }))
   }
   return rows
-}
-
-// claudeTree counts Claude-bound requests this session sent. Nothing is read
-// from ~/.claude, and nothing here exists outside a tsunagi session.
-function claudeTree(Box, Text) {
-  const n = (status && status.claude_events) || 0
-  return [
-    Text({ bold: true, children: ['CLAUDE SUBSCRIPTION'] }),
-    Text({ children: [' '] }),
-    Text({ children: ['Requests this session sent to Claude: ' + n] }),
-    Text({ dimColor: true, children: ['Counted by the tsunagi router. No usage is read from Claude Code.'] }),
-  ]
 }
 
 // pad right-fills a cell so columns line up in a terminal.

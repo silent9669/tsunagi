@@ -30,6 +30,8 @@ type providersPage struct {
 	form       *keyForm
 	models     []Model
 	refreshing bool
+	fetched    bool           // a first fetch for this visit already ran
+	refCh      <-chan []Model // the refresh still answering, if any
 	err        string
 	notice     string
 }
@@ -146,11 +148,19 @@ func (p *providersPage) buildList() {
 }
 
 func (p *providersPage) buildDetail() {
+	if _, ok := p.providerOf(p.provider); !ok {
+		p.det.SetRows(nil)
+		return
+	}
+	p.det.SetRows(p.detailNodes())
+}
+
+// detailNodes builds the detail pane's rows without drawing them.
+func (p *providersPage) detailNodes() []shell.Node {
 	var nodes []shell.Node
 	pr, ok := p.providerOf(p.provider)
 	if !ok {
-		p.det.SetRows(nil)
-		return
+		return nil
 	}
 	header := pr.Title
 	if header == "" {
@@ -192,6 +202,9 @@ func (p *providersPage) buildDetail() {
 		nodes = append(nodes, shell.Node{Kind: shell.NodeAction, ID: "addkey", Cells: []shell.Cell{{Text: label, Tone: shell.ToneAccent}}})
 	}
 
+	// Prefer the answer just received: it is the newest truth the page has,
+	// and the backend may already have moved on. Without a fetch answer, fall
+	// back to what the backend knows.
 	conferred := p.models
 	if len(conferred) == 0 {
 		conferred = p.app.be.Models(pr.Name)
@@ -218,7 +231,7 @@ func (p *providersPage) buildDetail() {
 	}
 	nodes = append(nodes, shell.Node{Kind: shell.NodeAction, ID: "refresh", Cells: []shell.Cell{{Text: refresh}}})
 
-	p.det.SetRows(nodes)
+	return nodes
 }
 
 func apiLine(pr Provider) string {
@@ -322,8 +335,8 @@ func (p *providersPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (p *providersPage) resize() {
 	h := max(p.l.BodyH, 1)
 	leftW := providerListW(p.l.BodyW, p.list.Nodes)
-	p.list.Width, p.list.Height = leftW, h
-	p.det.Width, p.det.Height = p.l.BodyW-leftW-2, h
+	p.list.Width, p.list.Height = min(leftW, 100), h
+	p.det.Width, p.det.Height = min(p.l.BodyW-leftW-2, 100), h
 }
 
 // providerListW sizes the provider column to its own content: wide enough
@@ -379,7 +392,7 @@ func (p *providersPage) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				p.models = nil
 				p.focus = 1
 				p.buildDetail()
-				return p, p.maybeRefresh()
+				return p, p.startRefresh()
 			}
 			return p, nil
 		}
@@ -396,9 +409,8 @@ func (p *providersPage) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		// and models, not a menu of providers.
 		return p.openKeyForm()
 	case isRune(k, 'r'):
-		if p.focus == 1 {
-			return p, p.startRefresh()
-		}
+		// Works from either region: refresh always means the provider shown.
+		return p, p.startRefresh()
 	}
 	return p, nil
 }
@@ -443,7 +455,7 @@ func (p *providersPage) updateForm(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case shell.Sized:
 		p.l = p.l.WithBody(v.W, v.H)
-		p.form.Resize(v.W)
+		p.form.Resize(min(v.W, 100))
 		return p, nil
 	case tea.KeyPressMsg:
 		if v.Code == tea.KeyEscape {
@@ -496,24 +508,37 @@ func (p *providersPage) startRefresh() tea.Cmd {
 		return nil
 	}
 	p.refreshing = true
+	p.refCh = ch
 	p.buildDetail()
 	return waitModels(context.Background(), ch, p.provider)
 }
 
-// maybeRefresh keeps the first fetch cheap: it only runs when the provider
-// is ready and nothing is known about its models yet.
-func (p *providersPage) maybeRefresh() tea.Cmd {
-	pr, ok := p.providerOf(p.provider)
-	if !ok || !pr.Ready() || len(p.app.be.Models(pr.Name)) > 0 {
-		return nil
+// takeRefresh hands back the channel a running refresh is still reading, so
+// the app can ask for its next answer.
+func (p *providersPage) takeRefresh() <-chan []Model { return p.refCh }
+
+// endRefresh marks a refresh finished when its channel closes.
+func (p *providersPage) endRefresh(provider string) {
+	if provider != p.provider {
+		return
 	}
-	return p.startRefresh()
+	p.refreshing = false
+	p.refCh = nil
+	p.buildDetail()
 }
 
+// applyModels takes a refresh answer and redraws. Storing the list without
+// rebuilding the detail pane is what left the window on "Refreshing..." with
+// the models already in hand.
 func (p *providersPage) applyModels(v modelsMsg) {
-	if v.provider == p.provider {
+	if v.provider != p.provider {
+		return
+	}
+	p.models = p.app.be.Models(v.provider)
+	if len(p.models) == 0 {
 		p.models = v.models
 	}
+	p.det.SetRows(p.detailNodes())
 }
 
 // keyForm is the masked key field. The secret is never echoed back.

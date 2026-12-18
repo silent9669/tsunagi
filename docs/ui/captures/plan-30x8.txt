@@ -1,8 +1,8 @@
-◆ tsunagi dev             Plan
+◆ tsunagi dev             Home
 
 
-CHANNEL  …
+HOW THIS SESSION RUNS
 
-❯ …
-  ↓ 4 more
+  SAVED CHANNEL
+❯ llama-3… groq  primary
  1-6 tabs · tab next tab

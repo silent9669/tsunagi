@@ -68,19 +68,9 @@ func New(o tui.Options, be Backend) (*App, error) {
 	return a, nil
 }
 
-// startTab picks the landing page: a saved plan, else a provider that still
-// needs a key, else the plan.
-func (a *App) startTab() Tab {
-	if a.snap.LaunchModel != "" || len(a.snap.Plan) > 0 {
-		return TabPlan
-	}
-	for _, p := range a.snap.Providers {
-		if !p.Ready() && p.Auth == "" {
-			return TabProviders
-		}
-	}
-	return TabPlan
-}
+// startTab always lands on Home. A first run sees the one row that opens the
+// plan, so nothing is hidden behind a tab the user has not found yet.
+func (a *App) startTab() Tab { return TabHome }
 
 // Action reports what main should do after Run returns.
 func (a *App) Action() Action { return a.action }
@@ -141,9 +131,19 @@ func (a *App) setTab(t Tab) {
 	if t == a.tab {
 		return
 	}
+	a.setTabCmd(t)
+}
+
+// setTabCmd switches pages and hands back whatever work the new page starts
+// on arrival.
+func (a *App) setTabCmd(t Tab) tea.Cmd {
+	if t == a.tab {
+		return nil
+	}
 	a.tab = t
 	a.buildPage(t)
 	a.page().Refresh()
+	return nil
 }
 
 // Init starts the current page.
@@ -263,15 +263,19 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		a.w, a.h = v.Width, v.Height
 		l := a.layout()
-		for _, p := range a.pages {
-			nm, _ := p.Update(shell.Sized{W: l.BodyW, H: l.BodyH})
-			a.pages[a.tab] = nm.(Page)
+		// Pages built so far get the new body size. The tab in view builds its
+		// page below, and a page built later sees the size when it is made.
+		for key, p := range a.pages {
+			if key == a.tab {
+				continue
+			}
+			nm, _ := p.Update(shell.Sized{W: l.ContentWidth(), H: l.BodyH})
+			a.pages[key] = nm.(Page)
 		}
 		// a new page built after this message already sees the size
 		return a, nil
 	case tabMsg:
-		a.setTab(v.tab)
-		return a, nil
+		return a, a.setTabCmd(v.tab)
 	case startMsg:
 		return a.start()
 	case planSavedMsg:
@@ -299,6 +303,18 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if p, ok := a.pages[TabPlan].(*planPage); ok {
 			p.applyModels(v)
 		}
+		// Keep reading: the provider's list lands first, then one answer per
+		// probe, so the window fills in while the checks run.
+		if p, ok := a.pages[TabProviders].(*providersPage); ok {
+			if ch := p.takeRefresh(); ch != nil {
+				return a, nextModels(context.Background(), ch, v.provider)
+			}
+		}
+		return a, nil
+	case modelsDoneMsg:
+		if p, ok := a.pages[TabProviders].(*providersPage); ok {
+			p.endRefresh(v.provider)
+		}
 		return a, nil
 	case tea.KeyPressMsg:
 		if a.err != "" && v.Code == tea.KeyEscape {
@@ -315,8 +331,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if v.Code == tea.KeyTab {
 				i := a.activeTab()
-				a.setTab(TabList[(i+1)%len(TabList)])
-				return a, nil
+				return a, a.setTabCmd(TabList[(i+1)%len(TabList)])
 			}
 		}
 	}
@@ -327,6 +342,17 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	nm, cmd := p.Update(msg)
 	a.pages[a.tab] = nm.(Page)
 	return a, cmd
+}
+
+// SetSize tells every page the body area it has. The app calls it once at
+// startup, so a page built later inherits the size instead of the default.
+func (a *App) SetSize(w, h int) {
+	a.w, a.h = w, h
+	l := a.layout()
+	for key, p := range a.pages {
+		nm, _ := p.Update(shell.Sized{W: l.ContentWidth(), H: l.BodyH})
+		a.pages[key] = nm.(Page)
+	}
 }
 
 // globalKey handles the keys that belong to the workspace rather than a page.
@@ -400,13 +426,24 @@ func splitLines(s string) []string {
 }
 
 // waitModels turns a refresh channel into one message.
+// waitModels reads one answer from a refresh and asks to be scheduled again
+// for the next, so a list fills in as each probe lands rather than only once
+// the last one is done.
 func waitModels(ctx context.Context, ch <-chan []Model, provider string) tea.Cmd {
 	return func() tea.Msg {
 		models, ok := <-ch
 		if !ok {
-			return nil
+			return modelsDoneMsg{provider: provider}
 		}
 		_ = ctx
 		return modelsMsg{provider: provider, models: models}
 	}
+}
+
+// modelsDoneMsg says a refresh has no more answers to give.
+type modelsDoneMsg struct{ provider string }
+
+// nextModels asks for the following answer of the same channel.
+func nextModels(ctx context.Context, ch <-chan []Model, provider string) tea.Cmd {
+	return waitModels(ctx, ch, provider)
 }

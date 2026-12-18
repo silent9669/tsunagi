@@ -153,3 +153,51 @@ func probeModels(ctx context.Context, p provider.Provider, account, key string, 
 	_ = rememberModels(account, answers)
 	return out
 }
+
+// cachedStates reads one account's answers in a single pass, treating a
+// stale answer as unknown. The models list calls this once instead of once
+// per model.
+func cachedStates(account string) map[string]verified {
+	out := map[string]verified{}
+	verifyMu.Lock()
+	st := loadVerify()
+	verifyMu.Unlock()
+	now := time.Now()
+	for model, v := range st.Accounts[account] {
+		if now.Sub(v.At) > verifyTTL {
+			continue
+		}
+		out[model] = v
+	}
+	return out
+}
+
+// probeEach probes the shortlist and emits each answer as it lands, so the
+// caller can redraw between probes instead of after all of them.
+func probeEach(ctx context.Context, p provider.Provider, account, key string, candidates []string) <-chan app.Verify {
+	out := make(chan app.Verify)
+	go func() {
+		defer close(out)
+		var wg sync.WaitGroup
+		sem := make(chan struct{}, 4)
+		for _, m := range candidates {
+			m := m
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				state, note := probeOne(ctx, p, key, m)
+				_ = rememberModels(account, map[string]verified{
+					m: {State: state, At: time.Now(), Note: note},
+				})
+				select {
+				case out <- state:
+				case <-ctx.Done():
+				}
+			}()
+		}
+		wg.Wait()
+	}()
+	return out
+}

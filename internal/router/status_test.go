@@ -43,7 +43,6 @@ func TestStatusReportsRecentRequestsAndTheLaunchModel(t *testing.T) {
 		Time: time.Now(), Provider: "mistral", Model: "mistral/auto",
 		Status: 200, Millis: 412, Via: "mistral/auto", Skipped: 1,
 	})
-	rt.recordRequest(events.Event{Time: time.Now(), Provider: "claude", Model: "claude-sonnet-5-5", Status: 200})
 
 	resp := get("/tsunagi/status")
 	defer resp.Body.Close()
@@ -57,14 +56,16 @@ func TestStatusReportsRecentRequestsAndTheLaunchModel(t *testing.T) {
 	if doc.Model != "mistral/auto" {
 		t.Errorf("model = %q, want mistral/auto", doc.Model)
 	}
-	if len(doc.Recent) != 2 {
-		t.Fatalf("recent = %d, want 2", len(doc.Recent))
+	if len(doc.Recent) != 1 {
+		t.Fatalf("recent = %d, want 1", len(doc.Recent))
 	}
 	if doc.Recent[0].Provider != "mistral" || doc.Recent[0].Skipped != 1 || doc.Recent[0].Millis != 412 {
 		t.Errorf("first note = %+v", doc.Recent[0])
 	}
-	if doc.ClaudeEvents != 1 {
-		t.Errorf("claude events = %d, want 1", doc.ClaudeEvents)
+	// The status document carries no Claude subscription data at all.
+	b, _ := json.Marshal(doc)
+	if strings.Contains(string(b), "claude_events") {
+		t.Errorf("status carries Claude counters: %s", b)
 	}
 }
 

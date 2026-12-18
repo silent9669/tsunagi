@@ -29,10 +29,9 @@ type requestNote struct {
 // statusDoc is what GET /tsunagi/status answers: the routing picture a mod
 // pane or the dashboard draws. It holds no credential and no prompt text.
 type statusDoc struct {
-	Model        string            `json:"model"`
-	Recent       []requestNote     `json:"recent"`
-	Health       map[string]health `json:"health"`
-	ClaudeEvents int               `json:"claude_events"`
+	Model  string            `json:"model"`
+	Recent []requestNote     `json:"recent"`
+	Health map[string]health `json:"health"`
 }
 
 // health is one target's circuit state as the router sees it.
@@ -63,9 +62,6 @@ func (rt *Router) recordRequest(e events.Event) {
 	if len(rt.recent) > maxRecent {
 		rt.recent = rt.recent[len(rt.recent)-maxRecent:]
 	}
-	if e.Provider == "claude" || e.Provider == "claude-native" {
-		rt.claudeEvents++
-	}
 	rt.statusMu.Unlock()
 }
 
@@ -76,10 +72,9 @@ func (rt *Router) StatusHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rt.statusMu.Lock()
 		recent := append([]requestNote{}, rt.recent...)
-		claude := rt.claudeEvents
 		launch := rt.launch
 		rt.statusMu.Unlock()
-		doc := statusDoc{Model: launch, Recent: recent, Health: rt.healthSnapshot(), ClaudeEvents: claude}
+		doc := statusDoc{Model: launch, Recent: recent, Health: rt.healthSnapshot()}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(doc)
 	})

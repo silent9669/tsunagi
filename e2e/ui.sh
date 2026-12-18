@@ -82,12 +82,14 @@ S=tsunagi-e2e; SESS="$S"
 tmux new-session -d -s $S -x 120 -y 34 \
   "env $ENVV sh -c 'stty -a > \"$OUT/stty-before.txt\"; \"$T\"; echo APP-EXIT=\$?; stty -a > \"$OUT/stty-after.txt\"; exec sh'"
 sleep 2
-cap $S 01-start
-chk 01-start "Providers"
-chk 01-start "Groq"
-chk 01-start "Cerebras"
-nope 01-start "Claude (your subscription)"
+cap $S 01-home
+chk 01-home "Home"
+chk 01-home "SAVED CHANNEL"
+chk 01-home "Choose a model"
+nope 01-home "Claude (your subscription)"
 
+# the provider list lives one tab away
+key $S 3 1.0
 cap $S 02-providers
 chk 02-providers "READY"
 chk 02-providers "needs a key"
@@ -110,7 +112,8 @@ P=tsunagi-e2e-plan; SESS="$SESS $P"
 PH=$(fresh_home "$PLANCFG")
 tmux new-session -d -s $P -x 120 -y 34 "env HOME='$PH' $BASE '$T'; echo APP-EXIT=\$?; sleep 20"
 sleep 2
-sleep 0.5
+# a bare tsunagi opens on Home; the plan is one tab away
+key $P 2 0.8
 cap $P 10-plan-saved
 chk 10-plan-saved "primary"
 chk 10-plan-saved "fallback 1"

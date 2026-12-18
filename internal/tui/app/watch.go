@@ -120,8 +120,8 @@ func (p *watchPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case shell.Sized:
 		p.l = p.l.WithBody(v.W, v.H)
-		p.table.Width, p.table.Height = v.W, max(v.H-len(p.app.snap.Health)-3, 3)
-		p.health.Width = v.W
+		p.table.Width, p.table.Height = min(v.W, 100), max(v.H-len(p.app.snap.Health)-3, 3)
+		p.health.Width = min(v.W, 100)
 	case tea.KeyPressMsg:
 		switch {
 		case isRune(v, 'j') || v.Code == tea.KeyDown:

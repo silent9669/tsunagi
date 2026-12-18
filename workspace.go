@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -122,7 +123,10 @@ func (w workspace) providers(cfg config.Config) []app.Provider {
 				pr.Accounts = []app.Account{{Label: "default", Kind: "signin", State: "none", Detail: "not signed in"}}
 			}
 		case keylessProvider(p):
-			pr.Accounts = []app.Account{{Label: "default", Kind: "keyless", State: "ready"}}
+			// A keyless offer (Kilo, OpenRouter's free tier) answers with no
+			// account. It is not ready: only a provider with its own key is,
+			// so a row that says ready always means a key is stored for it.
+			pr.Accounts = []app.Account{{Label: "default", Kind: "keyless", State: "none", Detail: "no key stored; needs one to count as ready"}}
 		}
 		// The default account has no label part ("mistral"), later ones do
 		// ("mistral.2"), so the empty label is the first key, not a skip.
@@ -158,50 +162,144 @@ func (w workspace) providers(cfg config.Config) []app.Provider {
 	return out
 }
 
+// catalogueCache indexes the catalogue once per process. Parsing the 3 MB
+// file cost seconds when every provider rebuilt it, which is what made the
+// workspace take five seconds to open.
+var (
+	catalogueMu    sync.Mutex
+	catalogueByID  map[string][]string
+	catalogueCaps  map[string]map[string]catalog.ModelInfo
+	catalogueStamp time.Time
+	// liveMu holds model lists a provider answered with. they outrank the
+	// catalogue, which lags a provider's own list and may not list a
+	// provider at all.
+	liveMu   sync.Mutex
+	liveSeen = map[string][]string{}
+)
+
+// catalogueIndex returns the catalogue as provider -> models, re-read only
+// when the file on disk changes.
+func catalogueIndex() (map[string][]string, map[string]map[string]catalog.ModelInfo) {
+	path := catalog.Path()
+	info, statErr := os.Stat(path)
+	catalogueMu.Lock()
+	defer catalogueMu.Unlock()
+	if catalogueByID != nil && statErr == nil && info.ModTime().Equal(catalogueStamp) {
+		return catalogueByID, catalogueCaps
+	}
+	byID := map[string][]string{}
+	caps := map[string]map[string]catalog.ModelInfo{}
+	for _, e := range catalog.LoadFrom(path) {
+		byID[e.ID] = e.Models
+		if len(e.Caps) > 0 {
+			caps[e.ID] = e.Caps
+		}
+	}
+	catalogueByID, catalogueCaps = byID, caps
+	if statErr == nil {
+		catalogueStamp = info.ModTime()
+	}
+	return byID, caps
+}
+
+// StartRefresh is the first fetch when the provider screen opens: one call
+// for the provider showing, so a key's models are on screen straight away
+// instead of behind a keypress nobody knows about.
 // Models lists what a provider serves, tool-capable entries first, with the
 // cached verification state attached. The catalogue supplies the list; the
 // cache says whether this key can actually use each entry.
 func (w workspace) Models(name string) []app.Model {
-	cfg, err := config.Load()
-	if err != nil {
+	if name == "" {
 		return nil
 	}
-	var p provider.Provider
-	for _, cand := range cfg.All() {
-		if cand.Name == name {
-			p = cand
-			break
-		}
-	}
-	if p.Name == "" {
-		return nil
-	}
-	catalogue := map[string][]string{}
-	for _, e := range catalog.Load() {
-		catalogue[e.ID] = e.Models
-	}
-	account := name
-	seen := map[string]bool{}
+	byID, caps := catalogueIndex()
+	known := mergeModels(seenLive(name), byID[name])
+	// One read of the cache for the whole list: reading and parsing it per
+	// model was the other half of the slow open.
+	states := cachedStates(name)
 	var out []app.Model
-	for _, m := range catalogue[name] {
-		if seen[m] || !codingCapableModel(name, m) {
+	seen := make(map[string]bool, len(known))
+	for _, m := range known {
+		if seen[m] || !capableModel(name, m, caps[name]) {
 			continue
 		}
 		seen[m] = true
-		state, note, _ := modelState(account, m)
-		out = append(out, app.Model{ID: m, Verify: state, Note: note})
+		v := states[m]
+		out = append(out, app.Model{ID: m, Verify: v.State, Note: v.Note})
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Verify != out[j].Verify {
-			return out[i].Verify < out[j].Verify
-		}
-		return out[i].ID < out[j].ID
-	})
+	// The provider's order is kept as sent: verified rows are marked, not
+	// pulled to the top, so a check never makes the list jump under the
+	// cursor. Only a catalogue-only list (no provider answer yet) is sorted,
+	// so it is stable before the first fetch.
+	if len(seenLive(name)) == 0 {
+		sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	}
 	return out
 }
 
-// Refresh re-checks a provider's shortlist against its stored key, in the
-// background, and answers when it is done.
+// rememberLive keeps a provider's own list for the rest of the process.
+func rememberLive(name string, models []string) {
+	liveMu.Lock()
+	liveSeen[name] = models
+	liveMu.Unlock()
+}
+
+func seenLive(name string) []string {
+	liveMu.Lock()
+	defer liveMu.Unlock()
+	return liveSeen[name]
+}
+
+// mergeModels puts the provider's own list first, in its order, then the
+// catalogue's entries it did not mention. A provider the catalogue does not
+// carry still shows the models it answered with.
+func mergeModels(live, known []string) []string {
+	out := make([]string, 0, len(live)+len(known))
+	seen := make(map[string]bool, len(live)+len(known))
+	for _, group := range [][]string{live, known} {
+		for _, m := range group {
+			if m == "" || seen[m] {
+				continue
+			}
+			seen[m] = true
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// chatOnly keeps the models a coding session can use, in the provider's
+// order. It uses the provider's own catalogue entry: the generic filter looks
+// the model up under an empty provider name, finds nothing, then leans on a
+// name heuristic that rejects nothing, while the same list later fails its
+// capability check in Models and vanishes. (That is what left killed models
+// "unverified": the rows never reached the screen.)
+func chatOnly(provider string, models []string) []string {
+	_, caps := catalogueIndex()
+	var out []string
+	seen := map[string]bool{}
+	for _, m := range models {
+		if seen[m] || !capableModel(provider, m, caps[provider]) {
+			continue
+		}
+		seen[m] = true
+		out = append(out, m)
+	}
+	return out
+}
+
+// capableModel is codingCapableModel against an already-parsed catalogue.
+func capableModel(provider string, model string, caps map[string]catalog.ModelInfo) bool {
+	if c, ok := caps[model]; ok {
+		return c.Tools
+	}
+	return codingCapableModel(provider, model)
+}
+
+// Refresh re-checks a provider against its stored key and answers more than
+// once: first with the provider's own list as soon as it arrives, then once
+// per probe that lands. The window fills in instead of waiting for the whole
+// shortlist, which is what made a refresh look stuck for seconds.
 func (w workspace) Refresh(ctx context.Context, name string) <-chan []app.Model {
 	if w.noProbe {
 		return nil
@@ -224,20 +322,39 @@ func (w workspace) Refresh(ctx context.Context, name string) <-chan []app.Model 
 	if !p.Local {
 		key, _ = fetchKey(cfg, p)
 	}
-	ch := make(chan []app.Model, 1)
+	if _, has := ctx.Deadline(); !has {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 45*time.Second)
+		_ = cancel
+	}
+	ch := make(chan []app.Model, 64)
 	go func() {
 		defer close(ch)
 		_ = forgetProvider(accountsOf(name))
-		// The provider's own list is the entitlement gate: anything it omits
-		// is not offered to this key at all.
-		live := liveChatModels(ctx, cfg, p)
-		candidates := shortlist(live, w.Models(name))
-		if len(candidates) > 0 {
-			probeModels(ctx, p, name, key, candidates)
+		send := func() bool {
+			select {
+			case ch <- w.Models(name):
+				return true
+			case <-ctx.Done():
+				return false
+			}
 		}
-		select {
-		case ch <- w.Models(name):
-		case <-ctx.Done():
+		// The provider's own list is the entitlement gate, and its order is
+		// the order shown. When it cannot be reached, the catalogue's list is
+		// what the window keeps, so it is never silently empty.
+		if remote, err := liveModels(ctx, p, key); err == nil {
+			if live := chatOnly(name, remote); len(live) > 0 {
+				rememberLive(name, live)
+				if !send() {
+					return
+				}
+			}
+		}
+		candidates := shortlist(seenLive(name), w.Models(name))
+		for range probeEach(ctx, p, name, key, candidates) {
+			if !send() {
+				return
+			}
 		}
 	}()
 	return ch

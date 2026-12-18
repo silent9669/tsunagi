@@ -79,6 +79,12 @@ check has two parts, and both are cached:
    the shortlist only: at most `verifyProbeMax` (12) models, four at a time,
    each with a 20-second timeout and no redirects.
 
+A provider's own list is shown in the order it sent, and verification only
+marks a row: it never reorders the list, so a check cannot make rows jump under
+the cursor. A provider is fetched when it is opened (`enter`) or on `r`. There
+is no automatic fetch on a tab switch: that path started a fetch the window
+never showed, so it was removed rather than half-fixed.
+
 A row is `verified`, `no tools`, `not on tier` (the provider's own words are
 kept as the note), `unverified`, or `checking`. Answers are cached per
 account and model in `verified.json` under the cache directory for seven days,

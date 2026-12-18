@@ -91,10 +91,9 @@ type Router struct {
 
 	// statusMu guards the recent request list and the Claude counter that
 	// GET /tsunagi/status reads. They never hold a prompt or a credential.
-	statusMu     sync.Mutex
-	recent       []requestNote
-	claudeEvents int
-	launch       string
+	statusMu sync.Mutex
+	recent   []requestNote
+	launch   string
 
 	fbMu        sync.Mutex
 	claudeUntil time.Time // Claude is skipped until then after a 429 or 529

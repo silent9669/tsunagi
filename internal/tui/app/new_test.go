@@ -124,26 +124,33 @@ func saved() *fakeBackend {
 	}
 }
 
-func TestFirstRunLandsOnProvidersWhenNothingIsSaved(t *testing.T) {
-	be := saved()
-	be.snap.Plan = nil
-	be.snap.LaunchModel = ""
-	m := newTestApp(t, be)
-	if m.tab != TabProviders {
-		t.Errorf("first tab = %v, want providers", m.tab)
-	}
-	if got := m.Action(); got != None {
-		t.Errorf("action = %v, want none", got)
+// TestAlwaysLandsOnHome is the rule: a bare `tsunagi` opens on Home, saved
+// plan or not, so nothing sits behind a tab nobody has found yet.
+func TestAlwaysLandsOnHome(t *testing.T) {
+	for _, plan := range [][]string{nil, {"mistral/mistral-large-latest"}} {
+		be := saved()
+		be.snap.Plan = plan
+		if plan == nil {
+			be.snap.LaunchModel = ""
+		}
+		m := newTestApp(t, be)
+		if m.tab != TabHome {
+			t.Errorf("plan=%v: first tab = %v, want home", plan, m.tab)
+		}
+		if got := m.Action(); got != None {
+			t.Errorf("action = %v, want none", got)
+		}
 	}
 }
 
-func TestSavedPlanLandsOnPlan(t *testing.T) {
+func TestSavedPlanIsCarriedIntoTheWorkspace(t *testing.T) {
 	m := newTestApp(t, saved())
-	if m.tab != TabPlan {
-		t.Fatalf("tab = %v, want plan", m.tab)
-	}
 	if got := m.planTargets; len(got) != 2 {
 		t.Fatalf("plan = %v, want two targets", got)
+	}
+	m.setTab(TabPlan)
+	if _, ok := m.page().(*planPage); !ok {
+		t.Fatal("the plan tab did not build its page")
 	}
 }
 
@@ -172,6 +179,7 @@ func TestTabKeyCyclesTabs(t *testing.T) {
 // row up, carry it with j/k, drop it, and the order changes underneath.
 func TestReorderMovesTheRowYouAreCarrying(t *testing.T) {
 	m := newTestApp(t, saved())
+	m.setTab(TabPlan)
 	p := m.page().(*planPage)
 	// cursor starts on the primary; move down to the fallback and grab it
 	m = key(t, m, press("j"))
@@ -195,6 +203,7 @@ func TestReorderMovesTheRowYouAreCarrying(t *testing.T) {
 func TestStartSavesThePlanAndAsksToLaunch(t *testing.T) {
 	be := saved()
 	m := newTestApp(t, be)
+	m.setTab(TabPlan)
 	p := m.page().(*planPage)
 	p.table.Select("start")
 	_, cmd := p.Update(enter())
@@ -232,6 +241,7 @@ func TestStartRefusesAnEmptyPlan(t *testing.T) {
 
 func TestRemoveCannotDropThePrimary(t *testing.T) {
 	m := newTestApp(t, saved())
+	m.setTab(TabPlan)
 	p := m.page().(*planPage)
 	p.table.Select("mistral/mistral-large-latest")
 	m = key(t, m, press("d"))
@@ -349,6 +359,7 @@ func TestEnterArrivesAsCodeOrText(t *testing.T) {
 		}
 		be := saved()
 		m := newTestApp(t, be)
+		m.setTab(TabPlan)
 		p := m.page().(*planPage)
 		p.table.Select("start")
 		nm, cmd := m.Update(k)
@@ -371,6 +382,7 @@ func TestEnterArrivesAsCodeOrText(t *testing.T) {
 func TestRolesFollowPositionNotMemory(t *testing.T) {
 	be := saved()
 	m := newTestApp(t, be)
+	m.setTab(TabPlan)
 	p := m.page().(*planPage)
 	row := func(id string) string {
 		for _, n := range p.table.Nodes {
@@ -402,6 +414,7 @@ func TestRolesFollowPositionNotMemory(t *testing.T) {
 func TestDroppingDoesNotEatTheNextKey(t *testing.T) {
 	be := saved()
 	m := newTestApp(t, be)
+	m.setTab(TabPlan)
 	p := m.page().(*planPage)
 	m = key(t, m, press("j"))
 	m = key(t, m, press(" ")) // grab
@@ -425,6 +438,7 @@ func TestDroppingDoesNotEatTheNextKey(t *testing.T) {
 func TestEnterStartsEvenMidCarry(t *testing.T) {
 	be := saved()
 	m := newTestApp(t, be)
+	m.setTab(TabPlan)
 	p := m.page().(*planPage)
 	m = key(t, m, press("j"))
 	m = key(t, m, press(" "))
@@ -520,7 +534,63 @@ func TestCatalogueRefreshRebuildsPages(t *testing.T) {
 		t.Fatalf("Init's message = %T, want catalogMsg", msg)
 	}
 	nm, _ := m.Update(msg)
-	if nm.(*App).pages[TabPlan] == nil {
-		t.Error("the plan page was not rebuilt after a catalogue refresh")
+	if nm.(*App).pages[TabHome] == nil {
+		t.Error("the home page was not rebuilt after a catalogue refresh")
+	}
+}
+
+// TestRefreshKeyWorksFromTheList is why refresh felt dead: r did nothing
+// unless the focus had been moved into the detail pane first.
+func TestRefreshKeyWorksFromTheList(t *testing.T) {
+	be := saved()
+	be.refresh = map[string][]Model{"mistral": {{ID: "m1", Verify: Verified}}}
+	m := newTestApp(t, be)
+	m.setTab(TabProviders)
+	p := m.page().(*providersPage)
+	if p.focus != 0 {
+		t.Fatalf("focus = %d, want the list", p.focus)
+	}
+	nm, cmd := m.Update(press("r"))
+	p = nm.(*App).page().(*providersPage)
+	if cmd == nil {
+		t.Fatal("r produced no command from the provider list")
+	}
+	if !p.refreshing || p.refCh == nil {
+		t.Fatal("the page did not record a running refresh")
+	}
+	msg := cmd()
+	if _, ok := msg.(modelsMsg); !ok {
+		t.Fatalf("first refresh message = %T, want modelsMsg", msg)
+	}
+}
+
+// TestRefreshChannelIsDrained covers the streaming refresh: the app must keep
+// reading the channel, or the list would freeze at its first answer.
+func TestRefreshChannelIsDrained(t *testing.T) {
+	be := saved()
+	be.models = nil
+	be.refresh = map[string][]Model{"mistral": {{ID: "m1", Verify: Verified}}}
+	opts := tui.DefaultOptions()
+	opts.W, opts.H, opts.Anim = 120, 34, false
+	m, err := New(opts, be)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.setTab(TabProviders)
+	nm, cmd := m.Update(press("r"))
+	m = nm.(*App)
+	if cmd == nil {
+		t.Fatal("r produced no command")
+	}
+	msg := cmd()
+	nm, next := m.Update(msg)
+	m = nm.(*App)
+	if _, ok := msg.(modelsMsg); !ok {
+		t.Fatalf("first answer = %T", msg)
+	}
+	// the page still holds the channel, so the next answer is requested
+	p := m.page().(*providersPage)
+	if p.refCh == nil && next == nil {
+		t.Error("the page dropped the refresh channel after one answer")
 	}
 }
