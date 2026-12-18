@@ -1,16 +1,19 @@
 # tsunagi (繋ぎ)
 
-Claude Code on other providers' models, free or paid. Pick the provider first, then the model, set what it falls back to, and go. Your Claude credentials are never copied or stored, the picker does not offer your Claude subscription as a target, and your Claude Desktop and plain `claude` sessions carry on exactly as they are.
+Claude Code on other providers' models, free or paid. Set the channel it runs
+on, order the fallbacks, and go. Your Claude credentials are never copied or
+stored, the workspace does not offer your Claude subscription as a target, and
+your Claude Desktop and plain `claude` sessions carry on exactly as they are.
 
 ```text
-◆ tsunagi 0.10.0                                                                           Providers
-
-    READY
-  ❯   Mistral
-      Kilo Gateway            [keyless]   trains
-
-    FREE
-      OpenRouter              [no key]    trains
+◆ tsunagi 0.13.0 · claude ✓                                               Plan
+  Home           CHANNEL  mistral/mistral-large-latest +1 fallback
+  Plan     2     ❯  1  mistral-large-latest      mistral      verified    primary
+  Providers 4       2  deepseek-v4.1-flash:free  tokenharbor  verified    fallback 1
+  Usage             ACTIONS
+  Watch             + Add target
+  Status    1!      → Start session  saves the plan and starts Claude Code
+ 1-6 tabs · tab next tab · j/k move · space grab · J/K swap · a add · enter start · q quit
 ```
 
 macOS only (arm64 and amd64). Open source, built on your own keys.
@@ -39,38 +42,68 @@ go build -o tsunagi . && mv tsunagi /usr/local/bin/
 Update with `brew upgrade --cask tsunagi`. Remove with `tsunagi uninstall`, then `brew uninstall --cask tsunagi`.
 ## First run
 
-`tsunagi login <provider>` stores a key: one hidden prompt, straight to the macOS keychain. `tsunagi providers` lists the names.
+`tsunagi login <provider>` stores a key: one hidden prompt, straight to the macOS keychain. `tsunagi providers` lists the names. The same key can be
+stored from the workspace's **Providers** tab, which then checks what that
+key can serve.
 
-Then run `tsunagi`. With no saved model it opens the provider picker.
+Then run `tsunagi`, open a provider, choose a model, and press enter on
+**Start session**.
 
 ## The interface
 
-**Home.** A saved launch model is remembered: `tsunagi` opens on it, shows the chain it will run, and enter starts Claude Code. `Change model` opens the picker with the cursor already on the saved provider.
+`tsunagi` opens a workspace with a sidebar of tabs: **Home**, **Plan**,
+**Providers**, **Usage**, **Watch** and **Status**. A saved plan opens on
+Plan; a first run opens on Providers.
 
 ```
-    SAVED SETUP
-  ❯   Mistral · zai-glm-5-4                    primary
-      Token Harbor · deepseek-v4.1-flash:free  fallback
-
-      → Start Claude Code
-      Change model
+◆ tsunagi 0.13.0 · claude ✓                                        Plan
+  Home           CHANNEL  mistral/mistral-large-latest +1 fallback
+  Plan     2     ❯  1  mistral-large-latest      mistral      verified    primary
+  Providers 4       2  deepseek-v4.1-flash:free  tokenharbor  verified    fallback 1
+  Usage             ACTIONS
+  Watch             + Add target
+  Status    1!      → Start session  saves the plan and starts Claude Code
+ 1-6 tabs · tab next tab · j/k move · space grab · J/K swap · a add · enter start · q quit
 ```
 
-**Provider.** Ready, free, plan, paid and local providers in one list, names only, grouped by what you can do with them. Keyed providers sort before keyless firehoses. Enter opens a provider; one that needs a key opens a masked key form, while ChatGPT points at its browser sign-in instead.
+**Plan** is the ordered channel a session runs through. **space** picks a
+target up, `j`/`k` carries it, **space** drops it, `esc` puts it back; `J`/`K`
+swaps one step. The cursor stays on the row you moved, and the role column is
+read from position, so the top row is always `primary`. `enter` starts on the
+row you are on.
 
-**Model.** Entering a provider opens only its models, without repeating the provider prefix. A usable provider's list is fetched from the provider itself when the screen opens — the head reads `MODELS · fetching…` until it answers — so you pick from what that key can serve now, with the catalogue behind it for the rest. A provider that answers with nothing offers a `Fetch this provider's models` row to try again. `+ Add another key` stores a second key for the same provider under its own account; the router uses every account of a model before it moves on to the fallback, so two keys on one provider are one more place to run from a limit. Back returns to the provider list. The picker does not offer your Claude subscription as a target.
+**Providers** is where keys live. `enter` opens the highlighted provider,
+`l` moves the focus into its detail pane, `a` stores a key for it (the secret
+goes straight to the keychain), and `r` checks the models again. A second key
+for the same provider is stored beside the first and the router uses both
+before it moves to the next target.
 
-**Chain.** Choosing a model opens its fallback order: the model you picked is `primary`, and you can add up to two more. When a primary fails — a 429, a balance that ran out, a rejected key — the router tries the next one before Claude Code ever sees an error. `a` opens the fallback browser: choose the provider, then one of its models, name only. `d` or `x` removes a fallback, `J`/`K` reorder targets, and enter on a target or the start row saves and starts.
+Every model is marked with what a check found: `verified`, `no tools`,
+`not on tier`, or `unverified`. Checking happens when a key is stored — the
+provider's own `/models` list for entitlement, then one small tool-carrying
+request per model on a shortlist — and the answers are cached for a week, so
+the check is paid once rather than at every launch.
 
-The interface is vim-modal. Normal mode is the default: `j`/`k` or arrows move, `l` or enter opens, `h` or escape goes back, `gg`/`G` jump top/bottom, `ctrl+d`/`ctrl+u` move half pages and `ctrl+f`/`ctrl+b` whole pages. `/` or `i` opens search; escape returns to normal mode with the query preserved. Mouse clicks, wheel, PgUp/PgDown, Home and End still work.
+**Usage** and **Watch** read the router's own record: traffic per account,
+and each target's circuit state, failures and latency. **Status** is the
+launch checks, each with the action that fixes it.
 
-**Start.** Choosing a model and saving shows the sea and the chain once, then the terminal belongs to Claude Code.
+## Inside the session
 
-The chain is saved to `~/.config/tsunagi/config.json` as a combo and becomes the launch model, so the next `tsunagi` starts where you left off.
+tsunagi also hands Claude Code a **mod**, and only the Claude Code it starts:
+a plain `claude` never loads it. Run `/tsunagi` in a session to open a pane
+with the channel, every target's health, the recent requests and how much of
+this session went to Anthropic. It reads the router's own status, never
+Claude Code's files. `TSUNAGI_NO_MOD=1` leaves it out.
 
-## Set the chain by hand
+The old `.claude`-touching behaviour is unchanged: nothing is written there,
+and plain sessions keep their own defaults.
 
-The file is the config surface; the interface only writes what you can see.
+## Set the plan by hand
+
+The file is the config surface; the Plan tab only writes what you can see. A
+plan saved from the interface is a combo named after its head provider
+(`cerebras/auto`) with that name as `model`.
 
 ```json
 {
@@ -95,7 +128,7 @@ Keys never live in this file; they are in the keychain.
 ## Commands
 
 ```text
-tsunagi                    the provider picker
+tsunagi                    the workspace: plan, providers, usage, watch, status
 tsunagi claude [args]      start Claude Code on the saved model
 tsunagi login <provider>   store a key (hidden prompt)
 tsunagi logout <provider>  remove a key
@@ -136,7 +169,7 @@ tsunagi never pools or shares Claude credentials, never rewrites Claude Code's i
 - [docs/plans.md](docs/plans.md): the subscription coding-plan registry
 - [docs/providers.md](docs/providers.md): which providers speak what
 - [docs/policy.md](docs/policy.md): compliance stance and known risks
-- [docs/tui-v1.md](docs/tui-v1.md): the interface design and the decisions behind it
+- [docs/tui-v2.md](docs/tui-v2.md): the tabbed workspace, the model checks and the mod
 - [docs/roadmap.md](docs/roadmap.md): what is done and what is open
 - [docs/ui/captures](docs/ui/captures): every screen, captured from a real terminal by `make e2e-ui`
 - [GLOSSARY.md](GLOSSARY.md): project vocabulary

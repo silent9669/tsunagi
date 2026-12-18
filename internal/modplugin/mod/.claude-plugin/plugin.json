@@ -1,0 +1,6 @@
+{
+  "name": "tsunagi",
+  "version": "0.13.0",
+  "description": "Live routing pane for a tsunagi session: the channel it is running on, each target's health, and the failovers as they happen.",
+  "author": { "name": "tsunagi" }
+}

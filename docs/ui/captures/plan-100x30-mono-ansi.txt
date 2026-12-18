@@ -1,0 +1,30 @@
+[1m◆ tsunagi[0m [2mdev[0m                                                                   [2mProviders › Cerebras
+
+[0m                   [2mREADY[0m                              [2mCerebras[0m
+  [2mHome     [0m      > Cerebras                           [2mpaid · openai-chat · https://api.cerebras.ai/…
+[0m  [2mPlan     [0m        Groq                             > default           [2mkey       [0m  [1mready[0m
+[1m> [0mProviders [2m3[0m      [2mFREE[0m                               [1m+ Add another key[0m
+  [2mUsage    [0m        Cohere (trial key) [2mneeds a key[0m     [2mMODELS[0m
+  [2mWatch    [0m        Google AI Studio [2mneeds a key[0m       llama3.1-8b       [2munverified[0m
+  [2mStatus   [0m        OpenRouter [2mneeds a key[0m             [2mACTIONS[0m
+                   Z.ai API (GLM Flash)               Refresh models
+                   [2mPLANS[0m
+                   Alibaba Cloud Coding Plan
+                   Kimi Code [2mneeds a key[0m
+                   MiniMax M Plan (Token Plan)
+                   Ollama Cloud [2mneeds a key[0m
+                   OpenCode Go [2mneeds a key[0m
+                   Volcengine Ark Coding Plan
+                   Z.ai GLM Coding Plan
+                   [2mPAID[0m
+                   ChatGPT [2msign-in[0m
+                   DeepSeek [2mneeds a key[0m
+                   Fireworks [2mneeds a key[0m
+                   Mistral [2mneeds a key[0m
+                   Moonshot [2mneeds a key[0m
+                   OpenAI [2mneeds a key[0m
+                   opencode [2mneeds a key[0m
+                   Qwen [2mneeds a key[0m
+                   [2m↓ 8 more[0m
+
+ [1m1-6[0m [2mtabs · [0;1mtab[0m [2mnext tab · [0;1mj/k[0m [2mmove · [0;1menter[0m [2mopen · [0;1mq[0m [2mquit · [0;1mq[0m [2mquit[0m

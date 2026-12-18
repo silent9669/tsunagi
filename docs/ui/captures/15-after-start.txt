@@ -1,0 +1,33 @@
+  router 127.0.0.1:PORT  claude <claude-stub>
+  routes anthropic  groq  cerebras
+  starting on cerebras/auto
+STUB-CLAUDE-OK http://127.0.0.1:PORT/TOKEN
+STUB-MODEL cerebras/auto
+STUB-PLUGIN --settings {"hooks":{"Stop":[{"hooks":[{"command":"'/Users/phucdang/Documents/02_Projects/tools/tsunagi/.build/tsunagi-e2e' done --hook","type":"command"}]}]}}
+APP-EXIT=0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

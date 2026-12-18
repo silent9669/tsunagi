@@ -1,6 +1,0 @@
-◆ tsunagi dev                                                                   Chain › Add fallback
-
-  / cerebras
-
-    READY
-  ❯   Cerebras

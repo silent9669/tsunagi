@@ -15,6 +15,7 @@ import (
 
 	"github.com/silent9669/tsunagi/internal/events"
 	"github.com/silent9669/tsunagi/internal/handoff"
+	"github.com/silent9669/tsunagi/internal/modplugin"
 
 	"github.com/silent9669/tsunagi/internal/ui"
 )
@@ -276,6 +277,45 @@ func cmdHandoff(t *ui.Term, args []string) int {
 	t.Printf("so the plan needs no closing instruction. If the model should report differently, it can run:\n\n")
 	t.Printf("   tsunagi done \"<summary>\"\n")
 	return 0
+}
+
+// modArgs adds --plugin-dir for the tsunagi mod, so the Claude Code this
+// process starts draws the routing pane. A plain `claude` never loads it:
+// the mod lives only in this session's private directory. TSUNAGI_NO_MOD
+// leaves it out.
+func modArgs(args []string) []string {
+	if os.Getenv("TSUNAGI_NO_MOD") != "" {
+		return args
+	}
+	for _, a := range args {
+		if a == "--plugin-dir" || strings.HasPrefix(a, "--plugin-dir=") {
+			return args // the user's own plugins win; do not stack directories
+		}
+	}
+	base, err := events.Dir()
+	if err != nil {
+		return args
+	}
+	dir, err := modplugin.Prepare(filepath.Join(base, "mod-"+strconv.Itoa(os.Getpid())))
+	if err != nil {
+		return args
+	}
+	return append([]string{"--plugin-dir", dir}, args...)
+}
+
+// sweepMods removes mod directories left by tsunagi launches that died. A
+// live launch keeps its own; every other pid is gone.
+func sweepMods(base string) {
+	matches, _ := filepath.Glob(filepath.Join(base, "mod-*"))
+	for _, dir := range matches {
+		pid, err := strconv.Atoi(strings.TrimPrefix(filepath.Base(dir), "mod-"))
+		if err != nil {
+			continue
+		}
+		if pid != os.Getpid() && syscall.Kill(pid, 0) != nil {
+			_ = os.RemoveAll(dir)
+		}
+	}
 }
 
 // sweepPlugins removes plugin dirs left by old launches that died (their

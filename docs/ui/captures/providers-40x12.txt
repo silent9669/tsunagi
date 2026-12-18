@@ -1,0 +1,12 @@
+◆ tsunagi dev       Providers › Cerebras
+
+
+  READY
+❯ Cerebras
+  Groq
+  FREE
+  Cohere (trial key) needs a key
+  Google AI Studio needs a key
+  ↓ 27 more
+
+ 1-6 tabs · tab next tab · j/k move

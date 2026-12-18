@@ -1,0 +1,34 @@
+◆ tsunagi dev                                                                                     Providers › OpenRouter
+
+                 STORE A KEY
+  Home
+  Plan           OpenRouter
+❯ Providers 3
+  Usage          key ›  Paste the OpenRouter key
+  Watch
+  Status         It goes to the macOS keychain. tsunagi then checks which of this key's models can serve tool calls.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1-6 tabs · tab next tab · enter save and check · esc cancel · q quit

@@ -1,0 +1,218 @@
+// Package shell holds the chrome of the tabbed workspace: the brand bar, the
+// tab sidebar, the body that never moves between tabs, and the hint row. It
+// draws cells; it makes no decisions, so every caller keeps its own state.
+package shell
+
+import (
+	"strings"
+
+	"charm.land/lipgloss/v2"
+
+	"github.com/silent9669/tsunagi/internal/tui"
+)
+
+// Tab is one row of the sidebar.
+type Tab struct {
+	Key   string
+	Label string
+	Badge string // a short dim count or state, right-aligned; "" for none
+}
+
+// Layout is the terminal divided into the parts a screen draws in.
+type Layout struct {
+	W, H   int
+	Bar    int // 1 row
+	Hints  int // 1 row
+	BodyY  int // terminal row of the body's top
+	SideW  int // sidebar column, 0 when the terminal is too narrow
+	BodyX  int // terminal column of the body
+	BodyW  int // body width in cells
+	BodyH  int // body height in rows
+	inline bool
+}
+
+// minSide and minBody size the two-column layout; below them the sidebar
+// collapses to an inline tab strip so a small terminal still works.
+const (
+	minSide = 16
+	minBody = 40
+)
+
+// Mount divides a terminal into the bar, the optional sidebar, the body and
+// the hint row, for the current tab count and width.
+func Mount(w, h, tabs int) Layout {
+	if w <= 0 || h <= 0 {
+		w, h = 80, 24
+	}
+	l := Layout{W: w, H: h, Bar: 1, Hints: 1}
+	body := max(h-3, 1) // bar, one blank, hints
+	l.BodyY = 2
+	side := 0
+	if tabs > 0 && w >= minSide+minBody {
+		side = minSide
+	}
+	if side == 0 || tabs == 0 {
+		l.inline = tabs > 0
+	}
+	l.SideW = side
+	l.BodyX = side
+	if side > 0 {
+		l.BodyW = w - side - 1 // one column of gutter
+	} else {
+		l.BodyW = w
+	}
+	if l.inline {
+		body-- // the tab strip takes a row above the body
+		l.BodyY++
+	}
+	l.BodyH = max(body, 1)
+	return l
+}
+
+// Mounted reports whether the sidebar is a column rather than an inline strip.
+func (l Layout) Sidebar() bool { return l.SideW > 0 }
+
+// WithBody returns a copy whose body area is the given size, keeping the
+// chrome rows the same. Pages call it on every resize so their table or list
+// is sized to the space it actually draws in.
+func (l Layout) WithBody(w, h int) Layout {
+	l.BodyW, l.BodyH = max(w, 1), max(h, 1)
+	return l
+}
+
+// Sized tells a page the body area it has, so it can size its own table,
+// text box or list. The app sends one on every terminal resize.
+type Sized struct {
+	W, H  int
+	Focus int // 0 body, 1k secondary region: the page's own ring
+}
+
+// Tabs draws the sidebar; it returns one string per sidebar row, including a
+// blank first row and a trailing blank so the list starts on the second row.
+func Tabs(th tui.Theme, l Layout, tabs []Tab, active int) []string {
+	marker := "❯ "
+	if th.Plain() {
+		marker = "> "
+	}
+	out := make([]string, 0, len(tabs)+3)
+	out = append(out, "")
+	if l.Sidebar() {
+		label := maxLabel(tabs)
+		for i, t := range tabs {
+			lead := "  "
+			style := th.Dim
+			if i == active {
+				lead, style = th.Accent.Render(marker), th.Text
+			}
+			line := lead + style.Render(padRight(t.Label, label))
+			if t.Badge != "" {
+				line += " " + th.Dim.Render(t.Badge)
+			}
+			out = append(out, line)
+		}
+		return out
+	}
+	// Inline strip: "❯ Plan  Providers  Usage"
+	var cells []string
+	for i, t := range tabs {
+		if i == active {
+			cells = append(cells, th.Accent.Render(t.Label))
+			continue
+		}
+		cells = append(cells, th.Dim.Render(t.Label))
+	}
+	sep := "   "
+	out = append(out, "  "+strings.Join(cells, th.Dim.Render(sep)))
+	return out
+}
+
+// InlineTabs is the single strip row for a narrow terminal, or "" when the
+// sidebar carries the tab list.
+func (l Layout) InlineTabs() bool { return l.inline }
+
+func maxLabel(tabs []Tab) int {
+	n := 0
+	for _, t := range tabs {
+		n = max(n, lipgloss.Width(t.Label))
+	}
+	return n
+}
+
+func padRight(s string, n int) string {
+	w := lipgloss.Width(s)
+	if w >= n {
+		return s
+	}
+	return s + strings.Repeat(" ", n-w)
+}
+
+// PadRight pads s to n cells, measuring escape sequences as zero width so a
+// styled block lines up beside another.
+func PadRight(s string, n int) string { return padRight(s, n) }
+
+// Hint is one key legend pair: a key and what it does.
+type Hint struct{ Key, Do string }
+
+// H builds a Hint. Positional literals of a cross-package struct trip vet, so
+// call sites use this instead.
+func H(key, do string) Hint { return Hint{Key: key, Do: do} }
+
+// Hints draws the bottom row: "j/k move · enter open · q quit". It drops
+// pairs from the end rather than overflowing the width.
+func Hints(th tui.Theme, l Layout, hints []Hint) string {
+	sep := th.Dim.Render(" · ")
+	var parts []string
+	width := 0
+	for _, h := range hints {
+		cell := th.Accent.Render(h.Key) + " " + th.Dim.Render(h.Do)
+		w := lipgloss.Width(h.Key) + 1 + lipgloss.Width(h.Do)
+		add := w
+		if len(parts) > 0 {
+			add += 3
+		}
+		if width+add > l.W-2 {
+			break
+		}
+		parts = append(parts, cell)
+		width += add
+	}
+	return " " + strings.Join(parts, sep)
+}
+
+// Frame renders the whole screen: bar, sidebar and body side by side, blank
+// row, hints. body and tabs are already split into lines.
+func Frame(th tui.Theme, l Layout, bar string, tabs, body []string) string {
+	rows := make([]string, 0, l.H)
+	rows = append(rows, clip(bar, l.W))
+	rows = append(rows, "")
+	side := tabs
+	if !l.Sidebar() {
+		side = nil
+		if len(tabs) > 0 {
+			rows = append(rows, clip(tabs[0], l.W))
+		}
+	}
+	bodyH := l.BodyH
+	if !l.Sidebar() {
+		bodyH = max(bodyH, 1)
+	}
+	for i := 0; i < bodyH; i++ {
+		var left, right string
+		if l.Sidebar() && i < len(side) {
+			left = padRight(side[i], l.SideW)
+		} else if l.Sidebar() {
+			left = strings.Repeat(" ", l.SideW)
+		}
+		if i < len(body) {
+			// A screen owns its text; the frame owns the terminal, so a line
+			// wider than the body is cut here rather than wrapping.
+			right = clip(body[i], l.BodyW)
+		}
+		if l.Sidebar() {
+			rows = append(rows, left+" "+right)
+		} else {
+			rows = append(rows, right)
+		}
+	}
+	return strings.Join(rows, "\n")
+}

@@ -1,5 +1,5 @@
 #!/bin/sh
-# UI end to end: the picker, the chain and the launch card in real tmux panes
+# UI end to end: the tabbed workspace and the launch card in real tmux panes
 # against the e2e build (file keychain, stub claude). Temp HOME only.
 set -eu
 cd "$(dirname "$0")/.."
@@ -20,22 +20,21 @@ cat > "$E2E/claude-stub" <<'EOF'
 #!/bin/sh
 echo "STUB-CLAUDE-OK $ANTHROPIC_BASE_URL"
 echo "STUB-MODEL $ANTHROPIC_MODEL"
+echo "STUB-PLUGIN $@"
 EOF
 chmod +x "$E2E/claude-stub"
 export TSUNAGI_E2E_CLAUDE="$E2E/claude-stub"
 
-# a small cached catalogue so the picker has real provider models to list
+# a small cached catalogue so the workspace has providers and models to show
 mkdir -p "$HOME/Library/Caches/tsunagi"
 {
   echo '{"fetched":"2099-01-01T00:00:00Z","providers":['
-  echo '{"id":"groq","name":"Groq","api":"https://api.groq.com/openai/v1","dialect":"openai-chat","models":["llama-3.3-70b-versatile","gpt-oss-120b"]},'
+  echo '{"id":"groq","name":"Groq","api":"https://api.groq.com/openai/v1","dialect":"openai-chat","models":["llama-3.3-70b-versatile","gpt-oss-120b"],"caps":{"llama-3.3-70b-versatile":{"tools":true,"context":131072}}},'
   echo '{"id":"cerebras","name":"Cerebras","api":"https://api.cerebras.ai/v1","dialect":"openai-chat","models":["llama3.1-8b"]},'
   echo '{"id":"openrouter","name":"OpenRouter","api":"https://openrouter.ai/api/v1","dialect":"openai-chat","models":["openrouter/free-code"]}'
   echo ']}'
 } > "$HOME/Library/Caches/tsunagi/models.json"
-# two keys already stored, so the picker shows ready rows: the e2e keychain
-# ($TSUNAGI_E2E_DIR/keys.json) and the key index ($HOME/.config/tsunagi/keys.json).
-# The catalogue supplies the endpoints, so the config only needs the index.
+# two keys already stored, so the workspace shows ready providers
 mkdir -p "$HOME/.config/tsunagi"
 echo '{}' > "$HOME/.config/tsunagi/config.json"
 echo '{"groq":"api.groq.com","cerebras":"api.cerebras.ai"}' > "$HOME/.config/tsunagi/keys.json"
@@ -45,229 +44,241 @@ SESS=""
 cleanup() { for s in $SESS; do tmux kill-session -t "$s" 2>/dev/null || true; done; }
 trap cleanup EXIT
 
-ENVV="HOME='$HOME' TSUNAGI_E2E_DIR='$E2E' TSUNAGI_E2E_CLAUDE='$E2E/claude-stub' TSUNAGI_NO_ANIM=1"
+BASE="TSUNAGI_E2E_DIR='$E2E' TSUNAGI_E2E_CLAUDE='$E2E/claude-stub' TSUNAGI_NO_ANIM=1 TSUNAGI_NO_MOD=1"
+ENVV="HOME='$HOME' $BASE"
+
+# fresh_home makes a private HOME with the fixtures a session needs, so one
+# session can never change what another sees.
+fresh_home() {
+  h=$(mktemp -d)
+  mkdir -p "$h/.config/tsunagi" "$h/Library/Caches/tsunagi"
+  cp "$HOME/Library/Caches/tsunagi/models.json" "$h/Library/Caches/tsunagi/models.json"
+  echo '{"groq":"api.groq.com","cerebras":"api.cerebras.ai"}' > "$h/.config/tsunagi/keys.json"
+  if [ -n "${1:-}" ]; then printf '%s\n' "$1" > "$h/.config/tsunagi/config.json"; else echo '{}' > "$h/.config/tsunagi/config.json"; fi
+  echo "$h"
+}
+
 cap() {
   tmux capture-pane -p -t "$1" | expand -t 8 | sed -e 's/[[:space:]]*$//' > "$OUT/$2.txt"
   awk '{ lines[NR]=$0 } END { last=NR; while (last > 0 && lines[last] == "") last--; for (i = 1; i <= last; i++) print lines[i] }'     "$OUT/$2.txt" > "$OUT/$2.tmp" && mv "$OUT/$2.tmp" "$OUT/$2.txt"
 }
-key() { tmux send-keys -t "$1" "$2"; sleep "${3:-0.4}"; }
-text() { tmux send-keys -l -t "$1" "$2"; sleep "${3:-0.4}"; }
+# Return is a key name, not C-m: the workspace reads Enter by its key code, and
+# ctrl+m can arrive as a plain character.
+key() {
+  case "$2" in
+    C-m|Enter|Return) tmux send-keys -t "$1" Enter ;;
+    *) tmux send-keys -t "$1" "$2" ;;
+  esac
+  sleep "${3:-0.6}"
+}
+text() { tmux send-keys -l -t "$1" "$2"; sleep "${3:-0.6}"; }
 ok=1
 chk() { grep -q "$2" "$OUT/$1.txt" || { echo "MISSING in $1: $2"; ok=0; }; }
 nope() { grep -q "$2" "$OUT/$1.txt" && { echo "LEAKED in $1: $2"; ok=0; } || true; }
 
-# --- session 1: picker -> chain -> card -> launch ----------------------------
+# --- session 1: plan -> reorder by grabbing -> start -------------------------
 
 S=tsunagi-e2e; SESS="$S"
-tmux new-session -d -s $S -x 100 -y 30 \
+tmux new-session -d -s $S -x 120 -y 34 \
   "env $ENVV sh -c 'stty -a > \"$OUT/stty-before.txt\"; \"$T\"; echo APP-EXIT=\$?; stty -a > \"$OUT/stty-after.txt\"; exec sh'"
-sleep 1.5
-cap $S 01-picker
-chk 01-picker "READY"
-chk 01-picker "Groq"
-chk 01-picker "Cerebras"
-nope 01-picker "Claude (your subscription)"
-nope 01-picker "groq/llama-3.3-70b-versatile"
+sleep 2
+cap $S 01-start
+chk 01-start "Providers"
+chk 01-start "Groq"
+chk 01-start "Cerebras"
+nope 01-start "Claude (your subscription)"
 
-text $S / 0.2
-text $S groq 0.5
-cap $S 02-search
-chk 02-search "Groq"
-nope 02-search "Cerebras"
+cap $S 02-providers
+chk 02-providers "READY"
+chk 02-providers "needs a key"
 
-key $S C-m 0.7
-key $S C-m 0.8
-cap $S 03-chain
-chk 03-chain "primary"
-chk 03-chain "+ Add fallback"
+# enter opens the highlighted provider: its models, accounts and keys
+key $S C-m 1.5
+cap $S 03-provider-detail
+chk 03-provider-detail "MODELS"
+chk 03-provider-detail "Add another key"
+key $S 4 0.6
+key $S q 1.0
 
-key $S a 0.4
-cap $S 04b-chain-add
-chk 04b-chain-add "Cerebras"
-chk 04b-chain-add "Groq"
-nope 04b-chain-add "groq/llama-3.3-70b-versatile"
-text $S / 0.2
-text $S cerebras 0.4
-cap $S 04c-chain-add-search
-nope 04c-chain-add-search "Groq"
-key $S C-m 0.6
-cap $S 04d-chain-add-models
-chk 04d-chain-add-models "llama3.1-8b"
-nope 04d-chain-add-models "cerebras/llama3.1-8b"
-key $S C-m 0.6
-cap $S 04-chain-two
-chk 04-chain-two "fallback"
-chk 04-chain-two "cerebras/llama3.1-8b"
+# --- session 2: a plan built by hand, reordered by grabbing ------------------
 
-text $S j 0.2
-text $S K 0.3
-cap $S 06-chain-reorder
-chk 06-chain-reorder "1  cerebras/llama3.1-8b"
-text $S J 0.3
+# what the plan screen itself writes for this chain: a combo named after the
+# head provider, and that combo name as the launch model
+PLANCFG='{"model":"groq/auto","combos":{"groq/auto":{"targets":["groq/llama-3.3-70b-versatile","cerebras/llama3.1-8b"],"strategy":"priority"}},"ui":{"anim":false}}'
+echo "$PLANCFG" > "$HOME/.config/tsunagi/config.json"
+P=tsunagi-e2e-plan; SESS="$SESS $P"
+PH=$(fresh_home "$PLANCFG")
+tmux new-session -d -s $P -x 120 -y 34 "env HOME='$PH' $BASE '$T'; echo APP-EXIT=\$?; sleep 20"
+sleep 2
+sleep 0.5
+cap $P 10-plan-saved
+chk 10-plan-saved "primary"
+chk 10-plan-saved "fallback 1"
+chk 10-plan-saved "Start session"
 
-key $S C-m 2.0
-sleep 1
-tmux capture-pane -p -J -S -100 -t $S > "$OUT/05-after-start.txt"
-tmux kill-session -t $S 2>/dev/null || true
-chk 05-after-start "STUB-CLAUDE-OK"
-chk 05-after-start "STUB-MODEL groq/auto"
-chk 05-after-start "starting on groq/auto"
-nope 05-after-start "\[!!\] starting on"
+key $P Down 1.0
+cap $P 11-cursor-moved
+chk 11-cursor-moved "❯  *2  *llama3.1-8b"
+text $P " " 1.0
+cap $P 12-grabbed
+chk 12-grabbed "space drop"
+key $P Up 1.0
+cap $P 13-carried
+chk 13-carried "moving"
+chk 13-carried "cerebras"
+text $P " " 1.0
+cap $P 14-dropped
+chk 14-dropped "edited"
 
-# the chain is saved as a combo, and the launch model points at it
-grep -q '"groq/auto"' "$HOME/.config/tsunagi/config.json" \
-  || { echo "chain was not saved as a combo"; ok=0; }
-grep -q '"model": "groq/auto"' "$HOME/.config/tsunagi/config.json" \
-  || { echo "launch model was not saved"; ok=0; }
+# The session stays alive after it starts: a session that quits takes its
+# whole tmux window with it, output included. Ask it to leave afterwards.
+tmux send-keys -t $P Down
+sleep 0.5
+tmux send-keys -t $P Down
+sleep 0.5
+tmux send-keys -t $P Down
+sleep 0.5
+tmux send-keys -t $P Enter
+started=0
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  sleep 0.5
+  tmux capture-pane -p -J -S -200 -t $P > "$OUT/15-after-start.txt" 2>/dev/null || continue
+    if grep -q "STUB-CLAUDE-OK" "$OUT/15-after-start.txt"; then started=1; break; fi
+done
+[ "$started" = 1 ] || { echo "the plan session did not start"; ok=0; }
+key $P q 1.0
+tmux kill-session -t $P 2>/dev/null || true
+chk 15-after-start "STUB-CLAUDE-OK"
+chk 15-after-start "STUB-MODEL cerebras/auto"
+chk 15-after-start "starting on cerebras/auto"
+# the reorder was saved: cerebras is now the head of the saved combo
+python3 - "$PH/.config/tsunagi/config.json" <<'PY' || { echo "the reordered plan was not saved: $(cat "$PH/.config/tsunagi/config.json")"; ok=0; }
+import json,sys
+c=json.load(open(sys.argv[1]))
+t=c["combos"]["cerebras/auto"]["targets"]
+raise SystemExit(0 if t[0].startswith("cerebras/") else 1)
+PY
 
-# --- session 2: provider-first search and model browsing ----------------------
-
-M=tsunagi-e2e-add; SESS="$SESS $M"
-tmux new-session -d -s $M -x 100 -y 30 "env $ENVV '$T'"
-sleep 1.5
-cap $M 09-home
-chk 09-home "SAVED SETUP"
-chk 09-home "Groq · llama-3.3-70b-versatile"
-chk 09-home "Cerebras · llama3.1-8b"
-chk 09-home "Start Claude Code"
-text $M G 0.3
-key $M C-m 0.6
-cap $M 10-picker-all
-chk 10-picker-all "READY"
-chk 10-picker-all "Groq"
-nope 10-picker-all "Claude (your subscription)"
-text $M / 0.2
-text $M cerebras 0.6
-cap $M 11-search-cerebras
-chk 11-search-cerebras "Cerebras"
-nope 11-search-cerebras "Groq"
-key $M C-m 0.6
-cap $M 12-cerebras-models
-chk 12-cerebras-models "llama3.1-8b"
-chk 12-cerebras-models "+ Add another key"
-nope 12-cerebras-models "cerebras/llama3.1-8b"
-key $M Escape 0.4
-tmux kill-session -t $M 2>/dev/null || true
-
-# --- session 2b: the dashboard starts the saved chain with one enter ---------
+# --- session 3: home -> start -------------------------------------------------
 
 H=tsunagi-e2e-home; SESS="$SESS $H"
-tmux new-session -d -s $H -x 100 -y 30 "env $ENVV sh -c '\"$T\"; exec sh'"
-sleep 1.5
-key $H C-m 2.0
+HH=$(fresh_home "$(cat "$PH/.config/tsunagi/config.json")")
+tmux new-session -d -s $H -x 120 -y 34 "env HOME='$HH' $BASE sh -c '\"$T\"; exec sh'"
+sleep 2
+key $H 1 0.6
+cap $H 20-home
+chk 20-home "SAVED CHANNEL"
+chk 20-home "Start Claude Code"
+for _ in 1 2 3 4 5; do
+  key $H Down 0.15
+done
+key $H C-m 2.5
 sleep 1
-tmux capture-pane -p -J -S -100 -t $H > "$OUT/09b-home-start.txt"
+tmux capture-pane -p -J -S -200 -t $H > "$OUT/21-home-start.txt" || { echo "the home session is gone"; ok=0; }
 tmux kill-session -t $H 2>/dev/null || true
-chk 09b-home-start "STUB-CLAUDE-OK"
-chk 09b-home-start "STUB-MODEL groq/auto"
+chk 21-home-start "STUB-CLAUDE-OK"
 
-# the picker flows below start from an empty launch model again
-echo '{}' > "$HOME/.config/tsunagi/config.json"
+# --- session 4: providers -> a masked key form --------------------------------
 
-# --- session 3: provider browser -> masked key form --------------------------
-
+echo '{"ui":{"anim":false}}' > "$HOME/.config/tsunagi/config.json"
 K=tsunagi-e2e-key; SESS="$SESS $K"
-tmux new-session -d -s $K -x 100 -y 30 "env $ENVV '$T'"
-sleep 1.2
-text $K / 0.2
-text $K openrouter 0.5
-cap $K 20-provider-browser
-chk 20-provider-browser "Providers"
-chk 20-provider-browser "OpenRouter"
-key $K C-m 0.5
-cap $K 21-key-form
-chk 21-key-form "Paste the OpenRouter key"
-text $K sk-or-v1-e2e 0.4
-cap $K 22-key-masked
-nope 22-key-masked "sk-or-v1-e2e"
-key $K C-m 0.7
-cap $K 23-after-key
-chk 23-after-key "openrouter/free-code"
-grep -q '"openrouter":"sk-or-v1-e2e"' "$E2E/keys.json" \
-  || { echo "openrouter key was not stored"; ok=0; }
+KH=$(fresh_home '{"ui":{"anim":false}}')
+tmux new-session -d -s $K -x 120 -y 34 "env HOME='$KH' $BASE '$T'"
+sleep 2
+key $K 3 0.6
+# walk to OpenRouter, which has no key in this session's home
+for _ in 1 2 3 4; do
+  key $K Down 0.3
+done
+cap $K 28-provider-list
+chk 28-provider-list "Providers"
+
+key $K C-m 2.0
+cap $K 29-provider
+chk 29-provider "OpenRouter"
+# one key, then wait for the screen to answer rather than for a fixed time
+tmux send-keys -t $K "l"
+for i in 1 2 3 4 5 6 7 8; do
+  sleep 0.4
+  tmux capture-pane -p -J -S -4 -t $K | grep -q "enter save and check" && break
+done
+tmux send-keys -t $K "a"
+for i in 1 2 3 4 5 6 7 8; do
+  sleep 0.4
+  tmux capture-pane -p -J -t $K | grep -q "STORE A KEY" && break
+done
+cap $K 30-key-form
+chk 30-key-form "STORE A KEY"
+text $K sk-or-v1-e2e-secret 0.4
+cap $K 31-key-masked
+nope 31-key-masked "sk-or-v1-e2e-secret"
+tmux send-keys -t $K Escape
+sleep 0.4
 tmux kill-session -t $K 2>/dev/null || true
 
-# --- session 4: vim motions --------------------------------------------------
+# --- session 5: the watch and status tabs render ------------------------------
 
-V=tsunagi-e2e-vim; SESS="$SESS $V"
-tmux new-session -d -s $V -x 100 -y 30 "env $ENVV '$T'"
-sleep 1.2
-text $V j 0.3
-cap $V 30-vim-j
-chk 30-vim-j "❯   Groq"
-text $V k 0.3
-cap $V 31-vim-k
-chk 31-vim-k "❯   Cerebras"
-text $V G 0.3
-cap $V 32-vim-bottom
-nope 32-vim-bottom "❯   Cerebras"
-text $V g 0.1
-text $V g 0.3
-cap $V 33-vim-top
-chk 33-vim-top "❯   Cerebras"
-key $V C-d 0.3
-cap $V 34-vim-paged
-nope 34-vim-paged "❯   Cerebras"
-key $V C-u 0.3
-cap $V 35-vim-pageback
-chk 35-vim-pageback "❯   Cerebras"
-text $V l 0.5
-cap $V 36-vim-open
-chk 36-vim-open "llama3.1-8b"
-text $V h 0.5
-cap $V 37-vim-back
-chk 37-vim-back "Cerebras"
-tmux kill-session -t $V 2>/dev/null || true
+W=tsunagi-e2e-tabs; SESS="$SESS $W"
+WH=$(fresh_home)
+tmux new-session -d -s $W -x 120 -y 34 "env HOME='$WH' $BASE '$T'"
+sleep 2
+key $W 5 0.6
+cap $W 40-watch
+chk 40-watch "TARGET HEALTH"
+key $W 6 0.6
+cap $W 41-status
+chk 41-status "CHECKS"
+chk 41-status "claude"
+key $W 4 0.6
+cap $W 42-usage
+chk 42-usage "TRAFFIC"
+tmux kill-session -t $W 2>/dev/null || true
 
 # --- real-size captures ------------------------------------------------------
 
 for sz in "120 42" "100 30" "80 24" "60 20" "40 12" "30 8"; do
   set -- $sz; w=$1; h=$2
   s="tsunagi-e2e-cap$w"; SESS="$SESS $s"
-  tmux new-session -d -s "$s" -x "$w" -y "$h" "env $ENVV '$T'"
-  sleep 1.2
-  cap "$s" "picker-${w}x${h}"
-  text "$s" / 0.2
-  text "$s" groq 0.4
-  cap "$s" "picker-groq-${w}x${h}"
-  key "$s" C-m 0.5
-  key "$s" C-m 0.5
-  cap "$s" "chain-${w}x${h}"
+  CH=$(fresh_home "$PLANCFG")
+  tmux new-session -d -s "$s" -x "$w" -y "$h" "env HOME='$CH' $BASE '$T'"
+  sleep 1.5
+  cap "$s" "plan-${w}x${h}"
+  key "$s" 3 0.6
+  cap "$s" "providers-${w}x${h}"
   tmux kill-session -t "$s" 2>/dev/null || true
 done
 
-chk "picker-120x42" "READY"
-chk "chain-80x24" "primary"
+chk "plan-120x42" "CHANNEL"
+chk "providers-120x42" "READY"
 
 # --- theme captures ----------------------------------------------------------
 
 for th in colour mono; do
   s="tsunagi-e2e-$th"; SESS="$SESS $s"
   tmux new-session -d -s "$s" -x 100 -y 30 "env $ENVV '$T' --theme $th"
-  sleep 1.2
-  tmux capture-pane -p -e -t "$s" | expand -t 8 > "$OUT/picker-100x30-$th-ansi.txt"
+  sleep 1.5
+  tmux capture-pane -p -e -t "$s" | expand -t 8 > "$OUT/plan-100x30-$th-ansi.txt"
   tmux kill-session -t "$s" 2>/dev/null || true
 done
 
 # --- ascii fallback ----------------------------------------------------------
 
 s=tsunagi-e2e-ascii; SESS="$SESS $s"
-tmux new-session -d -s "$s" -x 80 -y 20 "env $ENVV LANG=C LC_ALL=C '$T'"
-sleep 1.2
-cap "$s" picker-ascii
+AH=$(fresh_home "$PLANCFG")
+tmux new-session -d -s "$s" -x 80 -y 20 "env HOME='$AH' $BASE LANG=C LC_ALL=C '$T'"
+sleep 1.5
+cap "$s" plan-ascii
 tmux kill-session -t "$s" 2>/dev/null || true
-nope picker-ascii '❯'
+nope plan-ascii '(❯|›)'
 
-# captures must not contain a literal tab (stty dumps legitimately do)
 for f in "$OUT"/*.txt; do
   case "$f" in */stty-*) continue ;; esac
   grep -q "$(printf '\t')" "$f" && { echo "TAB in $(basename "$f")"; ok=0; } || true
 done
 
 # captures are committed: drop temp paths and the per-run router address/token
-sed -i '' -E 's#/[^ ]*/claude-stub#<claude-stub>#; s#127\.0\.0\.1:[0-9]+/[0-9a-f]{32}#127.0.0.1:PORT/TOKEN#; s#127\.0\.0\.1:[0-9]+#127.0.0.1:PORT#g' "$OUT/05-after-start.txt" 2>/dev/null || true
+sed -i '' -E 's#/[^ ]*/claude-stub#<claude-stub>#; s#127\.0\.0\.1:[0-9]+/[0-9a-f]{32}#127.0.0.1:PORT/TOKEN#; s#127\.0\.0\.1:[0-9]+#127.0.0.1:PORT#g' "$OUT/15-after-start.txt" "$OUT/21-home-start.txt" 2>/dev/null || true
 
-# terminal state: stty before/after must match
 diff "$OUT/stty-before.txt" "$OUT/stty-after.txt" >/dev/null \
   && echo "stty: identical" || { echo "stty DIFFERS"; ok=0; }
 

@@ -13,92 +13,15 @@ import (
 
 	"github.com/silent9669/tsunagi/internal/catalog"
 	"github.com/silent9669/tsunagi/internal/config"
-	"github.com/silent9669/tsunagi/internal/free"
 	"github.com/silent9669/tsunagi/internal/keychain"
 	"github.com/silent9669/tsunagi/internal/keyprefix"
 	"github.com/silent9669/tsunagi/internal/opencode"
-	"github.com/silent9669/tsunagi/internal/plans"
 	"github.com/silent9669/tsunagi/internal/provider"
-
-	"github.com/silent9669/tsunagi/internal/tui/app"
 )
 
-// backend implements app.Backend on top of the existing commands' logic.
+// backend holds the key, plan and probe logic; workspace is the app.Backend
+// built on it.
 type backend struct{}
-
-var appVersion = version
-
-// Snapshot reports the providers the launch checks care about: whether
-// Claude is installed, whether each provider has a key, and the saved model.
-func (backend) Snapshot() app.Snapshot {
-	var snap app.Snapshot
-	snap.ConfigPath = config.Path()
-	if p, err := claudeBin(); err == nil {
-		snap.ClaudePath = p
-	}
-	cfg, err := config.Load()
-	if err != nil {
-		return snap
-	}
-	regIDs := map[string]free.Entry{}
-	for _, e := range free.Registry() {
-		regIDs[e.ID] = e
-	}
-	seen := map[string]bool{}
-	keyed := config.Keyed()
-	add := func(name string) {
-		if seen[name] {
-			return
-		}
-		seen[name] = true
-		row := app.ProviderRow{Name: name}
-		for _, p := range cfg.All() {
-			if p.Name == name {
-				row.Ready = p.Local || readyKeyed(p, keyed) > 0
-				break
-			}
-		}
-		switch {
-		case name == "anthropic":
-			row.Group = "plan"
-			row.Ready = true
-		case regIDs[name].ID != "":
-			row.Group = "free"
-			row.Keyless = regIDs[name].Access == free.Keyless
-			if row.Keyless {
-				row.Ready = true
-			}
-		default:
-			if _, ok := plans.Find(name); ok {
-				row.Group = "plan"
-			} else {
-				row.Group = "paid"
-			}
-		}
-		snap.Providers = append(snap.Providers, row)
-	}
-	for _, p := range cfg.Providers {
-		add(p.Name)
-	}
-	for _, p := range cfg.Catalog {
-		add(p.Name)
-	}
-	for _, e := range free.Registry() {
-		add(e.ID)
-	}
-	snap.LaunchModel = cfg.Model
-	return snap
-}
-
-// Status reports setup problems in launch-check order; an empty result means
-// the session can start.
-func (backend) Status() []app.StatusRow {
-	var out []app.StatusRow
-	for _, r := range doctorChecks() {
-		out = append(out, app.StatusRow{Name: r.name, OK: r.ok, Detail: r.detail})
-	}
-	return out
-}
 
 // SaveKey stores a provider key: keychain first, then the key index. When
 // the key carries a known provider prefix it must match the chosen provider;
@@ -345,3 +268,26 @@ func runImport(cfg config.Config) ([]provider.Provider, map[string]string, []imp
 	}
 	return adds, keys, rows, result, nil
 }
+
+// codingCapableModel filters models a coding session cannot use well. The
+// catalogue's tool-call data wins when present; without it a name heuristic
+// removes the obvious non-chat entries a /models endpoint returns.
+func codingCapableModel(providerName, model string) bool {
+	if c, ok := catalog.Caps(providerName, model); ok {
+		return c.Tools
+	}
+	m := strings.ToLower(model)
+	for _, bad := range []string{
+		"embed", "ocr", "moderation", "rerank", "transcribe", "tts",
+		"speech", "whisper", "voxtral", "fim", "classify",
+	} {
+		if strings.Contains(m, bad) {
+			return false
+		}
+	}
+	return true
+}
+
+// claudeModel is the backend sentinel for Claude Code's own subscription
+// default. A chain may start on it, but no provider row offers it.
+const claudeModel = "claude"

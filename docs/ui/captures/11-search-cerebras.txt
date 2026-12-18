@@ -1,6 +1,0 @@
-◆ tsunagi dev                                                                              Providers
-
-  / cerebras
-
-    READY
-  ❯   Cerebras

@@ -1,0 +1,20 @@
+* tsunagi dev                                                               Plan
+
+                 CHANNEL  groq/llama-3.3-70b-versatile +1 fallback
+  Home
+❯ Plan      2    ❯               1 …
+  Providers 3                    2 llama3…
+  Usage            ACTIONS
+  Watch            + Add target
+  Status           → Start session saves the plan and starts Claude Code
+
+
+
+
+
+
+
+
+
+
+ 1-6 tabs · tab next tab · j/k move · space grab · J/K swap · a add · d remove
