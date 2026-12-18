@@ -176,3 +176,44 @@ func TestProbeBodyCarriesToolsForEveryDialect(t *testing.T) {
 		t.Errorf("anthropic endpoint = %q", got)
 	}
 }
+
+// TestProviderTextCannotEscape guards the note path: provider error text is
+// untrusted, and it reaches both the terminal and the cache file.
+func TestProviderTextCannotEscape(t *testing.T) {
+	got := reasonOr("\x1b[2J\x1b]0;pwned\x07 model \u009b tier denied\r\n", "fallback")
+	for _, bad := range []string{"\x1b", "\x07", "\r", "\n", "\u009b", "]0;"} {
+		if strings.Contains(got, bad) {
+			t.Errorf("note kept %q: %q", bad, got)
+		}
+	}
+	if !strings.Contains(got, "tier denied") {
+		t.Errorf("note lost the provider's words: %q", got)
+	}
+	long := reasonOr(strings.Repeat("é", 200), "fallback")
+	if n := len([]rune(long)); n > 91 {
+		t.Errorf("long note = %d runes, want a cut at 90", n)
+	}
+	if got := reasonOr("\x1b\x1b", "fallback"); got != "fallback" {
+		t.Errorf("an empty note = %q, want the fallback", got)
+	}
+}
+
+// TestStripEscapesCoversEveryForm checks the sequence forms a terminal acts
+// on, not only the CSI one a test usually reaches for.
+func TestStripEscapesCoversEveryForm(t *testing.T) {
+	cases := map[string]string{
+		"a\x1b[31mred\x1b[0m":       "ared",
+		"t\x1b]0;title\x07u":        "tu",
+		"t\x1b]0;title\x1b\\u":      "tu",
+		"a\x1b(Bb":                  "ab", // charset selection, two bytes
+		"a\x1b7b":                   "ab", // save cursor, one byte
+		"plain text":                "plain text",
+		"trailing\x1b":              "trailing",
+		"\x1b[38;5;196mfull\x1b[0m": "full",
+	}
+	for in, want := range cases {
+		if got := stripEscapes(in); got != want {
+			t.Errorf("stripEscapes(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

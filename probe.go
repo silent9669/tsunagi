@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/silent9669/tsunagi/internal/provider"
 	"github.com/silent9669/tsunagi/internal/router"
@@ -129,14 +130,73 @@ func probeOne(ctx context.Context, p provider.Provider, key, model string) (app.
 // provider said rather than what tsunagi guessed. Very long messages are cut,
 // because the note is one short column.
 func reasonOr(msg, fallback string) string {
-	msg = strings.Join(strings.Fields(msg), " ")
-	if msg == "" {
+	// A provider's error body is untrusted text that ends up on screen and in
+	// the cache file, so no control character survives: an ESC sequence in a
+	// note would run in the terminal that drew it.
+	msg = stripEscapes(msg)
+	var b strings.Builder
+	for _, r := range msg {
+		switch {
+		case r == '\t' || r == ' ':
+			b.WriteRune(' ')
+		case unicode.IsPrint(r):
+			// IsPrint excludes C0, DEL, C1 and the format characters that
+			// terminals act on, without keeping any sequence's payload.
+			b.WriteRune(r)
+		}
+	}
+	clean := strings.Join(strings.Fields(b.String()), " ")
+	if clean == "" {
 		return fallback
 	}
-	if len(msg) > 90 {
-		msg = msg[:89] + "…"
+	if r := []rune(clean); len(r) > 90 {
+		return string(r[:89]) + "…"
 	}
-	return msg
+	return clean
+}
+
+// stripEscapes removes whole escape sequences, not just their introducer:
+// dropping an ESC from "]0;title" would leave "0;title" that a rebuilt
+// sequence could still use. CSI (ESC [ … final), OSC (ESC ] … BEL or ST) and
+// the single-character forms all go.
+func stripEscapes(s string) string {
+	if !strings.ContainsRune(s, '\x1b') {
+		return s
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] != '\x1b' {
+			b.WriteByte(s[i])
+			continue
+		}
+		i++
+		if i >= len(s) {
+			break
+		}
+		switch {
+		case s[i] >= 0x20 && s[i] <= 0x2f:
+			// An intermediate byte: ESC ( B and friends are three bytes.
+			for i++; i < len(s) && s[i] >= 0x20 && s[i] <= 0x2f; i++ {
+			}
+		case s[i] == '[':
+			for i++; i < len(s); i++ {
+				if s[i] >= 0x40 && s[i] <= 0x7e {
+					break
+				}
+			}
+		case s[i] == ']' || s[i] == 'P' || s[i] == 'X' || s[i] == '^' || s[i] == '_':
+			for i++; i < len(s); i++ {
+				if s[i] == 0x07 {
+					break
+				}
+				if s[i] == '\x1b' && i+1 < len(s) && s[i+1] == '\\' {
+					i++
+					break
+				}
+			}
+		}
+	}
+	return b.String()
 }
 
 // errorMessage pulls the provider's own words out of an error body, so the
