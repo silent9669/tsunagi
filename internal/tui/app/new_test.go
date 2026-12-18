@@ -13,17 +13,19 @@ import (
 
 // fakeBackend is a scripted Backend for driving the workspace in tests.
 type fakeBackend struct {
-	snap     Snapshot
-	models   map[string][]Model
-	saved    []string
-	keys     []savedKey
-	refresh  map[string][]Model
-	fixed    []string
-	saveErr  error
-	keyErr   error
-	refN     int
-	targets  [][]string
-	testName string
+	snap      Snapshot
+	models    map[string][]Model
+	saved     []string
+	keys      []savedKey
+	refresh   map[string][]Model
+	fixed     []string
+	saveErr   error
+	keyErr    error
+	removeErr error
+	refN      int
+	removed   []string
+	targets   [][]string
+	testName  string
 }
 
 type savedKey struct{ provider, account, key string }
@@ -65,6 +67,14 @@ func (f *fakeBackend) Refresh(ctx context.Context, provider string) <-chan []Mod
 }
 
 func (f *fakeBackend) NextAccount(provider string) string { return provider + ".2" }
+
+func (f *fakeBackend) RemoveKeys(provider string) error {
+	if f.removeErr != nil {
+		return f.removeErr
+	}
+	f.removed = append(f.removed, provider)
+	return nil
+}
 
 func (f *fakeBackend) Fix(check string) error {
 	f.fixed = append(f.fixed, check)
@@ -592,5 +602,67 @@ func TestRefreshChannelIsDrained(t *testing.T) {
 	p := m.page().(*providersPage)
 	if p.refCh == nil && next == nil {
 		t.Error("the page dropped the refresh channel after one answer")
+	}
+}
+
+// TestRemovingProviderConfirmsAndDeletesEveryKey is the rule: removing a
+// provider removes all of its keys, and it asks first because that is not
+// recoverable.
+func TestRemovingProviderConfirmsAndDeletesEveryKey(t *testing.T) {
+	be := saved()
+	m := newTestApp(t, be)
+	m.setTab(TabProviders)
+	p := m.page().(*providersPage)
+	p.focus = 1
+	p.list.Select("mistral")
+	p.provider = "mistral"
+	p.buildDetail()
+
+	// d alone only asks
+	m = key(t, m, press("d"))
+	p = m.page().(*providersPage)
+	if p.remove == nil {
+		t.Fatal("d removed without asking")
+	}
+	if len(be.removed) != 0 {
+		t.Fatal("the key was deleted before confirmation")
+	}
+	if !strings.Contains(p.Body(), "Remove Mistral?") {
+		t.Fatalf("the question is missing:\n%s", p.Body())
+	}
+
+	// n keeps it
+	m = key(t, m, press("n"))
+	p = m.page().(*providersPage)
+	if p.remove != nil || len(be.removed) != 0 {
+		t.Fatal("n removed the key or kept the prompt")
+	}
+
+	// y removes every account of that provider
+	m = key(t, m, press("d"))
+	m = key(t, m, press("y"))
+	p = m.page().(*providersPage)
+	if len(be.removed) != 1 || be.removed[0] != "mistral" {
+		t.Fatalf("removed = %v, want mistral once", be.removed)
+	}
+	if p.remove != nil {
+		t.Error("the prompt stayed open after removing")
+	}
+}
+
+// TestRemoveKeepsTypingAwayFromTabs keeps y/n from also jumping tabs.
+func TestRemoveKeepsTypingAwayFromTabs(t *testing.T) {
+	be := saved()
+	m := newTestApp(t, be)
+	m.setTab(TabProviders)
+	p := m.page().(*providersPage)
+	p.focus = 1
+	p.list.Select("mistral")
+	p.provider = "mistral"
+	m = key(t, m, press("d"))
+	before := m.tab
+	m = key(t, m, press("2"))
+	if m.tab != before {
+		t.Error("a digit switched tabs while the removal prompt was open")
 	}
 }

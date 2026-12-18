@@ -65,7 +65,8 @@ not depend on vim modes:
 and `ctrl+u` move half pages, `ctrl+f` and `ctrl+b` whole pages, `q` quits
 from any tab. On Providers, `enter` opens the highlighted provider, `l`
 (or `tab`, or `→`) moves the focus between the list and the detail pane,
-`a` adds a key to the provider showing, `r` re-checks its models. Typing in a
+`a` adds a key to the provider showing, `d` removes the provider's keys (all
+of them, after a `y`/`n` confirmation), and `r` re-checks its models. Typing in a
 key field never triggers a tab jump.
 
 ## Model checks
@@ -134,6 +135,7 @@ for `ANTHROPIC_BASE_URL` and return if it is absent.
 | Q8 | The mod is session-scoped via `--plugin-dir`, so a plain `claude` is untouched |
 | Q9 | Enter always starts, even mid-carry; `q` always quits |
 | Q10 | Cursor movement stops at the list edges instead of wrapping |
+| Q11 | Removing a provider removes every key it holds, after one confirmation |
 
 ## Files
 

@@ -429,6 +429,64 @@ func (w workspace) SaveKey(providerName, account, key string) error {
 // NextAccount names the account a further key for a provider is stored as.
 func (w workspace) NextAccount(name string) string { return backend{}.NextAccount(name) }
 
+// RemoveKeys forgets a provider entirely: every account's secret and its
+// index entry. Removing a provider is meant to leave no key behind for it,
+// so this removes all of them rather than the default one, and revokes a
+// ChatGPT sign-in the way `tsunagi logout` does.
+func (w workspace) RemoveKeys(name string) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	var p provider.Provider
+	for _, cand := range cfg.All() {
+		if cand.Name == name {
+			p = cand
+			break
+		}
+	}
+	if p.Name == "" {
+		return fmt.Errorf("unknown provider %q", name)
+	}
+	accounts := accountsOf(name)
+	if len(accounts) == 0 && !accountReady(name) {
+		return fmt.Errorf("%s has no stored key", name)
+	}
+	if len(accounts) == 0 {
+		accounts = []string{name}
+	}
+	var first error
+	for _, acct := range accounts {
+		if p.Auth == "chatgpt" {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			authErr := func() error {
+				defer cancel()
+				_, err := chatgptFor(labelOf(acct)).SignOut(ctx)
+				return err
+			}()
+			if authErr != nil && first == nil {
+				first = authErr
+			}
+		} else if err := keychain.Delete(acct); err != nil && first == nil {
+			first = err
+		}
+		_ = config.SetKeyed(acct, false, "")
+	}
+	// Answers belong to the key that made them: a new key is a new tier, so
+	// a removed provider starts unverified.
+	_ = forgetProvider(accountsOf(name))
+	verifyMu.Lock()
+	st := loadVerify()
+	for acct := range st.Accounts {
+		if baseOf(acct) == name {
+			delete(st.Accounts, acct)
+		}
+	}
+	_ = saveVerify(st)
+	verifyMu.Unlock()
+	return first
+}
+
 // SyncCatalog refreshes the provider catalogue when it is missing or stale,
 // in the background, and answers when it is done. A nil channel means there
 // was nothing to do.

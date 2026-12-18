@@ -27,6 +27,7 @@ type providersPage struct {
 	focus int // 0 list, 1 detail
 
 	provider   string
+	remove     *removePrompt
 	form       *keyForm
 	models     []Model
 	refreshing bool
@@ -250,6 +251,9 @@ func (p *providersPage) Body() string {
 	if p.form != nil {
 		return p.form.View()
 	}
+	if p.remove != nil {
+		return p.removeLine()
+	}
 	left := p.list.View()
 	right := p.det.View()
 	width := p.l.BodyW
@@ -294,8 +298,11 @@ func (p *providersPage) Hints() []shell.Hint {
 	if p.form != nil {
 		return p.form.Hints()
 	}
+	if p.remove != nil {
+		return []shell.Hint{shell.H("y", "remove"), shell.H("n", "keep")}
+	}
 	if p.focus == 1 {
-		return []shell.Hint{shell.H("j/k", "move"), shell.H("enter", "choose"), shell.H("a", "add key"), shell.H("r", "refresh"), shell.H("h", "back")}
+		return []shell.Hint{shell.H("j/k", "move"), shell.H("enter", "choose"), shell.H("a", "add key"), shell.H("d", "remove"), shell.H("r", "refresh"), shell.H("h", "back")}
 	}
 	return []shell.Hint{shell.H("j/k", "move"), shell.H("enter", "open"), shell.H("q", "quit")}
 }
@@ -304,7 +311,7 @@ func (p *providersPage) Init() tea.Cmd { return nil }
 
 // Typing reports that the key form owns the keyboard, so tab numbers and the
 // tab key go into the field instead of switching pages.
-func (p *providersPage) Typing() bool { return p.form != nil }
+func (p *providersPage) Typing() bool { return p.form != nil || p.remove != nil }
 
 func (p *providersPage) FocusNext(d int) {
 	p.focus = (p.focus + d + 2) % 2
@@ -313,6 +320,12 @@ func (p *providersPage) FocusNext(d int) {
 func (p *providersPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if p.form != nil {
 		return p.updateForm(msg)
+	}
+	if p.remove != nil {
+		if k, ok := msg.(tea.KeyPressMsg); ok {
+			return p.answerRemove(k)
+		}
+		return p, nil
 	}
 	switch v := msg.(type) {
 	case shell.Sized:
@@ -411,6 +424,15 @@ func (p *providersPage) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case isRune(k, 'r'):
 		// Works from either region: refresh always means the provider shown.
 		return p, p.startRefresh()
+	case isRune(k, 'd') || isRune(k, 'x'):
+		// Removing a provider removes every key it holds, so it asks first.
+		if p.form == nil && p.remove != nil {
+			return p, p.confirmRemove()
+		}
+		if _, ok := p.det.Selected(); ok && p.focus == 1 {
+			p.remove = &removePrompt{provider: p.provider, accounts: p.accountCount(), title: p.titleOf(p.provider)}
+			return p, nil
+		}
 	}
 	return p, nil
 }
@@ -539,6 +561,68 @@ func (p *providersPage) applyModels(v modelsMsg) {
 		p.models = v.models
 	}
 	p.det.SetRows(p.detailNodes())
+}
+
+// accountCount is how many keys the provider holds, for the prompt's words.
+func (p *providersPage) accountCount() int {
+	pr, ok := p.providerOf(p.provider)
+	if !ok {
+		return 0
+	}
+	return len(pr.Accounts)
+}
+
+// removePrompt asks before a provider's keys go. It is a row, not a screen:
+// y confirms, anything else cancels.
+type removePrompt struct {
+	provider string
+	accounts int
+	title    string
+}
+
+func (p *providersPage) confirmRemove() tea.Cmd { return nil }
+
+// removeLine is the question, drawn under the page title.
+func (p *providersPage) removeLine() string {
+	keys := "key"
+	if p.remove.accounts > 1 {
+		keys = fmt.Sprintf("%d keys", p.remove.accounts)
+	}
+	who := p.remove.title
+	if who == "" {
+		who = p.remove.provider
+	}
+	return strings.Join([]string{
+		p.th.Err.Render("Remove " + who + "?"),
+		"",
+		p.th.Text.Render("This deletes " + keys + " for " + who + " from the keychain."),
+		p.th.Dim.Render("The provider stays in the list; add a key again to use it."),
+		"",
+		p.th.Accent.Render("y") + p.th.Dim.Render(" remove") + "   " +
+			p.th.Accent.Render("n") + p.th.Dim.Render(" keep"),
+	}, "\n")
+}
+
+// answerRemove carries out or cancels a pending removal.
+func (p *providersPage) answerRemove(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	pending := p.remove
+	p.remove = nil
+	if !isRune(k, 'y') && !isRune(k, 'Y') {
+		return p, nil
+	}
+	if pending == nil {
+		return p, nil
+	}
+	if err := p.app.be.RemoveKeys(pending.provider); err != nil {
+		p.err = err.Error()
+		return p, nil
+	}
+	p.err = ""
+	p.notice = pending.provider + " removed"
+	p.models = nil
+	p.app.refresh()
+	p.Refresh()
+	return p, nil
 }
 
 // keyForm is the masked key field. The secret is never echoed back.

@@ -31,4 +31,4 @@
                    LOCAL
                    ↓ 4 more
 
- 1-6 tabs · tab next tab · j/k move · enter choose · a add key · r refresh · h back · q quit
+ 1-6 tabs · tab next tab · j/k move · enter choose · a add key · d remove · r refresh · h back · q quit

@@ -185,6 +185,9 @@ type Backend interface {
 	Refresh(ctx context.Context, provider string) <-chan []Model
 	// NextAccount names the account a further key for a provider is stored as.
 	NextAccount(provider string) string
+	// RemoveKeys forgets a provider entirely: every account's key and what
+	// those keys were checked against.
+	RemoveKeys(provider string) error
 	// Fix runs one check's repair. Nil or an empty Fix means nothing to run.
 	Fix(check string) error
 }
