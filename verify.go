@@ -152,9 +152,18 @@ func cachedStates(account string) map[string]verified {
 	verifyMu.Unlock()
 	now := time.Now()
 	for model, v := range st.Accounts[account] {
-		if v.fresh(now) {
-			out[model] = v
+		if !v.fresh(now) {
+			continue
 		}
+		// An answer cached by a version before the sign-in state existed
+		// said "not on tier" for a message that asks for a sign-in. Read
+		// it as the sign-in state now, so the page shows the link and the
+		// next sweep checks it again.
+		if v.State == app.Blocked && needsSignIn(v.Note) {
+			v.State = app.SignIn
+			v.Retry = time.Time{}
+		}
+		out[model] = v
 	}
 	return out
 }

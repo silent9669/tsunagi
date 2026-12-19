@@ -86,9 +86,11 @@ says how far the check has got (`24 of 101 checked, 73 not checked yet`).
 
 **Keyless providers.** A provider whose free models answer with no key (Kilo)
 is not used until you choose it. Its page says what that means and offers
-`Use with no key`; the choice is saved as `"keyless": ["kilo"]` in
-`config.json`, and `Stop using without a key` undoes it. Free models used this
-way are rate limited per address, and a stored key is used when there is one.
+`Use with no key`, which opens a dialog with the provider's sign-in link
+(`o` opens it) and what to do next; the choice is saved as
+`"keyless": ["kilo"]` in `config.json`, and `Stop using without a key` undoes
+it. Free models used this way are rate limited per address, and a stored key
+is used when there is one.
 
 **Settings and setup.** The first run opens a six-step wizard: theme, icon
 colour, icons (solid glyphs, line glyphs or badge), spacing (comfortable or

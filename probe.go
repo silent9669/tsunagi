@@ -124,7 +124,7 @@ func probeOne(ctx context.Context, p provider.Provider, key, model string) (app.
 	switch {
 	case resp.StatusCode == http.StatusOK:
 		return app.Verified, "", time.Time{}
-	case mentionsAny(msg, "sign in", "sign-in", "signin", "log in", "login", "authenticate", "not authenticated"):
+	case needsSignIn(msg):
 		// Some providers (Kilo's free models among them) answer a model
 		// that needs an account with this wording. It is not a tier block:
 		// signing in and adding a key makes the model usable.
@@ -254,6 +254,14 @@ func errorMessage(body []byte) string {
 		}
 	}
 	return string(body)
+}
+
+// needsSignIn reports whether a provider's message says a signed-in account
+// is needed. It is shared by the probe and by reading a cached answer, so
+// an older cache that recorded such a message as not-on-tier becomes the
+// sign-in state too.
+func needsSignIn(msg string) bool {
+	return mentionsAny(msg, "sign in", "sign-in", "signin", "log in", "login", "authenticate", "not authenticated")
 }
 
 func mentionsAny(s string, words ...string) bool {

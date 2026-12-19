@@ -292,3 +292,26 @@ func TestPendingPutsSignInModelsFirst(t *testing.T) {
 		t.Errorf("pending = %v, want the sign-in model first, then the never-asked one", got)
 	}
 }
+
+// TestCachedSignInAnswerBecomesTheSignInState: an answer cached before the
+// sign-in state existed said "not on tier" for a message that asks for a
+// sign-in. Reading the cache turns it into the sign-in state, so the page
+// shows the link and the next sweep checks it again.
+func TestCachedSignInAnswerBecomesTheSignInState(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	_ = rememberModels("fake", map[string]verified{
+		"m1": {State: app.Blocked, At: time.Now(), Note: "You need to sign in to use this model"},
+		"m2": {State: app.Blocked, At: time.Now(), Note: "model not available on your plan tier"},
+	})
+	got := cachedStates("fake")
+	if got["m1"].State != app.SignIn {
+		t.Errorf("cached sign-in note state = %v, want sign in", got["m1"].State)
+	}
+	if got["m2"].State != app.Blocked {
+		t.Errorf("a real tier block = %v, want not on tier", got["m2"].State)
+	}
+	models := []app.Model{{ID: "m1"}, {ID: "m2"}, {ID: "m3"}}
+	if p := pending(models, got, time.Now()); len(p) == 0 || p[0] != "m1" {
+		t.Errorf("pending = %v, want the sign-in model first so r checks it again", p)
+	}
+}

@@ -30,6 +30,7 @@ type providersPage struct {
 
 	remove *removePrompt
 	form   *keyForm
+	info   *infoDialog
 
 	models     []Model
 	refreshing bool
@@ -472,6 +473,9 @@ func (p *providersPage) Body() string {
 	if p.remove != nil {
 		return p.removeView()
 	}
+	if p.info != nil {
+		return p.infoView()
+	}
 	lines := p.head()
 	lines = append(lines, p.tbl().View())
 	return strings.Join(lines, "\n")
@@ -483,6 +487,12 @@ func (p *providersPage) Hints() []shell.Hint {
 	}
 	if p.remove != nil {
 		return []shell.Hint{shell.H("y", "remove"), shell.H("n", "keep"), shell.H("esc", "cancel")}
+	}
+	if p.info != nil {
+		if p.info.link != "" {
+			return []shell.Hint{shell.H("o", "open sign-in page"), shell.H("esc", "close")}
+		}
+		return []shell.Hint{shell.H("esc", "close")}
 	}
 	if p.searching {
 		return []shell.Hint{shell.H("type", "filter"), shell.H("↑↓", "move"), shell.H("enter", "open"), shell.H("esc", "clear")}
@@ -500,7 +510,9 @@ func (p *providersPage) Init() tea.Cmd { return nil }
 
 // Typing reports that a field owns the keyboard, so tab keys and digits go
 // into it instead of switching pages.
-func (p *providersPage) Typing() bool { return p.searching || p.form != nil || p.remove != nil }
+func (p *providersPage) Typing() bool {
+	return p.searching || p.form != nil || p.remove != nil || p.info != nil
+}
 
 func (p *providersPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
@@ -515,6 +527,12 @@ func (p *providersPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if p.remove != nil {
 		if k, ok := msg.(tea.KeyPressMsg); ok {
 			return p.answerRemove(k)
+		}
+		return p, nil
+	}
+	if p.info != nil {
+		if k, ok := msg.(tea.KeyPressMsg); ok {
+			return p.answerInfo(k)
 		}
 		return p, nil
 	}
@@ -753,13 +771,65 @@ func (p *providersPage) useWithoutKey(on bool) tea.Cmd {
 	p.err = ""
 	p.app.refresh()
 	if on {
-		p.notice = "used with no key; its free models are rate limited per address"
-	} else {
-		p.notice = "no longer used without a key"
+		// Say what using it without a key means and where to sign in for
+		// the models that need an account, then check the models.
+		pr := p.accountsOf()
+		lines := []string{
+			p.th.Text.Render(p.titleOf(p.provider) + " now runs without a key."), "",
+			p.th.Dim.Render("Free models answer with no key, rate limited per address."),
+		}
+		footer, link := "esc close", ""
+		if pr.LoginURL != "" {
+			link = pr.LoginURL
+			lines = append(lines, "",
+				p.th.Dim.Render("Some models need you to sign in at:"),
+				p.th.Accent.Render(pr.LoginURL),
+				p.th.Dim.Render("Sign in there, then press r to check the models again."))
+			footer = "o open sign-in page · esc close"
+		}
+		p.info = &infoDialog{title: "Use without a key", lines: lines, footer: footer, link: link}
+		cmd := p.startRefresh()
+		p.resize()
+		return cmd
 	}
+	p.notice = "no longer used without a key"
 	p.buildDetail()
 	p.resize()
 	return nil
+}
+
+// infoDialog is a short modal message after an action, with a link that can
+// be opened from it.
+type infoDialog struct {
+	title  string
+	lines  []string
+	footer string
+	link   string
+}
+
+func (p *providersPage) infoView() string {
+	d := p.info
+	b := shell.Box{Title: d.title, Body: d.lines, Footer: d.footer}
+	room := max(p.l.BodyW-4, 20)
+	w := shell.DialogWidth(b, room)
+	return strings.Join(shell.Center(shell.Dialog(p.th, w, p.app.opts.UTF8, b), p.l.BodyW), "\n")
+}
+
+func (p *providersPage) answerInfo(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if k.Mod&tea.ModCtrl != 0 && k.Code == 'c' {
+		return p, tea.Quit
+	}
+	switch {
+	case isRune(k, 'o') || isRune(k, 'O'):
+		if p.info != nil && p.info.link != "" {
+			return p, p.openLogin()
+		}
+	case k.Code == tea.KeyEscape || isSubmit(k) || isRune(k, 'q'):
+		p.info = nil
+		p.buildDetail()
+		p.resize()
+	}
+	return p, nil
 }
 
 // askRemove always asks before deleting: every key of the provider goes.

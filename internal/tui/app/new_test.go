@@ -1714,6 +1714,7 @@ func TestAnAnsweringLocalServerIsReady(t *testing.T) {
 // before the user has chosen to use it that way.
 func keylessProviderRow() Provider {
 	return Provider{Name: "kilo", Title: "Kilo", Kind: "free", Dialect: "anthropic", Keyless: true,
+		LoginURL: "https://app.kilo.ai",
 		Accounts: []Account{{Label: "default", Kind: "keyless", State: "none", Detail: "not set up · no key needed"}}}
 }
 
@@ -1772,6 +1773,25 @@ func TestAKeylessProviderIsUsedOnlyByChoice(t *testing.T) {
 	}
 	if !be.snap.Providers[3].Ready() {
 		t.Fatalf("Kilo is not ready after the choice: %+v", be.snap.Providers[3])
+	}
+	// choosing it shows a dialog with the sign-in link and how to check again
+	if p = m.page().(*providersPage); p.info == nil {
+		t.Fatal("choosing to use Kilo with no key showed no dialog")
+	}
+	dial := plain(m.page().Body())
+	for _, want := range []string{"Use without a key", "https://app.kilo.ai", "Sign in there, then press r"} {
+		if !strings.Contains(dial, want) {
+			t.Errorf("the dialog lacks %q:\n%s", want, dial)
+		}
+	}
+	// o opens the sign-in page from the dialog
+	m = key(t, m, press("o"))
+	if len(be.opened) != 1 || be.opened[0] != "https://app.kilo.ai" {
+		t.Fatalf("opened = %v, want the sign-in page", be.opened)
+	}
+	m = key(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	if p = m.page().(*providersPage); p.info != nil {
+		t.Fatal("escape did not close the dialog")
 	}
 	if body := m.page().Body(); !strings.Contains(body, "Stop using without a key") {
 		t.Errorf("after the choice the page does not offer the way back:\n%s", body)

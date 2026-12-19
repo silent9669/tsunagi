@@ -8,7 +8,7 @@
   ⬢ Providers 2     │
                     │   keychain  ok  macOS security tool found
   ▦ Usage           │
-                    │   config    ok  /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.9aNLqnLEdb/.config/tsunagi/c…
+                    │   config    ok  /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.xzGonNBIAo/.config/tsunagi/c…
 ❯ ✓ Status          │
                     │   catalogue ok  synced just now
   ⚙ Settings        │
@@ -22,9 +22,9 @@
                     │
                     │   PATHS
                     │
-                    │   /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.9aNLqnLEdb/.config/tsunagi/config.json
+                    │   /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.xzGonNBIAo/.config/tsunagi/config.json
                     │
-                    │   claude: /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.x27bqoU0Ta/claude-stub
+                    │   claude: /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.eAZ7dP6PIr/claude-stub
                     │
                     │
                     │
