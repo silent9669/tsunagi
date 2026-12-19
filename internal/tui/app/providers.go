@@ -116,13 +116,18 @@ func (p *providersPage) buildList() {
 				continue
 			}
 			ready := pr.Ready()
+			// READY holds everything that can serve a request today. A
+			// local server that is answering is one of them: it needs no
+			// key because it is the user's own machine, and leaving it out
+			// of READY hid a server the plan could run on. LOCAL lists the
+			// ones that are not answering.
 			switch {
 			case g.kind == "":
-				if !ready || pr.Kind == "local" {
+				if !ready {
 					continue
 				}
 			case g.kind == "local":
-				if pr.Kind != "local" {
+				if pr.Kind != "local" || ready {
 					continue
 				}
 			default:
@@ -130,9 +135,7 @@ func (p *providersPage) buildList() {
 					continue
 				}
 			}
-			n := len(rows)
 			rows = append(rows, pr)
-			_ = n
 			seen[pr.Name] = true
 		}
 		var items []shell.Node

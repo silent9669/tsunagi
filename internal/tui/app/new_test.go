@@ -11,6 +11,7 @@ import (
 	"charm.land/bubbletea/v2"
 
 	"github.com/silent9669/tsunagi/internal/tui"
+	"github.com/silent9669/tsunagi/internal/tui/shell"
 )
 
 // fakeBackend is a scripted Backend for driving the workspace in tests.
@@ -1594,5 +1595,50 @@ func TestAddDialogSaysWhenEveryModelIsTaken(t *testing.T) {
 	p.add = newEditDialog(m, p.l, "tokenharbor/deepseek-v4")
 	if strings.Contains(p.addView(), "Every model of this provider") {
 		t.Errorf("the change-model dialog reports a dead end:\n%s", p.addView())
+	}
+}
+
+// groupOf is the heading a provider is listed under on the Providers page.
+func groupOf(t *testing.T, m *App, name string) string {
+	t.Helper()
+	heading := ""
+	for _, n := range m.page().(*providersPage).list.Nodes {
+		if n.Kind == shell.NodeHead {
+			heading = n.ID
+		}
+		if n.ID == name {
+			return heading
+		}
+	}
+	t.Fatalf("%s is not in the provider list", name)
+	return ""
+}
+
+// TestAnAnsweringLocalServerIsReady: a local server that is up can serve a
+// request, so it belongs with the ready providers. It used to be left out
+// of READY whatever its state, which hid a server the plan could run on.
+// One that is not answering is listed under LOCAL.
+func TestAnAnsweringLocalServerIsReady(t *testing.T) {
+	be := saved()
+	be.snap.Providers = append(be.snap.Providers,
+		Provider{Name: "ollama", Title: "Ollama", Kind: "local",
+			Accounts: []Account{{Label: "local", Kind: "local", State: "ready"}}},
+		Provider{Name: "lmstudio", Title: "LM Studio", Kind: "local",
+			Accounts: []Account{{Label: "local", Kind: "local", State: "none"}}},
+	)
+	m := newTestApp(t, be)
+	m.setTab(TabProviders)
+	if got := groupOf(t, m, "ollama"); got != "READY" {
+		t.Errorf("an answering local server is under %s, want READY", got)
+	}
+	if got := groupOf(t, m, "lmstudio"); got != "LOCAL" {
+		t.Errorf("a local server that is not answering is under %s, want LOCAL", got)
+	}
+	// The keyed providers are still in READY, and the badge still counts
+	// only providers that hold a key.
+	for _, name := range []string{"mistral", "tokenharbor"} {
+		if got := groupOf(t, m, name); got != "READY" {
+			t.Errorf("%s is under %s, want READY", name, got)
+		}
 	}
 }
