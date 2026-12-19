@@ -264,3 +264,46 @@ func TestSweepRetryTimeFollowsTheProvider(t *testing.T) {
 		}
 	}
 }
+
+// keylessChecked stands up a provider that answers with no key, in the
+// user's config, and reports whether the workspace will check it.
+func keylessChecked(t *testing.T, chosen bool) bool {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			fmt.Fprint(w, `{"data":[{"id":"a"},{"id":"b"},{"id":"c"}]}`)
+			return
+		}
+		if r.Header.Get("Authorization") != "" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		fmt.Fprint(w, `{}`)
+	}))
+	t.Cleanup(srv.Close)
+	dir := filepath.Join(os.Getenv("HOME"), ".config", "tsunagi")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := `{"providers":[{"name":"kilo","base_url":"` + srv.URL + `","dialect":"anthropic"}]`
+	if chosen {
+		cfg += `,"keyless":["kilo"]`
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(cfg+`}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return workspace{}.Refresh(context.Background(), "kilo") != nil
+}
+
+// TestAKeylessProviderIsCheckedOnlyByChoice is the backend half of the
+// rule: a provider that answers with no key is not checked until the config
+// records that the user chose it.
+func TestAKeylessProviderIsCheckedOnlyByChoice(t *testing.T) {
+	if keylessChecked(t, false) {
+		t.Fatal("a keyless provider was checked before the user chose to use it")
+	}
+	if !keylessChecked(t, true) {
+		t.Fatal("a keyless provider the user chose was not checked with no key")
+	}
+}

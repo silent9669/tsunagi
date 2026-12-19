@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/silent9669/tsunagi/internal/catalog"
@@ -77,6 +78,10 @@ type Config struct {
 	ScenarioTokens int
 	// Free holds free-model settings.
 	Free FreeConfig
+	// Keyless names the providers the user has chosen to use with no key.
+	// A provider whose free models answer without one is not used until it
+	// is in this list.
+	Keyless map[string]bool
 	// UI holds appearance settings for the interactive interface.
 	UI UIConfig
 	// Providers are the built-in ones plus the user's own.
@@ -95,9 +100,11 @@ type file struct {
 	Default   string              `json:"default"`
 	Model     string              `json:"model"`
 	Providers []provider.Provider `json:"providers"`
-	Models    map[string]string   `json:"models"`
-	Combos    map[string]Combo    `json:"combos"`
-	Tiers     map[string]string   `json:"tiers"`
+	// Keyless lists the providers to use with no key.
+	Keyless []string          `json:"keyless"`
+	Models  map[string]string `json:"models"`
+	Combos  map[string]Combo  `json:"combos"`
+	Tiers   map[string]string `json:"tiers"`
 	// ClaudeFallback is a combo name or provider/model that takes a chat
 	// request when Anthropic answers it with 429 or 529.
 	ClaudeFallback string `json:"claude_fallback"`
@@ -204,6 +211,44 @@ func SetKeys(path string, values map[string]any) error {
 	return writeDoc(path, doc)
 }
 
+// SetKeyless records, or clears, that the user chose to use a provider with
+// no key. The choice is the user's: a provider whose free models answer
+// without one is never used before it is made.
+func SetKeyless(path, name string, on bool) error {
+	doc := map[string]json.RawMessage{}
+	b, err := os.ReadFile(path)
+	if err == nil {
+		if err := json.Unmarshal(b, &doc); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	var names []string
+	if raw, ok := doc["keyless"]; ok {
+		if err := json.Unmarshal(raw, &names); err != nil {
+			return fmt.Errorf("%s: keyless: %w", path, err)
+		}
+	}
+	kept := names[:0:0]
+	for _, n := range names {
+		if n != name {
+			kept = append(kept, n)
+		}
+	}
+	if on {
+		kept = append(kept, name)
+	}
+	sort.Strings(kept)
+	if len(kept) == 0 {
+		delete(doc, "keyless")
+	} else {
+		raw, _ := json.Marshal(kept)
+		doc["keyless"] = raw
+	}
+	return writeDoc(path, doc)
+}
+
 // SetCombo writes one named combo into the config file, keeping the others.
 // The combo is stored with the priority strategy, which is what a chain
 // authored in the interface means: try these in the order given.
@@ -285,6 +330,10 @@ func LoadFrom(path string) (Config, error) {
 	}
 	cfg.Model = f.Model
 	cfg.Aliases = f.Models
+	cfg.Keyless = map[string]bool{}
+	for _, name := range f.Keyless {
+		cfg.Keyless[name] = true
+	}
 	for _, up := range f.Providers {
 		if up.Name == "" || up.BaseURL == "" {
 			return cfg, fmt.Errorf("%s: provider needs name and base_url", path)

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/silent9669/tsunagi/internal/catalog"
@@ -90,5 +91,43 @@ func TestCapsOnlyCatalogueEntryIsNotRoutable(t *testing.T) {
 	}
 	if mi, ok := catalog.Caps("weird", "m"); !ok || !mi.Tools {
 		t.Fatalf("caps for caps-only entry = %+v ok=%v", mi, ok)
+	}
+}
+
+// TestKeylessIsTheUsersChoice: a provider is used with no key only after
+// the user chooses it. The choice is kept beside the other settings, is
+// read back, and leaves nothing behind when it is cleared.
+func TestKeylessIsTheUsersChoice(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "c.json")
+	os.WriteFile(p, []byte(`{"default":"groq","model":"groq/m"}`), 0o600)
+	cfg, err := LoadFrom(p)
+	if err != nil || cfg.Keyless["kilo"] {
+		t.Fatalf("before the choice: keyless = %v, err %v", cfg.Keyless, err)
+	}
+	if err := SetKeyless(p, "kilo", true); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = LoadFrom(p)
+	if err != nil || !cfg.Keyless["kilo"] {
+		t.Fatalf("after the choice: keyless = %v, err %v", cfg.Keyless, err)
+	}
+	if cfg.Default != "groq" || cfg.Model != "groq/m" {
+		t.Errorf("the choice changed other settings: default %q model %q", cfg.Default, cfg.Model)
+	}
+	// choosing it twice keeps one entry
+	if err := SetKeyless(p, "kilo", true); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, _ = LoadFrom(p); len(cfg.Keyless) != 1 {
+		t.Errorf("keyless after choosing twice = %v, want one entry", cfg.Keyless)
+	}
+	if err := SetKeyless(p, "kilo", false); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, _ = LoadFrom(p); len(cfg.Keyless) != 0 {
+		t.Errorf("keyless after clearing = %v, want none", cfg.Keyless)
+	}
+	if b, _ := os.ReadFile(p); strings.Contains(string(b), "keyless") {
+		t.Errorf("an empty list was left in the file: %s", b)
 	}
 }

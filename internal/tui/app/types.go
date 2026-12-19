@@ -117,17 +117,20 @@ func (v Verify) Final() bool {
 
 // Provider is one provider as the browser and config screens see it.
 type Provider struct {
-	Name       string
-	Title      string // display name, "" means Name
-	Kind       string // free, plan, paid, local
-	Dialect    string
-	BaseURL    string
-	Accounts   []Account
-	Auth       string // sign-in flow instead of a key, e.g. chatgpt
-	Verified   int    // models verified for the first account
-	Unverified int    // never asked
-	Blocked    int    // not on tier, or no tool calling
-	Transient  int    // asked, and no settling answer came back
+	Name     string
+	Title    string // display name, "" means Name
+	Kind     string // free, plan, paid, local
+	Dialect  string
+	BaseURL  string
+	Accounts []Account
+	Auth     string // sign-in flow instead of a key, e.g. chatgpt
+	// Keyless marks a provider whose free models answer with no key. It is
+	// used that way only after the user chooses it.
+	Keyless    bool
+	Verified   int // models verified for the first account
+	Unverified int // never asked
+	Blocked    int // not on tier, or no tool calling
+	Transient  int // asked, and no settling answer came back
 }
 
 // Ready reports whether the provider can serve a request today. A local
@@ -239,6 +242,9 @@ type Backend interface {
 	// RemoveKeys forgets a provider entirely: every account's key and what
 	// those keys were checked against.
 	RemoveKeys(provider string) error
+	// UseWithoutKey records that the user chose to use a provider with no
+	// key, or clears that choice.
+	UseWithoutKey(provider string, on bool) error
 	// Fix runs one check's repair. Nil or an empty Fix means nothing to run.
 	Fix(check string) error
 	// SaveUI stores the appearance settings and marks setup complete.

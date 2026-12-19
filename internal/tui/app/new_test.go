@@ -28,6 +28,7 @@ type fakeBackend struct {
 	saveUIErr error
 	refN      int
 	removed   []string
+	keyless   map[string]bool // providers chosen to be used with no key
 	uiSaved   []UISettings
 	targets   [][]string
 	testName  string
@@ -91,6 +92,19 @@ func (f *fakeBackend) RemoveKeys(provider string) error {
 	for i := range f.snap.Providers {
 		if f.snap.Providers[i].Name == provider {
 			f.snap.Providers[i].Accounts = nil
+		}
+	}
+	return nil
+}
+
+func (f *fakeBackend) UseWithoutKey(provider string, on bool) error {
+	if f.keyless == nil {
+		f.keyless = map[string]bool{}
+	}
+	f.keyless[provider] = on
+	for i := range f.snap.Providers {
+		if f.snap.Providers[i].Name == provider && f.snap.Providers[i].Keyless {
+			f.snap.Providers[i].Accounts = []Account{{Label: "default", Kind: "keyless", State: "ready"}}
 		}
 	}
 	return nil
@@ -1640,5 +1654,86 @@ func TestAnAnsweringLocalServerIsReady(t *testing.T) {
 		if got := groupOf(t, m, name); got != "READY" {
 			t.Errorf("%s is under %s, want READY", name, got)
 		}
+	}
+}
+
+// keylessProviderRow is a provider whose free models answer with no key,
+// before the user has chosen to use it that way.
+func keylessProviderRow() Provider {
+	return Provider{Name: "kilo", Title: "Kilo", Kind: "free", Dialect: "anthropic", Keyless: true,
+		Accounts: []Account{{Label: "default", Kind: "keyless", State: "none", Detail: "not set up · no key needed"}}}
+}
+
+// TestAKeylessProviderIsUsedOnlyByChoice: the router can reach a keyless
+// provider with no key, but the workspace does not offer it until the user
+// chooses that on its page. Until then it is not ready and is not offered
+// as a plan target; its page says what the choice means.
+func TestAKeylessProviderIsUsedOnlyByChoice(t *testing.T) {
+	be := saved()
+	be.snap.Providers = append(be.snap.Providers, keylessProviderRow())
+	m := newTestApp(t, be)
+	m.setTab(TabProviders)
+	p := m.page().(*providersPage)
+	if groupOf(t, m, "kilo") != "FREE" {
+		t.Fatalf("before the choice, Kilo is under %s, want FREE (not ready)", groupOf(t, m, "kilo"))
+	}
+
+	// its page: the guide and the action
+	p.list.Select("kilo")
+	m = key(t, m, enter())
+	body := m.page().Body()
+	for _, want := range []string{"Not used yet", "rate limited per address", "Use with no key"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("Kilo's page lacks %q:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "Add a key") && !strings.Contains(body, "Use with no key") {
+		t.Errorf("Kilo's page offers a key but not the choice to use none:\n%s", body)
+	}
+
+	// not offered as a target before the choice
+	m.setTab(TabPlan)
+	m = key(t, m, press("a"))
+	if n, ok := m.page().(*planPage).add.list.Selected(); ok && n.ID == "p:kilo" {
+		t.Fatal("Kilo was offered as a target before the user chose to use it")
+	}
+	if nodes := m.page().(*planPage).add.list.Nodes; len(nodes) > 0 {
+		for _, n := range nodes {
+			if n.ID == "p:kilo" {
+				t.Fatal("Kilo is in the add dialog's provider list before the choice")
+			}
+		}
+	}
+	m = key(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+
+	// the user chooses it
+	m.setTab(TabProviders)
+	p = m.page().(*providersPage)
+	p.list.Select("kilo")
+	m = key(t, m, enter())
+	p = m.page().(*providersPage)
+	p.det.Select("usekeyless")
+	m = key(t, m, enter())
+	if !be.keyless["kilo"] {
+		t.Fatal("choosing to use Kilo with no key did not record the choice")
+	}
+	if !be.snap.Providers[3].Ready() {
+		t.Fatalf("Kilo is not ready after the choice: %+v", be.snap.Providers[3])
+	}
+	if body := m.page().Body(); !strings.Contains(body, "Stop using without a key") {
+		t.Errorf("after the choice the page does not offer the way back:\n%s", body)
+	}
+
+	// and it is offered as a target
+	m.setTab(TabPlan)
+	m = key(t, m, press("a"))
+	found := false
+	for _, n := range m.page().(*planPage).add.list.Nodes {
+		if n.ID == "p:kilo" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("Kilo is still not offered as a target after the choice")
 	}
 }

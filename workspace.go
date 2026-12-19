@@ -131,10 +131,15 @@ func (w workspace) providers(cfg config.Config) []app.Provider {
 				pr.Accounts = []app.Account{{Label: "default", Kind: "signin", State: "none", Detail: "not signed in"}}
 			}
 		case keylessProvider(p):
-			// A keyless offer (Kilo, OpenRouter's free tier) answers with no
-			// account. It is not ready: only a provider with its own key is,
-			// so a row that says ready always means a key is stored for it.
-			pr.Accounts = []app.Account{{Label: "default", Kind: "keyless", State: "none", Detail: "no key stored; needs one to count as ready"}}
+			// A keyless offer (Kilo) answers with no account, rate limited
+			// per address. It is not used until the user chooses it: the
+			// row then says how to, and is ready once they have.
+			pr.Keyless = true
+			state, detail := "none", "not set up · no key needed"
+			if cfg.Keyless[p.Name] {
+				state, detail = "ready", "used with no key"
+			}
+			pr.Accounts = []app.Account{{Label: "default", Kind: "keyless", State: state, Detail: detail}}
 		}
 		// The default account has no label part ("mistral"), later ones do
 		// ("mistral.2"), so the empty label is the first key, not a skip.
@@ -354,7 +359,11 @@ func (w workspace) Refresh(ctx context.Context, name string) <-chan []app.Model 
 			break
 		}
 	}
-	if p.Name == "" || (!p.Local && readyKeyed(p, config.Keyed()) == 0) {
+	// A provider is checked with its key. A local server has none, and a
+	// keyless provider is checked with none once the user has chosen to use
+	// it that way; until then it stays as it is.
+	usable := p.Local || readyKeyed(p, config.Keyed()) > 0 || (keylessProvider(p) && cfg.Keyless[p.Name])
+	if p.Name == "" || !usable {
 		return nil
 	}
 	key := ""
@@ -633,6 +642,26 @@ func (w workspace) RemoveKeys(name string) error {
 		}
 	}
 	return first
+}
+
+// UseWithoutKey records the user's choice to use a keyless provider with no
+// key, or to stop doing so.
+func (w workspace) UseWithoutKey(name string, on bool) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	allowed := false
+	for _, p := range cfg.All() {
+		if p.Name == name && keylessProvider(p) {
+			allowed = true
+			break
+		}
+	}
+	if !allowed {
+		return fmt.Errorf("%s cannot be used without a key", name)
+	}
+	return config.SetKeyless(config.Path(), name, on)
 }
 
 // SyncCatalog refreshes the provider catalogue when it is missing or stale,

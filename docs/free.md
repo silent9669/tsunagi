@@ -35,8 +35,14 @@ a rate-limited free plan, so candidates come from the provider's live
 
 Kilo Gateway is `keyless`: its free models answer with no account and no key
 (the anonymous use is documented at
-https://kilo.ai/docs/gateway/authentication). A stored key is still used when
+https://kilo.ai/docs/gateway/authentication, under "Anonymous access": free
+models only, rate limited per IP address). A stored key is still used when
 one exists.
+
+The workspace does not use a keyless provider until the user chooses it on
+the provider's page. The choice is stored in `config.json` as
+`"keyless": ["kilo"]`. The router's own handling is unchanged: a request to
+a keyless provider goes out with no credential when none is stored.
 
 Offers that look free but are not are documented in `Excluded` and never
 routed:

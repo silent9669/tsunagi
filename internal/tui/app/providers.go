@@ -237,6 +237,18 @@ func (p *providersPage) detailNodes() []shell.Node {
 			Detail: "Sign in with: tsunagi login " + pr.Name,
 		})
 	}
+	if pr.Keyless {
+		// A keyless provider is not used until the user chooses it. Until
+		// then its page says what that means and offers the choice; after,
+		// it offers the way back.
+		chosen := keylessChosen(pr)
+		nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "keylessguide", Detail: keylessGuide(pr)})
+		label, id := p.icon("✓ ", "v ")+"Use with no key", "usekeyless"
+		if chosen {
+			label, id = p.icon("✕ ", "x ")+"Stop using without a key", "unusekeyless"
+		}
+		nodes = append(nodes, shell.Node{Kind: shell.NodeAction, ID: id, Cells: []shell.Cell{{Text: label, Tone: shell.ToneAccent}}})
+	}
 	if pr.Kind != "local" && pr.Auth == "" {
 		label := p.icon("+ ", "+") + "Add a key"
 		if len(pr.Accounts) > 0 {
@@ -336,6 +348,27 @@ func modelNote(m Model) string {
 		return m.Note
 	}
 	return fmt.Sprintf("asked again after %s", m.Retry.Format("15:04"))
+}
+
+// keylessChosen reports whether the user has chosen to use this provider
+// with no key.
+func keylessChosen(pr Provider) bool {
+	for _, a := range pr.Accounts {
+		if a.Kind == "keyless" && a.State == "ready" {
+			return true
+		}
+	}
+	return false
+}
+
+// keylessGuide says what using a provider with no key means, so the choice
+// is an informed one: its free models answer with no account, are rate
+// limited per address, and may train on the traffic.
+func keylessGuide(pr Provider) string {
+	if keylessChosen(pr) {
+		return "Free models answer with no key, rate limited per address. A stored key is used when one exists."
+	}
+	return "Not used yet. Its free models answer with no key, rate limited per address."
 }
 
 func storedKeyCount(pr Provider) int {
@@ -632,6 +665,8 @@ func (p *providersPage) chooseDetail(n shell.Node) tea.Cmd {
 		return p.openKeyForm()
 	case "removekeys":
 		return p.askRemove()
+	case "usekeyless", "unusekeyless":
+		return p.useWithoutKey(n.ID == "usekeyless")
 	case "refresh":
 		return p.startRefresh()
 	}
@@ -648,6 +683,26 @@ func (p *providersPage) openKeyForm() tea.Cmd {
 		return nil
 	}
 	p.form = newKeyForm(p.th, p.titleOf(pr.Name), storedKeyCount(pr) > 0, p.app.opts.UTF8)
+	p.resize()
+	return nil
+}
+
+// useWithoutKey records the user's choice to use a provider with no key,
+// or to stop, and redraws the page from what was saved.
+func (p *providersPage) useWithoutKey(on bool) tea.Cmd {
+	if err := p.app.be.UseWithoutKey(p.provider, on); err != nil {
+		p.err = err.Error()
+		p.buildDetail()
+		return nil
+	}
+	p.err = ""
+	p.app.refresh()
+	if on {
+		p.notice = "used with no key; its free models are rate limited per address"
+	} else {
+		p.notice = "no longer used without a key"
+	}
+	p.buildDetail()
 	p.resize()
 	return nil
 }

@@ -82,6 +82,12 @@ away. `a` stores a key (or paste it), `d` removes every key of that provider
 (after a `y`/`n` confirmation) and takes its targets out of the plan, `r`
 re-checks the models, `/` filters the models, `esc` goes back.
 
+A provider whose free models answer with no key (Kilo) is not used until you
+choose it: its page says what that means and offers `Use with no key`. The
+choice is kept in `config.json` as `"keyless": ["kilo"]`, and the page offers
+`Stop using without a key` to undo it. Free models used this way are rate
+limited per address, and a stored key is used when one exists.
+
 **Settings** shows the appearance and version, reopens setup, and checks
 GitHub for the latest release. On first run a setup wizard asks for the theme,
 icon colour and intro animation; a short boot screen plays first when
