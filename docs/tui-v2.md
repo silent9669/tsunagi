@@ -25,9 +25,8 @@ row that lists exactly the keys the focused region accepts.
   ☰ Plan     2    2  deepseek-v4.1-flash:free  tokenharbor  verified  fallback 1
   ◈ Providers 4   SESSION
   ▤ Usage        ❯ → Start Claude Code  saves the plan and starts a session
-  ◉ Watch
   ✓ Status
- 1-6 tabs · tab next tab · j/k move · enter start · q quit
+ 1-5 tabs · tab next tab · j/k move · enter start · q quit
 ```
 
 | Tab | What it is |
@@ -36,7 +35,6 @@ row that lists exactly the keys the focused region accepts.
 | Plan | The ordered targets a session runs through. The only place order changes |
 | Providers | Every provider, its keys, config and models, in one column |
 | Usage | Traffic per provider and account, from the router's own events |
-| Watch | Target health (circuit state, failures, latency) and the recent requests |
 | Status | The launch checks, each with the action that repairs it |
 
 The sidebar has a bright icon per tab (its colour is chosen in setup), a rule
@@ -162,7 +160,11 @@ handed to that one child, and swept when the pid is gone.
 
 - **Route**: the channel, and the last few requests with their status and time.
 - **Health**: each target's circuit — ready, failing, open until when, latency.
-- **Claude**: requests this session sent to Anthropic.
+- **Usage**: each provider's running total since the session began — requests,
+  the tokens its replies reported, failures, and the accounts passed over.
+
+An earlier revision of this document listed a Claude tab in place of Usage.
+The mod never had one.
 
 It reads the router's own status through the session token
 (`GET /<token>/tsunagi/status`), which carries no prompt text and no

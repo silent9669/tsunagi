@@ -94,6 +94,10 @@ type Router struct {
 	statusMu sync.Mutex
 	recent   []requestNote
 	launch   string
+	// usage totals each provider and account since the router started, in
+	// the order they were first used.
+	usage      map[string]*usageNote
+	usageOrder []string
 
 	fbMu        sync.Mutex
 	claudeUntil time.Time // Claude is skipped until then after a 429 or 529
@@ -115,6 +119,7 @@ func New(host, token string, providers []provider.Provider, def string, key func
 		Default:   def,
 		Key:       key,
 		Claude:    &url.URL{Scheme: "https", Host: "api.anthropic.com"},
+		usage:     map[string]*usageNote{},
 	}
 	for _, p := range providers {
 		rt.Providers[p.Name] = p

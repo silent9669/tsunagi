@@ -17,13 +17,12 @@ const (
 	TabPlan
 	TabProviders
 	TabUsage
-	TabWatch
 	TabStatus
 	TabSettings
 )
 
 // TabList is the sidebar order. It is fixed, so a tab keeps its key.
-var TabList = []Tab{TabHome, TabPlan, TabProviders, TabUsage, TabWatch, TabStatus, TabSettings}
+var TabList = []Tab{TabHome, TabPlan, TabProviders, TabUsage, TabStatus, TabSettings}
 
 func (t Tab) Label() string {
 	switch t {
@@ -35,8 +34,6 @@ func (t Tab) Label() string {
 		return "Providers"
 	case TabUsage:
 		return "Usage"
-	case TabWatch:
-		return "Watch"
 	case TabStatus:
 		return "Status"
 	case TabSettings:
@@ -57,8 +54,6 @@ func (t Tab) Icon() string {
 		return "◈"
 	case TabUsage:
 		return "▤"
-	case TabWatch:
-		return "◉"
 	case TabStatus:
 		return "✓"
 	case TabSettings:

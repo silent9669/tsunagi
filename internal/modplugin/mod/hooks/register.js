@@ -7,7 +7,7 @@
 // here can read or change anything outside that session.
 
 const PANE = 'tsunagi'
-const TAB_KEYS = ['route', 'health']
+const TAB_KEYS = ['route', 'health', 'usage']
 
 // State the pane draws from. Everything is replaced on each poll, so a
 // dropped request leaves no stale row behind.
@@ -62,7 +62,8 @@ export function register(on) {
 
     let body
     if (tab === 'route') body = routeTree(Box, Text)
-    else body = healthTree(Box, Text)
+    else if (tab === 'health') body = healthTree(Box, Text)
+    else body = usageTree(Box, Text)
 
     return Box({
       flexDirection: 'column',
@@ -86,7 +87,8 @@ export function register(on) {
 
 function tabLabel(key) {
   if (key === 'route') return 'Route'
-  return 'Health'
+  if (key === 'health') return 'Health'
+  return 'Usage'
 }
 
 // poll fetches the router's status and asks for a redraw when it changes.
@@ -144,6 +146,31 @@ function healthTree(Box, Text) {
     rows.push(Text({ color: colour, children: [pad(k, 32), pad(state, 14), h.ms ? h.ms + 'ms' : ''] }))
   }
   return rows
+}
+
+// usageTree draws each provider's running total since the session began:
+// requests, the tokens its replies reported, failures, and the accounts
+// passed over before a request was served.
+function usageTree(Box, Text) {
+  const usage = (status && status.usage) || []
+  if (usage.length === 0) return [Text({ dimColor: true, children: ['No provider has served a request yet.'] })]
+  const rows = [Text({ bold: true, children: ['USAGE  since this session began'] }), Text({ children: [' '] })]
+  for (const u of usage) {
+    const parts = [pad(u.provider + (u.account && u.account !== u.provider ? '/' + u.account : ''), 30), pad(String(u.requests), 6), pad(fmtTokens(u.in + u.out), 12)]
+    if (u.failures) parts.push(pad(u.failures + ' failed', 11))
+    if (u.skipped) parts.push('+' + u.skipped + ' skipped')
+    if (u.last_ms) parts.push(u.last_ms + 'ms')
+    const colour = u.failures >= u.requests ? 'red' : u.failures ? 'yellow' : 'green'
+    rows.push(Text({ color: colour, children: [parts.join(' ').trim()] }))
+  }
+  return rows
+}
+
+// fmtTokens keeps the token column narrow on a wide terminal.
+function fmtTokens(n) {
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M'
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'k'
+  return String(n)
 }
 
 // pad right-fills a cell so columns line up in a terminal.

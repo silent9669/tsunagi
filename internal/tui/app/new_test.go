@@ -923,7 +923,7 @@ func TestProviderPageHasOneColumn(t *testing.T) {
 func TestTabsCarryIcons(t *testing.T) {
 	m := newTestApp(t, saved())
 	out := m.View().Content
-	for _, glyph := range []string{"⌂", "≡", "◈", "▤", "◉", "✓", "⚙"} {
+	for _, glyph := range []string{"⌂", "≡", "◈", "▤", "✓", "⚙"} {
 		if !strings.Contains(out, glyph) {
 			t.Errorf("sidebar is missing %q:\n%s", glyph, out)
 		}

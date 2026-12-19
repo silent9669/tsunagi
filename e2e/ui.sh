@@ -273,16 +273,13 @@ WH=$(fresh_home)
 tmux new-session -d -s $W -x 120 -y 34 "env HOME='$WH' $BASE '$T'"
 sleep 2
 key $W 5 0.6
-cap $W 40-watch
-chk 40-watch "TARGET HEALTH"
-key $W 6 0.6
 cap $W 41-status
 chk 41-status "CHECKS"
 chk 41-status "claude"
 key $W 4 0.6
 cap $W 42-usage
 chk 42-usage "TRAFFIC"
-key $W 7 0.8
+key $W 6 0.8
 cap $W 43-settings
 chk 43-settings "Run setup again"
 chk 43-settings "Check for updates"

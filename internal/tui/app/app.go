@@ -144,8 +144,6 @@ func (a *App) buildPage(t Tab) {
 		p = newProvidersPage(a, l)
 	case TabUsage:
 		p = newUsagePage(a, l)
-	case TabWatch:
-		p = newWatchPage(a, l)
 	case TabStatus:
 		p = newStatusPage(a, l)
 	case TabSettings:

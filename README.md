@@ -11,7 +11,6 @@ your Claude Desktop and plain `claude` sessions carry on exactly as they are.
   Plan     2     ❯  1  mistral-large-latest      mistral      verified    primary
   Providers 4       2  deepseek-v4.1-flash:free  tokenharbor  verified    fallback 1
   Usage             ACTIONS
-  Watch             + Add target
   Status    1!      → Start session  saves the plan and starts Claude Code
  1-6 tabs · tab next tab · j/k move · space grab · J/K swap · a add · enter start · q quit
 ```
@@ -52,7 +51,7 @@ Claude Code** in **Home**.
 ## The interface
 
 `tsunagi` opens a workspace with a sidebar of tabs: **Home**, **Plan**,
-**Providers**, **Usage**, **Watch** and **Status**. It always opens on Home.
+**Providers**, **Usage** and **Status**. It always opens on Home.
 
 ```
 ◆ tsunagi 0.15.0 · claude ✓                                               Home
@@ -61,7 +60,6 @@ Claude Code** in **Home**.
   ☰ Plan     2    2  deepseek-v4.1-flash:free  tokenharbor  verified  fallback 1
   ◈ Providers 4   SESSION
   ▤ Usage        ❯ → Start Claude Code  saves the plan and starts a session
-  ◉ Watch
   ✓ Status
  1-6 tabs · tab next tab · j/k move · enter start · q quit
 ```
@@ -99,9 +97,9 @@ provider's own `/models` list for entitlement, then one small tool-carrying
 request per model on a shortlist of up to 24 — and the answers are cached for
 a week, so the check is paid once rather than at every launch.
 
-**Usage** and **Watch** read the router's own record: traffic per account,
-and each target's circuit state, failures and latency. **Status** is the
-launch checks, each with the action that fixes it.
+**Usage** reads the router's own record: traffic per account. Each target's
+health and each provider's usage appear inside the session, in `/tsunagi`.
+**Status** is the launch checks, each with the action that fixes it.
 
 The UI settings written to `config.json`:
 ```json
@@ -113,7 +111,8 @@ The UI settings written to `config.json`:
 
 tsunagi also hands Claude Code a **mod**, and only the Claude Code it starts:
 a plain `claude` never loads it. Run `/tsunagi` in a session to open a pane
-with the channel, every target's health and the recent requests. It reads the
+with the recent requests, every target's health and each provider's usage
+since the session began. It reads the
 router's own status, never Claude Code's files. `TSUNAGI_NO_MOD=1` leaves it
 out.
 
@@ -149,7 +148,7 @@ Keys never live in this file; they are in the keychain.
 ## Commands
 
 ```text
-tsunagi                    the workspace: plan, providers, usage, watch, status
+tsunagi                    the workspace: plan, providers, usage, status
 tsunagi claude [args]      start Claude Code on the saved model
 tsunagi login <provider>   store a key (hidden prompt)
 tsunagi logout <provider>  remove a key

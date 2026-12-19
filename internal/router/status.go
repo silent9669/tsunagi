@@ -26,12 +26,29 @@ type requestNote struct {
 	Via      string    `json:"via,omitempty"`
 }
 
+// usageNote is one provider's running total since the router started: what
+// the session pane shows beside each target's health. It holds no prompt
+// text and no credential, like the rest of the status document.
+type usageNote struct {
+	Provider string `json:"provider"`
+	Account  string `json:"account,omitempty"`
+	Requests int    `json:"requests"`
+	// In and Out are the token counts the replies reported.
+	In       int `json:"in"`
+	Out      int `json:"out"`
+	Failures int `json:"failures"`
+	// Skipped counts accounts passed over before a request was served.
+	Skipped int   `json:"skipped"`
+	LastMS  int64 `json:"last_ms,omitempty"`
+}
+
 // statusDoc is what GET /tsunagi/status answers: the routing picture a mod
 // pane or the dashboard draws. It holds no credential and no prompt text.
 type statusDoc struct {
 	Model  string            `json:"model"`
 	Recent []requestNote     `json:"recent"`
 	Health map[string]health `json:"health"`
+	Usage  []usageNote       `json:"usage"`
 }
 
 // health is one target's circuit state as the router sees it.
@@ -50,8 +67,9 @@ func (rt *Router) SetLaunch(model string) {
 	rt.statusMu.Unlock()
 }
 
-// recordRequest keeps the routed request for the status reader. It is called
-// from the router's own event path, so it costs one lock and a bounded append.
+// recordRequest keeps the routed request for the status reader, and adds it
+// to its provider's running total. It is called from the router's own event
+// path, so it costs one lock and a bounded append.
 func (rt *Router) recordRequest(e events.Event) {
 	note := requestNote{
 		Time: e.Time, Provider: e.Provider, Model: e.Model,
@@ -61,6 +79,26 @@ func (rt *Router) recordRequest(e events.Event) {
 	rt.recent = append(rt.recent, note)
 	if len(rt.recent) > maxRecent {
 		rt.recent = rt.recent[len(rt.recent)-maxRecent:]
+	}
+	// A request that failed before it reached a provider (a bad model name)
+	// has no provider to count it under.
+	if e.Provider != "" {
+		u := rt.usage[e.Provider+"/"+e.Account]
+		if u == nil {
+			u = &usageNote{Provider: e.Provider, Account: e.Account}
+			rt.usage[e.Provider+"/"+e.Account] = u
+			// The first use fixes the order the pane lists them in.
+			rt.usageOrder = append(rt.usageOrder, e.Provider+"/"+e.Account)
+		}
+		u.Requests++
+		u.In += e.In
+		u.Out += e.Out
+		u.Skipped += e.Skipped
+		if e.Status >= 400 || e.Status == 0 {
+			u.Failures++
+		} else {
+			u.LastMS = e.Millis
+		}
 	}
 	rt.statusMu.Unlock()
 }
@@ -74,7 +112,15 @@ func (rt *Router) StatusHandler() http.Handler {
 		recent := append([]requestNote{}, rt.recent...)
 		launch := rt.launch
 		rt.statusMu.Unlock()
-		doc := statusDoc{Model: launch, Recent: recent, Health: rt.healthSnapshot()}
+		rt.statusMu.Lock()
+		usage := make([]usageNote, 0, len(rt.usageOrder))
+		for _, k := range rt.usageOrder {
+			if u := rt.usage[k]; u != nil {
+				usage = append(usage, *u)
+			}
+		}
+		rt.statusMu.Unlock()
+		doc := statusDoc{Model: launch, Recent: recent, Health: rt.healthSnapshot(), Usage: usage}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(doc)
 	})
