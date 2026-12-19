@@ -2,11 +2,11 @@
 ────────────────────────────────────────
 
   READY
-❯ Cerebras         ready
-  Groq             ready
+❯ Cerebras           ready
+  Groq               ready
 
   FREE
-  Cohere (trial k… no key
+  Cohere (trial key) no key
   ↓ 31 more
 
  1-7 tabs · tab next tab · j/k move

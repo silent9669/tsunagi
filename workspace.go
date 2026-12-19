@@ -44,7 +44,6 @@ var displayNames = map[string]string{
 // Snapshot reads everything the workspace draws in one pass.
 func (w workspace) Snapshot() app.Snapshot {
 	var snap app.Snapshot
-	snap.Version = version
 	if p, err := claudeBin(); err == nil {
 		snap.ClaudePath = p
 	}

@@ -19,7 +19,6 @@ type Page interface {
 	Body() string        // already-framed lines, or tea.View-free text
 	Hints() []shell.Hint // key legend for the current focus
 	Refresh()            // re-read from the backend
-	FocusNext(int)       // move focus within the page, if it has regions
 }
 
 // Action is what the app asks main to do when it exits.

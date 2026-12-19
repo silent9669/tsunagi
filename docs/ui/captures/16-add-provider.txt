@@ -3,9 +3,9 @@
                     │            ╭─ Add target ─────────────────────────────────────────────────────────────╮
   ⌂ Home            │            │ › type to filter                                                         │
 ❯ ≡ Plan      edited│            │                                                                          │
-  ◈ Providers 2     │            │ ❯ Cerebras ready                                                         │
-  ▤ Usage           │            │   Groq ready                                                             │
-  ◉ Watch           │            │   Ollama ready                                                           │
+  ◈ Providers 2     │            │ ❯ Cerebras  ready                                                        │
+  ▤ Usage           │            │   Groq  ready                                                            │
+  ◉ Watch           │            │   Ollama  ready                                                          │
   ✓ Status          │            │                                                                          │
   ⚙ Settings        │            │ ──────────────────────────────────────────────────────────────────────── │
                     │            │ ↑↓ move · enter choose · esc back                                        │

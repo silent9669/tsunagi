@@ -10,7 +10,7 @@
 ❯ ⚙ Settings        │   update check unavailable here
                     │   ABOUT
                     │   version  dev
-                    │   config  /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.oFpob3nUOD/.config/tsunagi/config.…
+                    │   config  /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.0fnq7dNu6T/.config/tsunagi/config.…
                     │
                     │
                     │

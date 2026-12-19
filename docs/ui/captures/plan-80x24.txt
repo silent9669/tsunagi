@@ -1,10 +1,10 @@
 ◆ tsunagi dev                                                               Home
 ────────────────────────────────────────────────────────────────────────────────
                     │   PLAN
-❯ ⌂ Home            │   1  llama-3.3-70b-versatile  groq  unverified  primary
-  ≡ Plan      2     │   2  llama3.1-8b  cerebras  unverified  fallback 1
+❯ ⌂ Home            │   1 llama-3.3-70b-versatile  groq      unverified  prim…
+  ≡ Plan      2     │   2 llama3.1-8b              cerebras  unverified  fall…
   ◈ Providers 2     │   SESSION
-  ▤ Usage           │ ❯ → Start Claude Code
+  ▤ Usage           │ ❯ → Start Claude Code  saves the plan and starts a session
   ◉ Watch           │
   ✓ Status          │
   ⚙ Settings        │

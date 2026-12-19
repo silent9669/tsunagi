@@ -6,7 +6,7 @@
 ❯ ◈ Providers 2     │   KEYS
   ▤ Usage           │   No key stored.
   ◉ Watch           │ ❯ + Add a key
-  ✓ Status          │   MODELS
+  ✓ Status          │   MODELS  0 of 1 checked, 1 not checked yet
   ⚙ Settings        │   openrouter/free-code unverified
                     │   ↻ Refresh models
                     │

@@ -114,8 +114,6 @@ func (p *watchPage) Hints() []shell.Hint {
 
 func (p *watchPage) Init() tea.Cmd { return nil }
 
-func (p *watchPage) FocusNext(int) {}
-
 func (p *watchPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case shell.Sized:

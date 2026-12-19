@@ -209,7 +209,6 @@ type UISettings struct {
 
 // Snapshot is the world as the workspace sees it, rebuilt on every change.
 type Snapshot struct {
-	Version     string
 	ClaudePath  string
 	ConfigPath  string
 	LaunchModel string

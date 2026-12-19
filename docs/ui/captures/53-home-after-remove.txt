@@ -1,7 +1,7 @@
 ◆ tsunagi dev                                                                                                       Home
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │   PLAN
-❯ ⌂ Home            │   1  llama3.1-8b  cerebras  unverified  primary
+❯ ⌂ Home            │   1 llama3.1-8b  cerebras  unverified  primary
   ≡ Plan      1     │   SESSION
   ◈ Providers 1     │ ❯ → Start Claude Code  saves the plan and starts a session
   ▤ Usage           │

@@ -99,8 +99,7 @@ func (l Layout) WithBody(w, h int) Layout {
 // Sized tells a page the body area it has, so it can size its own table,
 // text box or list. The app sends one on every terminal resize.
 type Sized struct {
-	W, H  int
-	Focus int // 0 body, 1k secondary region: the page's own ring
+	W, H int
 }
 
 // Tabs draws the sidebar; it returns one string per sidebar row, including a

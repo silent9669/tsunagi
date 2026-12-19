@@ -75,8 +75,6 @@ func (p *usagePage) Hints() []shell.Hint {
 
 func (p *usagePage) Init() tea.Cmd { return nil }
 
-func (p *usagePage) FocusNext(int) {}
-
 func (p *usagePage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case shell.Sized:
