@@ -446,12 +446,11 @@ func LoadFrom(path string) (Config, error) {
 	if f.UI.IconColor != "" && !slices.Contains(uiIconColors, f.UI.IconColor) {
 		return cfg, fmt.Errorf("%s: ui.icon_color must be one of %s", path, strings.Join(uiIconColors, ", "))
 	}
-	// Configs written before 0.15.4 may say emoji or glyph.
-	if f.UI.Icons == "emoji" {
+	// Configs written before 0.15.4 may say emoji or glyph. Both map to the
+	// solid set, so an upgrade shows the heavier icons at once; line and
+	// badge are chosen in setup.
+	if f.UI.Icons == "emoji" || f.UI.Icons == "glyph" {
 		f.UI.Icons = "solid"
-	}
-	if f.UI.Icons == "glyph" {
-		f.UI.Icons = "line"
 	}
 	if f.UI.Icons != "" && !slices.Contains(uiIcons, f.UI.Icons) {
 		return cfg, fmt.Errorf("%s: ui.icons must be one of %s", path, strings.Join(uiIcons, ", "))

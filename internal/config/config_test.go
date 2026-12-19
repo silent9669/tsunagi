@@ -131,3 +131,19 @@ func TestKeylessIsTheUsersChoice(t *testing.T) {
 		t.Errorf("an empty list was left in the file: %s", b)
 	}
 }
+
+// TestLegacyIconNamesBecomeSolid: configs that still say emoji or glyph are
+// read as the solid glyph set, so an upgrade shows the heavier icons.
+func TestLegacyIconNamesBecomeSolid(t *testing.T) {
+	for _, old := range []string{"emoji", "glyph"} {
+		p := filepath.Join(t.TempDir(), "c.json")
+		os.WriteFile(p, []byte(`{"ui":{"icons":"`+old+`"}}`), 0o600)
+		cfg, err := LoadFrom(p)
+		if err != nil {
+			t.Fatalf("%s: %v", old, err)
+		}
+		if cfg.UI.Icons != "solid" {
+			t.Errorf("legacy %q became %q, want solid", old, cfg.UI.Icons)
+		}
+	}
+}
