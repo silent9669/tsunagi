@@ -461,3 +461,67 @@ func TestDialogWidthFollowsTheContent(t *testing.T) {
 		t.Errorf("no room at all gives %d, want the 20-cell minimum", got)
 	}
 }
+
+// TestHintsKeepTheWayOut: a narrow row drops pairs, but never q quit while
+// it would fit, so a small terminal still says how to leave.
+func TestHintsKeepTheWayOut(t *testing.T) {
+	th := theme(t)
+	hints := []Hint{H("j/k", "move"), H("space", "grab"), H("J/K", "swap"), H("a", "add"), H("d", "remove"), H("q", "quit")}
+	for _, w := range []int{40, 60, 80, 100, 120, 160} {
+		l := Mount(w, 20, 2)
+		out := strip(Hints(th, l, hints))
+		if lipgloss.Width(out) > w {
+			t.Errorf("%d cells: the hint row is %d cells: %q", w, lipgloss.Width(out), out)
+		}
+		if strings.Contains(out, "\n") {
+			t.Errorf("%d cells: the hint row wraps: %q", w, out)
+		}
+		if !strings.Contains(out, "q quit") {
+			t.Errorf("%d cells: the hint row lost q quit: %q", w, out)
+		}
+		if !strings.Contains(out, "j/k move") {
+			t.Errorf("%d cells: the hint row lost the first pair: %q", w, out)
+		}
+	}
+}
+
+// TestRenderBoundaryDropsControlSequences: a table cell, a note, a heading,
+// a dialog title or a sidebar label carrying a terminal control sequence
+// cannot put it on the screen, even if the caller did not clean it first.
+// The colour styling the renderer emits itself is kept.
+func TestRenderBoundaryDropsControlSequences(t *testing.T) {
+	th := theme(t)
+	evil := "model\x1b]0;pwned\x07\x1b[2J\x1b[31mred\x1b[0m\u009b"
+	tb := NewTable(th, 120, 10)
+	tb.SetRows([]Node{
+		{Kind: NodeHead, ID: "HEAD\x1b[2J"},
+		{Kind: NodeRow, ID: "a", Cells: []Cell{{Text: evil}, {Text: "ok\x07"}}, Detail: "note\x1b]0;x\x07"},
+		{Kind: NodeNote, ID: "n", Detail: evil},
+		{Kind: NodeAction, ID: "act", Cells: []Cell{{Text: evil}}, Detail: evil},
+	})
+	out := tb.View()
+	for _, bad := range []string{"]0;pwned", "pwned\x07", "\x07", "\u009b"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("a table row kept %q: %q", bad, out)
+		}
+	}
+	// SGR colour the renderer applies itself is still there
+	if !strings.Contains(out, "\x1b[") || !strings.Contains(out, "m") {
+		t.Errorf("the table lost its colour styling")
+	}
+	// and a dialog
+	box := strings.Join(Dialog(th, 60, true, Box{Title: evil, Body: []string{evil}, Footer: evil}), "\n")
+	for _, bad := range []string{"]0;pwned", "\x07", "\u009b"} {
+		if strings.Contains(box, bad) {
+			t.Errorf("a dialog kept %q: %q", bad, box)
+		}
+	}
+	// the sanitiser leaves plain text and SGR alone
+	if got := sanitize("plain text"); got != "plain text" {
+		t.Errorf("sanitize(plain) = %q", got)
+	}
+	styled := th.Err.Render("red")
+	if got := sanitize(styled); got != styled {
+		t.Errorf("sanitize changed a styled line: %q, want %q", got, styled)
+	}
+}

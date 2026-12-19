@@ -212,6 +212,7 @@ func (p *providersPage) detailNodes() []shell.Node {
 	var nodes []shell.Node
 
 	nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "dialect", Detail: apiLine(pr)})
+	nodes = append(nodes, shell.Node{Kind: shell.NodeDim, ID: "-dialect"})
 	nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: "KEYS"})
 	if len(pr.Accounts) == 0 {
 		nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "nokey", Detail: "No key stored."})
@@ -269,6 +270,9 @@ func (p *providersPage) detailNodes() []shell.Node {
 	if len(conferred) == 0 {
 		conferred = p.app.be.Models(pr.Name)
 	}
+	// A blank row separates the keys and their actions from the models,
+	// the way the provider list separates its groups.
+	nodes = append(nodes, shell.Node{Kind: shell.NodeDim, ID: "-keys"})
 	head := "MODELS"
 	shown := conferred
 	if q != "" {
@@ -304,6 +308,7 @@ func (p *providersPage) detailNodes() []shell.Node {
 	if p.refreshing {
 		refresh = p.icon("↻ ", "~ ") + "Refreshing…"
 	}
+	nodes = append(nodes, shell.Node{Kind: shell.NodeDim, ID: "-models"})
 	nodes = append(nodes, shell.Node{Kind: shell.NodeAction, ID: "refresh", Cells: []shell.Cell{{Text: refresh}}})
 	return nodes
 }

@@ -297,6 +297,13 @@ func (w *setupWizard) preview(a *App, cand tui.Theme, step string) []string {
 	} else {
 		rows = append(rows, cand.Dim.Render("Home   Plan   Providers   Settings"))
 	}
+	// The icon colour shown large: a wide block and the glyphs on it, so
+	// changing the colour is plain even though a glyph is one cell wide.
+	sample := ic.Render("██████████") + " " + ic.Render("⌂ ≡ ◈ ▤ ✓ ⚙") + " " + ic.Render("██████████")
+	if !utf {
+		sample = ic.Render("##########") + " " + cand.Dim.Render("ascii terminal") + " " + ic.Render("##########")
+	}
+	rows = append(rows, sample)
 	rows = append(rows,
 		"",
 		cand.Selected.Render("❯ mistral-large-latest")+"  "+cand.OK.Render(check)+dot+cand.Dim.Render("ready"),

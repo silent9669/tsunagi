@@ -407,16 +407,16 @@ func (t Table) rowLine(n Node, widths []int, sel bool) string {
 	case NodeDim:
 		return ""
 	case NodeHead:
-		line := "  " + t.th.Dim.Render(clip(n.ID, t.Width-2))
+		line := "  " + t.th.Dim.Render(clip(sanitize(n.ID), t.Width-2))
 		// A heading may carry a count on the right, such as how many of a
 		// provider's models are checked. It is dropped when it does not fit,
 		// so the heading itself is never pushed off the row.
-		if n.Detail != "" && 2+lipgloss.Width(n.ID)+2+lipgloss.Width(n.Detail) < t.Width {
-			line += strings.Repeat(" ", 2) + t.th.Dim.Render(n.Detail)
+		if d := sanitize(n.Detail); d != "" && 2+lipgloss.Width(n.ID)+2+lipgloss.Width(d) < t.Width {
+			line += strings.Repeat(" ", 2) + t.th.Dim.Render(d)
 		}
 		return line
 	case NodeNote:
-		return "  " + t.th.Dim.Render(clip(n.Detail, t.Width-2))
+		return "  " + t.th.Dim.Render(clip(sanitize(n.Detail), t.Width-2))
 	}
 	marker := "  "
 	if sel {
@@ -443,13 +443,13 @@ func (t Table) rowLine(n Node, widths []int, sel bool) string {
 				b.WriteString("  ")
 				used += 2
 			}
-			text := fit(cell.Text, max(t.Width-used, 0))
+			text := fit(sanitize(cell.Text), max(t.Width-used, 0))
 			b.WriteString(t.style(cell.Tone).Render(text))
 			used += lipgloss.Width(text)
 		}
 		// As with a row: the note is cut to the room that is left, not dropped.
 		if n.Detail != "" {
-			if text := fit(n.Detail, t.Width-used-2); text != "" {
+			if text := fit(sanitize(n.Detail), t.Width-used-2); text != "" {
 				b.WriteString("  " + t.th.Dim.Render(text))
 			}
 		}
@@ -474,7 +474,7 @@ func (t Table) rowLine(n Node, widths []int, sel bool) string {
 		// The row must fit: a column gets what is left of the row, and
 		// never more.
 		w = min(w, max(t.Width-used-gap, 0))
-		text := fit(cell.Text, w)
+		text := fit(sanitize(cell.Text), w)
 		pad := strings.Repeat(" ", max(w-lipgloss.Width(text), 0))
 		style := t.style(cell.Tone)
 		if cell.Align == "right" {
@@ -492,7 +492,7 @@ func (t Table) rowLine(n Node, widths []int, sel bool) string {
 	// than dropped whole when it is long, so a note is shown whenever the
 	// row has a spare cell for it.
 	if n.Detail != "" {
-		if text := fit(n.Detail, t.Width-used-2); text != "" {
+		if text := fit(sanitize(n.Detail), t.Width-used-2); text != "" {
 			b.WriteString(strings.Repeat(" ", min(2, max(t.Width-used, 0))))
 			b.WriteString(t.th.Dim.Render(text))
 		}

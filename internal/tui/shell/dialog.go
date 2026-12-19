@@ -47,17 +47,17 @@ func Dialog(th tui.Theme, w int, utf8 bool, b Box) []string {
 	row := func(text string) string {
 		return border.Render(v) + " " + text + strings.Repeat(" ", max(inner-lipgloss.Width(text), 0)) + " " + border.Render(v)
 	}
-	top := border.Render(tl+h) + " " + clip(b.Title, max(inner-2, 1)) + " "
+	top := border.Render(tl+h) + " " + clip(sanitize(b.Title), max(inner-2, 1)) + " "
 	if rem := w - lipgloss.Width(top) - 1; rem > 0 {
 		top += border.Render(strings.Repeat(h, rem))
 	}
 	out := []string{top + border.Render(tr)}
 	for _, l := range b.Body {
-		out = append(out, row(lipgloss.NewStyle().MaxWidth(inner).Render(l)))
+		out = append(out, row(lipgloss.NewStyle().MaxWidth(inner).Render(sanitize(l))))
 	}
-	if b.Footer != "" && lipgloss.Width(b.Footer) <= inner {
+	if f := sanitize(b.Footer); f != "" && lipgloss.Width(f) <= inner {
 		out = append(out, row(border.Render(strings.Repeat(h, inner))))
-		out = append(out, row(th.Dim.Render(b.Footer)))
+		out = append(out, row(th.Dim.Render(f)))
 	}
 	out = append(out, border.Render(bl+strings.Repeat(h, w-2)+br))
 	return out

@@ -126,9 +126,9 @@ func Tabs(th tui.Theme, l Layout, tabs []Tab, active int, iconStyle lipgloss.Sty
 			} else {
 				line += "  "
 			}
-			line += style.Render(padRight(t.Label, label))
-			if t.Badge != "" {
-				line += " " + th.Dim.Render(t.Badge)
+			line += style.Render(padRight(sanitize(t.Label), label))
+			if badge := sanitize(t.Badge); badge != "" {
+				line += " " + th.Dim.Render(badge)
 			}
 			out = append(out, line)
 		}
@@ -145,7 +145,7 @@ func Tabs(th tui.Theme, l Layout, tabs []Tab, active int, iconStyle lipgloss.Sty
 		if t.Icon != "" {
 			cell = iconStyle.Render(t.Icon) + " "
 		}
-		cells = append(cells, cell+style.Render(t.Label))
+		cells = append(cells, cell+style.Render(sanitize(t.Label)))
 	}
 	sep := "   "
 	out = append(out, "  "+strings.Join(cells, th.Dim.Render(sep)))
@@ -183,25 +183,44 @@ type Hint struct{ Key, Do string }
 // call sites use this instead.
 func H(key, do string) Hint { return Hint{Key: key, Do: do} }
 
-// Hints draws the bottom row: "j/k move · enter open · q quit". It drops
-// pairs from the end rather than overflowing the width.
+// Hints draws the bottom row: "j/k move · enter open · q quit". It stays on
+// one line. When the row is too narrow it drops pairs, but the last pair is
+// placed first and kept: that is the way out (q quit), and a narrow terminal
+// must still say how to leave.
 func Hints(th tui.Theme, l Layout, hints []Hint) string {
 	sep := th.Dim.Render(" · ")
+	room := l.W - 2
+	cell := func(h Hint) string { return th.Accent.Render(sanitize(h.Key)) + " " + th.Dim.Render(sanitize(h.Do)) }
+	width := func(h Hint) int { return lipgloss.Width(h.Key) + 1 + lipgloss.Width(h.Do) }
 	var parts []string
-	width := 0
-	for _, h := range hints {
-		cell := th.Accent.Render(h.Key) + " " + th.Dim.Render(h.Do)
-		w := lipgloss.Width(h.Key) + 1 + lipgloss.Width(h.Do)
-		add := w
-		if len(parts) > 0 {
+	used := 0
+	if len(hints) > 0 {
+		last := hints[len(hints)-1]
+		if width(last) <= room {
+			parts = append(parts, cell(last))
+			// The three cells of the separator that will stand between the
+			// kept pair and any pair fitted in front of it.
+			used = width(last) + 3
+		}
+	}
+	rest := hints
+	if len(hints) > 0 {
+		rest = hints[:len(hints)-1]
+	}
+	// The pairs that fit go in front of the kept one, in their own order.
+	var front []string
+	for _, h := range rest {
+		add := width(h)
+		if len(front) > 0 {
 			add += 3
 		}
-		if width+add > l.W-2 {
+		if used+add > room {
 			break
 		}
-		parts = append(parts, cell)
-		width += add
+		front = append(front, cell(h))
+		used += add
 	}
+	parts = append(front, parts...)
 	return " " + strings.Join(parts, sep)
 }
 
@@ -209,7 +228,7 @@ func Hints(th tui.Theme, l Layout, hints []Hint) string {
 // body and tabs are already split into lines.
 func Frame(th tui.Theme, l Layout, bar string, tabs, body []string) string {
 	rows := make([]string, 0, l.H)
-	rows = append(rows, clip(bar, l.W))
+	rows = append(rows, clip(sanitize(bar), l.W))
 	rule := "─"
 	if th.Plain() {
 		rule = "-"
