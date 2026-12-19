@@ -43,10 +43,12 @@ type verified struct {
 	Retry time.Time `json:"retry,omitempty"`
 }
 
-// fresh reports whether an answer still stands: a settled one until it ages
-// out, a transient one until its retry time passes.
+// fresh reports whether an answer still stands for what the screen shows: a
+// settled one until it ages out, a sign-in one until it ages out, a
+// transient one until its retry time passes. A sign-in answer is shown even
+// though a sweep still checks it again (see pending).
 func (v verified) fresh(now time.Time) bool {
-	if v.State.Final() {
+	if v.State.Final() || v.State == app.SignIn {
 		return now.Sub(v.At) <= verifyTTL
 	}
 	return v.State == app.Transient && now.Before(v.Retry)
@@ -176,14 +178,16 @@ func pending(models []app.Model, answers map[string]verified, now time.Time) []s
 	var never, signin, expired []string
 	for _, m := range models {
 		a := answers[m.ID]
-		if a.fresh(now) {
+		// A sign-in answer stands for display, but a sweep always checks it
+		// again first: after the user signs in, one press of r re-checks it.
+		if a.fresh(now) && a.State != app.SignIn {
 			continue
 		}
 		switch {
-		case a.At.IsZero():
-			never = append(never, m.ID)
 		case a.State == app.SignIn:
 			signin = append(signin, m.ID)
+		case a.At.IsZero():
+			never = append(never, m.ID)
 		default:
 			expired = append(expired, m.ID)
 		}

@@ -302,6 +302,7 @@ func TestCachedSignInAnswerBecomesTheSignInState(t *testing.T) {
 	_ = rememberModels("fake", map[string]verified{
 		"m1": {State: app.Blocked, At: time.Now(), Note: "You need to sign in to use this model"},
 		"m2": {State: app.Blocked, At: time.Now(), Note: "model not available on your plan tier"},
+		"m4": {State: app.SignIn, At: time.Now(), Note: "You need to sign in to use this model"},
 	})
 	got := cachedStates("fake")
 	if got["m1"].State != app.SignIn {
@@ -310,8 +311,16 @@ func TestCachedSignInAnswerBecomesTheSignInState(t *testing.T) {
 	if got["m2"].State != app.Blocked {
 		t.Errorf("a real tier block = %v, want not on tier", got["m2"].State)
 	}
-	models := []app.Model{{ID: "m1"}, {ID: "m2"}, {ID: "m3"}}
-	if p := pending(models, got, time.Now()); len(p) == 0 || p[0] != "m1" {
-		t.Errorf("pending = %v, want the sign-in model first so r checks it again", p)
+	if got["m4"].State != app.SignIn {
+		t.Errorf("a stored sign-in answer is missing from the cache read: %v", got["m4"].State)
+	}
+	models := []app.Model{{ID: "m1"}, {ID: "m2"}, {ID: "m3"}, {ID: "m4"}}
+	p := pending(models, got, time.Now())
+	seen := map[string]bool{}
+	for _, id := range p {
+		seen[id] = true
+	}
+	if len(p) < 2 || !seen["m1"] || !seen["m4"] || p[len(p)-1] == "m2" {
+		t.Errorf("pending = %v, want the sign-in models first and the tier block not first", p)
 	}
 }
