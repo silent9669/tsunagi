@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                           Providers › Groq
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │ groq keys removed and 1 plan target(s)
-  🏠 Home           │
+  ⌂ Home            │
                     │   free · openai-chat · https://api.groq.com/openai/v1
-  📋 Plan      1    │
+  ☰ Plan      1    │
                     │
-❯ 🧩 Providers 1    │
+❯ ⬢ Providers 1     │
                     │   KEYS
-  📊 Usage          │
+  ▦ Usage           │
                     │   No key stored.
-  ✅ Status         │
+  ✓ Status          │
                     │ ❯ + Add a key
-  🔧 Settings       │
+  ⚙ Settings        │
                     │
                     │
                     │   MODELS  0 of 2 checked, 2 not checked yet

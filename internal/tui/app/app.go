@@ -105,7 +105,7 @@ func (a *App) settings() UISettings {
 		ui.IconColor = "accent"
 	}
 	if ui.Icons == "" {
-		ui.Icons = "emoji"
+		ui.Icons = "solid"
 	}
 	if ui.Spacing == "" {
 		ui.Spacing = "comfortable"
@@ -247,11 +247,17 @@ func (a *App) tabs() []shell.Tab {
 	for _, t := range TabList {
 		tb := shell.Tab{Key: t.Label(), Label: t.Label()}
 		if a.opts.UTF8 {
-			if a.settings().Icons == "glyph" {
-				tb.Icon = t.Icon()
-			} else {
-				tb.Icon = t.EmojiIcon()
+			style := a.settings().Icons
+			g := t.SolidIcon()
+			if style == "line" {
+				g = t.Icon()
 			}
+			if style == "badge" {
+				// A filled block around the glyph makes the icon larger; the
+				// reverse style itself is applied by iconStyle.
+				g = " " + g + " "
+			}
+			tb.Icon = g
 		}
 		switch t {
 		case TabPlan:

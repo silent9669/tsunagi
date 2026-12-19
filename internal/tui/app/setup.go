@@ -13,27 +13,38 @@ import (
 var (
 	setupThemes     = []string{"colour", "amber", "matrix", "newsprint", "mono"}
 	setupIconColors = []string{"accent", "green", "amber", "pink", "white"}
-	setupIconSets   = []string{"emoji", "glyph"}
+	setupIconSets   = []string{"solid", "line", "badge"}
 	setupSpacing    = []string{"comfortable", "compact"}
 )
 
-// iconStyleFor maps the configured icon colour name onto a theme role.
+// iconStyleFor maps the configured icon colour name onto a theme role. Icons
+// are always bold, so a colour such as white still reads as a heavier icon.
 func iconStyleFor(th tui.Theme, name string) lipgloss.Style {
+	var st lipgloss.Style
 	switch name {
 	case "green":
-		return th.OK
+		st = th.OK
 	case "amber":
-		return th.Warn
+		st = th.Warn
 	case "pink":
-		return th.Err
+		st = th.Err
 	case "white":
-		return th.Text
+		st = th.Text
+	default:
+		st = th.Accent
 	}
-	return th.Accent
+	return st.Bold(true)
 }
 
-// iconStyle is the colour the sidebar and action icons draw in.
-func (a *App) iconStyle() lipgloss.Style { return iconStyleFor(a.theme, a.ui.IconColor) }
+// iconStyle is the colour the sidebar and action icons draw in. The badge
+// style also reverses them, drawing each glyph as a filled block.
+func (a *App) iconStyle() lipgloss.Style {
+	st := iconStyleFor(a.theme, a.ui.IconColor)
+	if a.settings().Icons == "badge" {
+		st = st.Reverse(true)
+	}
+	return st
+}
 
 // setupWizard is the first-run and re-run setup: three choices, theme, icon
 // colour and intro animation. It renders as its own full screen, without the
@@ -317,11 +328,18 @@ func (w *setupWizard) preview(a *App, cand tui.Theme, step string) []string {
 	if utf {
 		dot = "  "
 	}
-	tabIcon := func(t Tab) string {
-		if iset == "glyph" {
+	tabGlyph := func(t Tab) string {
+		if iset == "line" {
 			return t.Icon()
 		}
-		return t.EmojiIcon()
+		return t.SolidIcon()
+	}
+	tabIcon := func(t Tab) string {
+		g := tabGlyph(t)
+		if iset == "badge" {
+			return ic.Reverse(true).Render(" " + g + " ")
+		}
+		return ic.Render(g)
 	}
 	rows := []string{
 		cand.Accent.Render("◆ tsunagi") + "   " + cand.Dim.Render("Home") + " " +
@@ -330,16 +348,16 @@ func (w *setupWizard) preview(a *App, cand tui.Theme, step string) []string {
 	}
 	if utf {
 		rows = append(rows,
-			ic.Render(tabIcon(TabHome))+" "+cand.Dim.Render("Home")+"   "+
-				ic.Render(tabIcon(TabPlan))+" "+cand.Text.Render("Plan")+"   "+
-				ic.Render(tabIcon(TabProviders))+" "+cand.Dim.Render("Providers")+"   "+
-				ic.Render(tabIcon(TabSettings))+" "+cand.Dim.Render("Settings"))
+			tabIcon(TabHome)+" "+cand.Dim.Render("Home")+"   "+
+				tabIcon(TabPlan)+" "+cand.Text.Render("Plan")+"   "+
+				tabIcon(TabProviders)+" "+cand.Dim.Render("Providers")+"   "+
+				tabIcon(TabSettings)+" "+cand.Dim.Render("Settings"))
 	} else {
 		rows = append(rows, cand.Dim.Render("Home   Plan   Providers   Settings"))
 	}
 	// The icon colour shown large: a wide block and the icons on it, so
 	// changing the colour is plain even though a glyph is one cell wide.
-	sample := ic.Render("██████████") + " " + ic.Render(tabIcon(TabHome)+" "+tabIcon(TabPlan)+" "+tabIcon(TabProviders)+" "+tabIcon(TabUsage)+" "+tabIcon(TabStatus)+" "+tabIcon(TabSettings)) + " " + ic.Render("██████████")
+	sample := ic.Render("██████████") + " " + tabIcon(TabHome) + " " + tabIcon(TabPlan) + " " + tabIcon(TabProviders) + " " + tabIcon(TabUsage) + " " + tabIcon(TabStatus) + " " + tabIcon(TabSettings) + " " + ic.Render("██████████")
 	if !utf {
 		sample = ic.Render("##########") + " " + cand.Dim.Render("ascii terminal") + " " + ic.Render("##########")
 	}

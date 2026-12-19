@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                     Providers › OpenRouter
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │ no key stored; add one to check its models
-  🏠 Home           │
+  ⌂ Home            │
                     │   free · anthropic · https://openrouter.ai/api
-  📋 Plan           │
+  ☰ Plan           │
                     │
-❯ 🧩 Providers 2    │
+❯ ⬢ Providers 2     │
                     │   KEYS
-  📊 Usage          │
+  ▦ Usage           │
                     │   No key stored.
-  ✅ Status         │
+  ✓ Status          │
                     │ ❯ + Add a key
-  🔧 Settings       │
+  ⚙ Settings        │
                     │
                     │
                     │   MODELS  0 of 1 checked, 1 not checked yet

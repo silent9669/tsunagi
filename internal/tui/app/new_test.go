@@ -918,34 +918,42 @@ func TestProviderPageHasOneColumn(t *testing.T) {
 	}
 }
 
-// TestTabsCarryIcons: the sidebar has a wide emoji icon per tab by default
-// on a UTF-8 terminal, the single-cell glyphs when that set is chosen, and
-// none when the terminal cannot draw them.
+// TestTabsCarryIcons: the sidebar has the solid glyph set by default on a
+// UTF-8 terminal, the thin line set when chosen, the badge style draws a
+// glyph in a filled block, and an ASCII terminal gets no icons.
 func TestTabsCarryIcons(t *testing.T) {
 	m := newTestApp(t, saved())
 	out := m.View().Content
-	for _, glyph := range []string{"🏠", "📋", "🧩", "📊", "✅", "🔧"} {
+	for _, glyph := range []string{"⌂", "☰", "⬢", "▦", "✓", "⚙"} {
 		if !strings.Contains(out, glyph) {
-			t.Errorf("sidebar is missing the emoji icon %q:\n%s", glyph, out)
+			t.Errorf("sidebar is missing the solid icon %q:\n%s", glyph, out)
 		}
 	}
-	// the glyph set still exists, for a terminal that draws symbols better
+	if strings.Contains(out, "🏠") || strings.Contains(out, "📋") {
+		t.Errorf("the sidebar still draws emoji:\n%s", out)
+	}
 	be := saved()
-	be.snap.UI.Icons = "glyph"
+	be.snap.UI.Icons = "line"
 	m2 := newTestApp(t, be)
 	out2 := m2.View().Content
 	for _, glyph := range []string{"⌂", "≡", "◈", "▤", "✓", "⚙"} {
 		if !strings.Contains(out2, glyph) {
-			t.Errorf("sidebar is missing the glyph icon %q:\n%s", glyph, out2)
+			t.Errorf("sidebar is missing the line icon %q:\n%s", glyph, out2)
 		}
+	}
+	be2 := saved()
+	be2.snap.UI.Icons = "badge"
+	m3 := newTestApp(t, be2)
+	if !strings.Contains(m3.View().Content, " ☰ ") {
+		t.Errorf("the badge style did not widen the icon:\n%s", m3.View().Content)
 	}
 	opts := tui.DefaultOptions()
 	opts.W, opts.H, opts.Anim, opts.UTF8 = 120, 34, false, false
-	m3, err := New(opts, saved())
+	m4, err := New(opts, saved())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := m3.View().Content; strings.Contains(got, "🏠") || strings.Contains(got, "⌂") {
+	if got := m4.View().Content; strings.Contains(got, "⌂") || strings.Contains(got, "☰") {
 		t.Error("an ASCII terminal was given a UTF-8 icon")
 	}
 }
@@ -1125,7 +1133,7 @@ func TestFirstRunSetupChoosesThemeIconAnim(t *testing.T) {
 	if m.setup == nil || m.setup.step != 2 {
 		t.Fatalf("after icon colour, setup=%v", m.setup)
 	}
-	// step 2: icons; current emoji, move to glyph
+	// step 2: icons; current solid, move to line
 	if !strings.Contains(m.View().Content, "Step 3 of 6 · Icons") {
 		t.Errorf("step 3 is not the icon set:\n%s", m.View().Content)
 	}
@@ -1162,9 +1170,9 @@ func TestFirstRunSetupChoosesThemeIconAnim(t *testing.T) {
 		t.Fatalf("saved UI = %+v", be.uiSaved)
 	}
 	got := be.uiSaved[0]
-	if got.Theme != "amber" || got.IconColor != "green" || got.Icons != "glyph" || got.Spacing != "compact" ||
+	if got.Theme != "amber" || got.IconColor != "green" || got.Icons != "line" || got.Spacing != "compact" ||
 		!got.Anim || got.Intro || !got.Onboarded {
-		t.Fatalf("saved UI = %+v, want amber/green/glyph/compact/animation on/intro off/onboarded", got)
+		t.Fatalf("saved UI = %+v, want amber/green/line/compact/animation on/intro off/onboarded", got)
 	}
 	if m.tab != TabHome {
 		t.Errorf("after setup tab = %v, want home", m.tab)
@@ -1902,7 +1910,7 @@ func TestSettingsShowsIconsAndSpacing(t *testing.T) {
 	m := newTestApp(t, saved())
 	m.setTab(TabSettings)
 	body := m.page().Body()
-	for _, want := range []string{"icons  emoji", "spacing  comfortable"} {
+	for _, want := range []string{"icons  solid", "spacing  comfortable"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("settings missing %q:\n%s", want, body)
 		}
@@ -1912,12 +1920,12 @@ func TestSettingsShowsIconsAndSpacing(t *testing.T) {
 	}
 	be := saved()
 	be.snap.UI.Spacing = "compact"
-	be.snap.UI.Icons = "glyph"
+	be.snap.UI.Icons = "line"
 	m2 := newTestApp(t, be)
 	if m2.theme.Spaced {
 		t.Error("compact spacing left the theme spaced")
 	}
-	if got := m2.View().Content; strings.Contains(got, "🏠") {
-		t.Errorf("the glyph icon set still drew emoji:\n%s", got)
+	if got := m2.View().Content; !strings.Contains(got, "◈") || strings.Contains(got, "⬢") {
+		t.Errorf("the line icon set did not replace the solid one:\n%s", got)
 	}
 }

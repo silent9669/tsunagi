@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                                       Plan
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │ CHANNEL  cerebras/llama3.1-8b +1 fallback
-  🏠 Home           │
+  ⌂ Home            │
                     │ ❯ 1 llama3.1-8b              cerebras  unverified  primary
-❯ 📋 Plan      edited│
+❯ ☰ Plan      edited│
                     │   2 llama-3.3-70b-versatile  groq      unverified  fallback 1
-  🧩 Providers 2    │
+  ⬢ Providers 2     │
                     │   ACTIONS
-  📊 Usage          │
+  ▦ Usage           │
                     │   + Add target
-  ✅ Status         │
+  ✓ Status          │
                     │
-  🔧 Settings       │
+  ⚙ Settings        │
                     │
                     │
                     │

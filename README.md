@@ -88,7 +88,7 @@ is not used until you choose it. Its page says what that means and offers
 way are rate limited per address, and a stored key is used when there is one.
 
 **Settings and setup.** The first run opens a six-step wizard: theme, icon
-colour, icons (wide emoji or one-cell glyphs), spacing (comfortable or
+colour, icons (solid glyphs, line glyphs or badge), spacing (comfortable or
 compact), animation, and whether the boot intro plays. Settings lists the
 same choices, reopens the wizard, and checks GitHub for the latest release.
 
@@ -98,7 +98,7 @@ The appearance lives in `config.json`:
 "ui": {
   "theme": "colour",
   "icon_color": "accent",
-  "icons": "emoji",
+  "icons": "solid",
   "spacing": "comfortable",
   "anim": true,
   "intro": true,
@@ -107,7 +107,8 @@ The appearance lives in `config.json`:
 ```
 
 `icon_color` is `accent`, `green`, `amber`, `pink` or `white`. `icons` is
-`emoji` (wide, coloured) or `glyph` (single-cell symbols). `spacing` is
+`solid` (heavy glyphs), `line` (thin glyphs) or `badge` (a glyph in a filled
+block, the largest). `spacing` is
 `comfortable` (a blank row between entries) or `compact`. `intro: false` skips
 the boot intro while keeping the rest of the animation; a config that does not
 mention `intro` plays it.

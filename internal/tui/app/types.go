@@ -42,28 +42,27 @@ func (t Tab) Label() string {
 	return "?"
 }
 
-// EmojiIcon is the wide, coloured sidebar icon for the tab. Each is a
-// double-cell emoji, so it is bigger than the single-cell glyphs and reads
-// the same in any terminal that draws emoji.
-func (t Tab) EmojiIcon() string {
+// SolidIcon is the heavy sidebar glyph for the tab: filled shapes that fill
+// more of the cell than the thin line set, so they read larger.
+func (t Tab) SolidIcon() string {
 	switch t {
 	case TabHome:
-		return "🏠"
+		return "⌂"
 	case TabPlan:
-		return "📋"
+		return "☰"
 	case TabProviders:
-		return "🧩"
+		return "⬢"
 	case TabUsage:
-		return "📊"
+		return "▦"
 	case TabStatus:
-		return "✅"
+		return "✓"
 	case TabSettings:
-		return "🔧"
+		return "⚙"
 	}
 	return ""
 }
 
-// Icon is the sidebar glyph for the tab. Plain single-cell shapes, so they
+// Icon is the thin line glyph for the tab. Plain single-cell shapes, so they
 // draw in any UTF-8 terminal and line up with the label column.
 func (t Tab) Icon() string {
 	switch t {
@@ -222,7 +221,7 @@ type UISettings struct {
 	Theme     string
 	Look      string
 	IconColor string
-	Icons     string // emoji or glyph
+	Icons     string // solid, line or badge
 	Spacing   string // comfortable or compact
 	Anim      bool
 	// Intro is whether the boot intro plays. It is its own switch: turning

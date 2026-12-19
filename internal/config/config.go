@@ -41,8 +41,8 @@ type UIConfig struct {
 	Theme string `json:"theme,omitempty"`
 	// IconColor names the colour of the sidebar and action icons.
 	IconColor string `json:"icon_color,omitempty"`
-	// Icons names the icon set: "emoji" (wide, coloured) or "glyph"
-	// (single-cell symbols). Empty means emoji.
+	// Icons names the glyph style: "solid" (heavy symbols), "line" (thin
+	// symbols) or "badge" (a glyph in a filled block). Empty means solid.
 	Icons string `json:"icons,omitempty"`
 	// Spacing is "comfortable" (a blank row between entries) or "compact".
 	// Empty means comfortable.
@@ -61,7 +61,7 @@ var (
 	uiLooks      = []string{"braille", "dither", "halftone", "bricks", "gradient"}
 	uiThemes     = []string{"mono", "amber", "matrix", "newsprint", "colour"}
 	uiIconColors = []string{"accent", "green", "amber", "pink", "white"}
-	uiIcons      = []string{"emoji", "glyph"}
+	uiIcons      = []string{"solid", "line", "badge"}
 	uiSpacing    = []string{"comfortable", "compact"}
 )
 
@@ -445,6 +445,13 @@ func LoadFrom(path string) (Config, error) {
 	}
 	if f.UI.IconColor != "" && !slices.Contains(uiIconColors, f.UI.IconColor) {
 		return cfg, fmt.Errorf("%s: ui.icon_color must be one of %s", path, strings.Join(uiIconColors, ", "))
+	}
+	// Configs written before 0.15.4 may say emoji or glyph.
+	if f.UI.Icons == "emoji" {
+		f.UI.Icons = "solid"
+	}
+	if f.UI.Icons == "glyph" {
+		f.UI.Icons = "line"
 	}
 	if f.UI.Icons != "" && !slices.Contains(uiIcons, f.UI.Icons) {
 		return cfg, fmt.Errorf("%s: ui.icons must be one of %s", path, strings.Join(uiIcons, ", "))

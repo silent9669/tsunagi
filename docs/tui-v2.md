@@ -37,8 +37,9 @@ row that lists exactly the keys the focused region accepts.
 | Usage | Traffic per provider and account, from the router's own events |
 | Status | The launch checks, each with the action that repairs it |
 
-The sidebar has a bright icon per tab (its colour is chosen in setup; wide
-emoji by default, a single-cell glyph set optional), comfortable spacing as
+The sidebar has a bright, bold glyph per tab (its colour and style are chosen
+in setup: `solid` heavy glyphs by default, `line` thin glyphs, or `badge` a
+glyph in a filled block), comfortable spacing as
 the default (a blank row between tabs and table rows), a rule
 alongside the body, and marks what needs attention: `2` targets in the plan,
 `2` keyed providers, `1!` a failing check, and `edited` when the plan differs
@@ -91,7 +92,7 @@ in the highlighted theme and icon set. Its choices are written to `ui.theme`,
 `ui.icon_color`, `ui.icons`, `ui.spacing`, `ui.anim` and `ui.intro`, and setup
 is marked complete so it is not shown again; `Settings` can reopen it. The
 sidebar and action icons draw in the chosen icon colour. `ui.icons` is
-`emoji` or `glyph`; `ui.spacing` is `comfortable` or `compact`.
+`solid`, `line` or `badge`; `ui.spacing` is `comfortable` or `compact`.
 
 ### Reordering
 

@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                     Providers › OpenRouter
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │    ╭─ Store a key ───────────────────────────────────────────────────────────────────────────╮
-  🏠 Home           │    │ OpenRouter                                                                              │
+  ⌂ Home            │    │ OpenRouter                                                                              │
                     │    │                                                                                         │
-  📋 Plan           │    │ key › Paste the OpenRouter key                                                          │
+  ☰ Plan           │    │ key › Paste the OpenRouter key                                                          │
                     │    │                                                                                         │
-❯ 🧩 Providers 2    │    │ Stored in the macOS keychain, then checked for tool calls.                              │
+❯ ⬢ Providers 2     │    │ Stored in the macOS keychain, then checked for tool calls.                              │
                     │    │ ─────────────────────────────────────────────────────────────────────────────────────── │
-  📊 Usage          │    │ enter save · esc cancel                                                                 │
+  ▦ Usage           │    │ enter save · esc cancel                                                                 │
                     │    ╰─────────────────────────────────────────────────────────────────────────────────────────╯
-  ✅ Status         │
+  ✓ Status          │
                     │
-  🔧 Settings       │
+  ⚙ Settings        │
                     │
                     │
                     │

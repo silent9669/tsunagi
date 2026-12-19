@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                           Providers › Groq
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │ this provider cannot be checked here
-  🏠 Home           │
+  ⌂ Home            │
                     │   free · openai-chat · https://api.groq.com/openai/v1
-  📋 Plan           │
+  ☰ Plan           │
                     │
-❯ 🧩 Providers 2    │
+❯ ⬢ Providers 2     │
                     │   KEYS
-  📊 Usage          │
+  ▦ Usage           │
                     │ ❯ default                 key         ready
-  ✅ Status         │
+  ✓ Status          │
                     │   + Add another key
-  🔧 Settings       │
+  ⚙ Settings        │
                     │   ✕ Remove 1 key
                     │
                     │

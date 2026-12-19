@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                                  Providers
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │   READY
-  🏠 Home           │
+  ⌂ Home            │
                     │ ❯ Cerebras                    ready
-  📋 Plan           │
+  ☰ Plan           │
                     │   Groq                        ready
-❯ 🧩 Providers 2    │
+❯ ⬢ Providers 2     │
                     │   Ollama                      ready
-  📊 Usage          │
+  ▦ Usage           │
                     │
-  ✅ Status         │
+  ✓ Status          │
                     │   FREE
-  🔧 Settings       │
+  ⚙ Settings        │
                     │   Cohere (trial key)          no key
                     │
                     │   Google AI Studio            no key

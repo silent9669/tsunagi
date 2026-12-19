@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                                  Providers
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │ / groq                                     …
-  🏠 Home           │
+  ⌂ Home            │
                     │   READY
-  📋 Plan           │
+  ☰ Plan           │
                     │ ❯ Groq ready
-❯ 🧩 Providers 2    │
+❯ ⬢ Providers 2     │
                     │
-  📊 Usage          │
+  ▦ Usage           │
                     │
-  ✅ Status         │
+  ✓ Status          │
                     │
-  🔧 Settings       │
+  ⚙ Settings        │
                     │
                     │
                     │

@@ -98,7 +98,7 @@ cap $S 01-home
 chk 01-home "Home"
 chk 01-home "PLAN"
 chk 01-home "Open Plan"
-chk 01-home "🏠"
+chk 01-home "⌂"
 nope 01-home "Claude (your subscription)"
 
 # the provider list lives one tab away

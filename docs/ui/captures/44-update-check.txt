@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                                   Settings
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │   APPEARANCE
-  🏠 Home           │
+  ⌂ Home            │
                     │   theme  colour
-  📋 Plan           │
+  ☰ Plan           │
                     │   icon color  accent
-  🧩 Providers 2    │
-                    │   icons  emoji
-  📊 Usage          │
+  ⬢ Providers 2     │
+                    │   icons  solid
+  ▦ Usage           │
                     │   spacing  comfortable
-  ✅ Status         │
+  ✓ Status          │
                     │   animation  on
-❯ 🔧 Settings       │
+❯ ⚙ Settings        │
                     │   boot intro  on
                     │
                     │   ACTIONS
@@ -26,7 +26,7 @@
                     │
                     │   version  dev
                     │
-                    │   config  /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.5NlV60cyb9/.config/tsunagi/config.…
+                    │   config  /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.kdxwDPgqj7/.config/tsunagi/config.…
                     │
                     │
                     │

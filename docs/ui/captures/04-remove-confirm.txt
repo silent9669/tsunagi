@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                           Providers › Groq
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │                   ╭─ Remove keys ──────────────────────────────────────────────╮
-  🏠 Home           │                   │ Remove key for Groq?                                       │
+  ⌂ Home            │                   │ Remove key for Groq?                                       │
                     │                   │                                                            │
-  📋 Plan           │                   │ The provider stays in the list; add a key again to use it. │
+  ☰ Plan           │                   │ The provider stays in the list; add a key again to use it. │
                     │                   │ Its targets also leave the plan.                           │
-❯ 🧩 Providers 2    │                   │                                                            │
+❯ ⬢ Providers 2     │                   │                                                            │
                     │                   │ ────────────────────────────────────────────────────────── │
-  📊 Usage          │                   │ y remove · n keep · esc cancel                             │
+  ▦ Usage           │                   │ y remove · n keep · esc cancel                             │
                     │                   ╰────────────────────────────────────────────────────────────╯
-  ✅ Status         │
+  ✓ Status          │
                     │
-  🔧 Settings       │
+  ⚙ Settings        │
                     │
                     │
                     │

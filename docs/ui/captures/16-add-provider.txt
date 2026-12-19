@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                                       Plan
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │      ╭─ Add target ────────────────────────────────────────────────────────────────────────╮
-  🏠 Home           │      │ › type to filter                                                                    │
+  ⌂ Home            │      │ › type to filter                                                                    │
                     │      │                                                                                     │
-❯ 📋 Plan      edited│      │ ❯ Cerebras  ready                                                                   │
+❯ ☰ Plan      edited│      │ ❯ Cerebras  ready                                                                   │
                     │      │                                                                                     │
-  🧩 Providers 2    │      │   Groq  ready                                                                       │
+  ⬢ Providers 2     │      │   Groq  ready                                                                       │
                     │      │                                                                                     │
-  📊 Usage          │      │   Ollama  ready                                                                     │
+  ▦ Usage           │      │   Ollama  ready                                                                     │
                     │      │ ─────────────────────────────────────────────────────────────────────────────────── │
-  ✅ Status         │      │ ↑↓ move · enter choose · esc back                                                   │
+  ✓ Status          │      │ ↑↓ move · enter choose · esc back                                                   │
                     │      ╰─────────────────────────────────────────────────────────────────────────────────────╯
-  🔧 Settings       │
+  ⚙ Settings        │
                     │
                     │
                     │
