@@ -41,6 +41,26 @@ func (t Tab) Label() string {
 	return "?"
 }
 
+// Icon is the sidebar glyph for the tab. Plain single-cell shapes, so they
+// draw in any UTF-8 terminal and line up with the label column.
+func (t Tab) Icon() string {
+	switch t {
+	case TabHome:
+		return "⌂"
+	case TabPlan:
+		return "☰"
+	case TabProviders:
+		return "◈"
+	case TabUsage:
+		return "▤"
+	case TabWatch:
+		return "◉"
+	case TabStatus:
+		return "✓"
+	}
+	return ""
+}
+
 // Target is one entry of a plan, as the screens show it.
 type Target struct {
 	Name     string // what gets saved and sent as the model

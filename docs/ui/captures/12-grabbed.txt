@@ -1,12 +1,12 @@
 ◆ tsunagi dev                                                                                                       Plan
 
                  CHANNEL  groq/llama-3.3-70b-versatile +1 fallback   moving · j/k to place · space to drop
-  Home
-❯ Plan      2                      1 llama-3.3-70b-versatile  groq      unverified  primary
-  Providers 3    ❯ ▸               2 llama3.1-8b              cerebras  unverified  fallback 1
-  Usage            ACTIONS
-  Watch              + Add target
-  Status             → Start session saves the plan and starts Claude Code
+  ⌂ Home
+❯ ☰ Plan     2      1 llama-3.3-70b-versatile  groq      unverified  primary
+  ◈ Providers 3  ❯ ▸ 2 llama3.1-8b              cerebras  unverified  fallback 1
+  ▤ Usage          ACTIONS
+  ◉ Watch            + Add target
+  ✓ Status
 
 
 

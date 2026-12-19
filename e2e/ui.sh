@@ -84,8 +84,9 @@ tmux new-session -d -s $S -x 120 -y 34 \
 sleep 2
 cap $S 01-home
 chk 01-home "Home"
-chk 01-home "SAVED CHANNEL"
-chk 01-home "Choose a model"
+chk 01-home "PLAN"
+chk 01-home "Open Plan"
+chk 01-home "⌂"
 nope 01-home "Claude (your subscription)"
 
 # the provider list lives one tab away
@@ -94,12 +95,28 @@ cap $S 02-providers
 chk 02-providers "READY"
 chk 02-providers "needs a key"
 
-# enter opens the highlighted provider: its models, accounts and keys
+# / searches the provider list
+key $S / 0.4
+text $S groq 0.6
+cap $S 02b-provider-search
+chk 02b-provider-search "Groq"
+nope 02b-provider-search "Cohere"
+key $S Escape 0.5
+
+# enter opens the highlighted provider: its keys, config and models
 key $S C-m 1.5
 cap $S 03-provider-detail
+chk 03-provider-detail "KEYS"
 chk 03-provider-detail "MODELS"
 chk 03-provider-detail "Add another key"
-key $S 4 0.6
+
+# d asks first, then removes every key the provider holds
+key $S d 0.6
+cap $S 04-remove-confirm
+chk 04-remove-confirm "Remove key for Groq?"
+key $S y 0.8
+cap $S 05-after-remove
+chk 05-after-remove "No key stored."
 key $S q 1.0
 
 # --- session 2: a plan built by hand, reordered by grabbing ------------------
@@ -113,11 +130,13 @@ PH=$(fresh_home "$PLANCFG")
 tmux new-session -d -s $P -x 120 -y 34 "env HOME='$PH' $BASE '$T'; echo APP-EXIT=\$?; sleep 20"
 sleep 2
 # a bare tsunagi opens on Home; the plan is one tab away
+cap $P 09b-home-saved
+chk 09b-home-saved "Start Claude Code"
 key $P 2 0.8
 cap $P 10-plan-saved
 chk 10-plan-saved "primary"
 chk 10-plan-saved "fallback 1"
-chk 10-plan-saved "Start session"
+nope 10-plan-saved "Start session"
 
 key $P Down 1.0
 cap $P 11-cursor-moved
@@ -133,20 +152,33 @@ text $P " " 1.0
 cap $P 14-dropped
 chk 14-dropped "edited"
 
-# The session stays alive after it starts: a session that quits takes its
-# whole tmux window with it, output included. Ask it to leave afterwards.
-tmux send-keys -t $P Down
-sleep 0.5
-tmux send-keys -t $P Down
-sleep 0.5
-tmux send-keys -t $P Down
-sleep 0.5
+# + Add target: pick a provider, then its model, and it joins the plan
+key $P a 0.8
+cap $P 16-add-provider
+chk 16-add-provider "Add target"
+chk 16-add-provider "Cerebras"
+chk 16-add-provider "Groq"
+text $P groq 0.6
+key $P C-m 1.5
+cap $P 17-add-models
+chk 17-add-models "llama-3.3-70b-versatile"
+chk 17-add-models "gpt-oss-120b"
+text $P gpt-oss 0.6
+key $P C-m 0.8
+cap $P 18-plan-added
+chk 18-plan-added "gpt-oss-120b"
+chk 18-plan-added "fallback 2"
+
+# Start belongs to the dashboard: switch to Home (cursor is on Start) and enter
+key $P 1 0.8
+cap $P 19-home-edited
+chk 19-home-edited "Start Claude Code"
 tmux send-keys -t $P Enter
 started=0
 for i in 1 2 3 4 5 6 7 8 9 10; do
   sleep 0.5
   tmux capture-pane -p -J -S -200 -t $P > "$OUT/15-after-start.txt" 2>/dev/null || continue
-    if grep -q "STUB-CLAUDE-OK" "$OUT/15-after-start.txt"; then started=1; break; fi
+  if grep -q "STUB-CLAUDE-OK" "$OUT/15-after-start.txt"; then started=1; break; fi
 done
 [ "$started" = 1 ] || { echo "the plan session did not start"; ok=0; }
 key $P q 1.0
@@ -154,13 +186,14 @@ tmux kill-session -t $P 2>/dev/null || true
 chk 15-after-start "STUB-CLAUDE-OK"
 chk 15-after-start "STUB-MODEL cerebras/auto"
 chk 15-after-start "starting on cerebras/auto"
-# the reorder was saved: cerebras is now the head of the saved combo
-python3 - "$PH/.config/tsunagi/config.json" <<'PY' || { echo "the reordered plan was not saved: $(cat "$PH/.config/tsunagi/config.json")"; ok=0; }
+# the reordered plan with the added target was saved under cerebras/auto
+python3 - "$PH/.config/tsunagi/config.json" <<'SAVECHK' || { echo "the plan was not saved: $(cat "$PH/.config/tsunagi/config.json")"; ok=0; }
 import json,sys
 c=json.load(open(sys.argv[1]))
 t=c["combos"]["cerebras/auto"]["targets"]
-raise SystemExit(0 if t[0].startswith("cerebras/") else 1)
-PY
+ok = len(t)==3 and t[0].startswith("cerebras/") and "gpt-oss-120b" in t[2]
+raise SystemExit(0 if ok else 1)
+SAVECHK
 
 # --- session 3: home -> start -------------------------------------------------
 
@@ -168,16 +201,18 @@ H=tsunagi-e2e-home; SESS="$SESS $H"
 HH=$(fresh_home "$(cat "$PH/.config/tsunagi/config.json")")
 tmux new-session -d -s $H -x 120 -y 34 "env HOME='$HH' $BASE sh -c '\"$T\"; exec sh'"
 sleep 2
-key $H 1 0.6
 cap $H 20-home
-chk 20-home "SAVED CHANNEL"
+chk 20-home "PLAN"
 chk 20-home "Start Claude Code"
-for _ in 1 2 3 4 5; do
-  key $H Down 0.15
+# the cursor starts on Start: one enter launches
+tmux send-keys -t $H Enter
+started=0
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  sleep 0.5
+  tmux capture-pane -p -J -S -200 -t $H > "$OUT/21-home-start.txt" 2>/dev/null || continue
+  if grep -q "STUB-CLAUDE-OK" "$OUT/21-home-start.txt"; then started=1; break; fi
 done
-key $H C-m 2.5
-sleep 1
-tmux capture-pane -p -J -S -200 -t $H > "$OUT/21-home-start.txt" || { echo "the home session is gone"; ok=0; }
+[ "$started" = 1 ] || { echo "the home session did not start"; ok=0; }
 tmux kill-session -t $H 2>/dev/null || true
 chk 21-home-start "STUB-CLAUDE-OK"
 
@@ -189,34 +224,34 @@ KH=$(fresh_home '{"ui":{"anim":false}}')
 tmux new-session -d -s $K -x 120 -y 34 "env HOME='$KH' $BASE '$T'"
 sleep 2
 key $K 3 0.6
-# walk to OpenRouter, which has no key in this session's home
-for _ in 1 2 3 4; do
-  key $K Down 0.3
-done
-cap $K 28-provider-list
-chk 28-provider-list "Providers"
-
-key $K C-m 2.0
+# search, then enter opens the provider's page
+key $K / 0.4
+text $K openrouter 0.6
+cap $K 28-provider-search
+chk 28-provider-search "OpenRouter"
+nope 28-provider-search "Cerebras"
+key $K C-m 1.5
 cap $K 29-provider
 chk 29-provider "OpenRouter"
-# one key, then wait for the screen to answer rather than for a fixed time
-tmux send-keys -t $K "l"
-for i in 1 2 3 4 5 6 7 8; do
-  sleep 0.4
-  tmux capture-pane -p -J -S -4 -t $K | grep -q "enter save and check" && break
-done
+chk 29-provider "MODELS"
+# a opens the key dialog (one-column page: no focus step)
 tmux send-keys -t $K "a"
 for i in 1 2 3 4 5 6 7 8; do
   sleep 0.4
-  tmux capture-pane -p -J -t $K | grep -q "STORE A KEY" && break
+  tmux capture-pane -p -J -t $K | grep -q "Store a key" && break
 done
 cap $K 30-key-form
-chk 30-key-form "STORE A KEY"
+chk 30-key-form "Store a key"
 text $K sk-or-v1-e2e-secret 0.4
 cap $K 31-key-masked
 nope 31-key-masked "sk-or-v1-e2e-secret"
 tmux send-keys -t $K Escape
-sleep 0.4
+sleep 0.6
+cap $K 32-provider-back
+chk 32-provider-back "OpenRouter"
+key $K Escape 0.8
+cap $K 33-provider-list
+chk 33-provider-list "READY\|Providers"
 tmux kill-session -t $K 2>/dev/null || true
 
 # --- session 5: the watch and status tabs render ------------------------------
@@ -251,7 +286,7 @@ for sz in "120 42" "100 30" "80 24" "60 20" "40 12" "30 8"; do
   tmux kill-session -t "$s" 2>/dev/null || true
 done
 
-chk "plan-120x42" "CHANNEL"
+chk "plan-120x42" "Start Claude Code"
 chk "providers-120x42" "READY"
 
 # --- theme captures ----------------------------------------------------------
@@ -272,7 +307,7 @@ tmux new-session -d -s "$s" -x 80 -y 20 "env HOME='$AH' $BASE LANG=C LC_ALL=C '$
 sleep 1.5
 cap "$s" plan-ascii
 tmux kill-session -t "$s" 2>/dev/null || true
-nope plan-ascii '(❯|›)'
+nope plan-ascii '(❯|›|⌂)'
 
 for f in "$OUT"/*.txt; do
   case "$f" in */stty-*) continue ;; esac

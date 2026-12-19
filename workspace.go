@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/silent9669/tsunagi/internal/catalog"
 	"github.com/silent9669/tsunagi/internal/config"
@@ -219,13 +220,14 @@ func (w workspace) Models(name string) []app.Model {
 	states := cachedStates(name)
 	var out []app.Model
 	seen := make(map[string]bool, len(known))
-	for _, m := range known {
-		if seen[m] || !capableModel(name, m, caps[name]) {
+	for _, raw := range known {
+		m := cleanModelText(raw)
+		if m == "" || seen[m] || !capableModel(name, m, caps[name]) {
 			continue
 		}
 		seen[m] = true
 		v := states[m]
-		out = append(out, app.Model{ID: m, Verify: v.State, Note: v.Note})
+		out = append(out, app.Model{ID: m, Verify: v.State, Note: cleanModelText(v.Note)})
 	}
 	// The provider's order is kept as sent: verified rows are marked, not
 	// pulled to the top, so a check never makes the list jump under the
@@ -278,14 +280,32 @@ func chatOnly(provider string, models []string) []string {
 	_, caps := catalogueIndex()
 	var out []string
 	seen := map[string]bool{}
-	for _, m := range models {
-		if seen[m] || !capableModel(provider, m, caps[provider]) {
+	for _, raw := range models {
+		m := cleanModelText(raw)
+		if m == "" || seen[m] || !capableModel(provider, m, caps[provider]) {
 			continue
 		}
 		seen[m] = true
 		out = append(out, m)
 	}
 	return out
+}
+
+// cleanModelText makes a model id or note safe to draw. The provider's own
+// list is untrusted text: a control character there would run in the
+// terminal that draws the row. Escape sequences go whole, then anything
+// unprintable is dropped.
+func cleanModelText(s string) string {
+	s = stripEscapes(s)
+	var b strings.Builder
+	for _, r := range s {
+		if r == '\t' || r == ' ' {
+			b.WriteRune(' ')
+		} else if unicode.IsPrint(r) {
+			b.WriteRune(r)
+		}
+	}
+	return strings.TrimSpace(b.String())
 }
 
 // capableModel is codingCapableModel against an already-parsed catalogue.

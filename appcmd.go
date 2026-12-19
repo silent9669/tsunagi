@@ -40,7 +40,7 @@ func cmdApp(t *ui.Term, forceWizard bool) int {
 		return fail(t, "%v", err)
 	}
 	app.Version = version
-	m, err := app.New(opts, workspace{})
+	m, err := app.New(opts, workspace{noProbe: e2eBuild})
 	if err != nil {
 		return fail(t, "%v", err)
 	}

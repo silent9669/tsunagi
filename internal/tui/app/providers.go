@@ -6,33 +6,34 @@ import (
 	"strings"
 
 	"charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"github.com/silent9669/tsunagi/internal/tui"
 	"github.com/silent9669/tsunagi/internal/tui/shell"
 )
 
-// providersPage is the configuration surface: every provider, its accounts
-// and keys, and what its key can serve right now.
-//
-// It has two regions: the provider list on the left and the selected
-// provider's models on the right, so adding a key, checking a model and
-// choosing one never leaves the page.
+// providersPage lists the providers, and opens one into a full page: its
+// configuration, its keys and the models that key can serve. There is one
+// column, like every other tab: the sidebar carries navigation, the body
+// carries one thing at a time.
 type providersPage struct {
-	app   *App
-	th    tui.Theme
-	l     shell.Layout
-	list  shell.Table
-	det   shell.Table
-	focus int // 0 list, 1 detail
+	app  *App
+	th   tui.Theme
+	l    shell.Layout
+	list shell.Table
+	det  shell.Table
 
-	provider   string
-	remove     *removePrompt
-	form       *keyForm
+	inDetail bool
+	provider string
+
+	in        tui.Input
+	searching bool
+
+	remove *removePrompt
+	form   *keyForm
+
 	models     []Model
 	refreshing bool
-	fetched    bool           // a first fetch for this visit already ran
-	refCh      <-chan []Model // the refresh still answering, if any
+	refCh      <-chan []Model
 	err        string
 	notice     string
 }
@@ -41,15 +42,28 @@ func newProvidersPage(a *App, l shell.Layout) *providersPage {
 	p := &providersPage{app: a, th: a.theme, l: l}
 	p.list = shell.NewTable(a.theme, l.BodyW, l.BodyH)
 	p.det = shell.NewTable(a.theme, l.BodyW, l.BodyH)
+	in := tui.NewInput("type to filter", false, a.theme, a.opts.UTF8)
+	in.SetPrompt("/")
+	p.in = in
 	p.Refresh()
 	return p
 }
 
 func (p *providersPage) Title() string {
-	if p.provider == "" {
-		return "Providers"
+	if p.inDetail && p.provider != "" {
+		return "Providers › " + p.titleOf(p.provider)
 	}
-	return "Providers › " + p.titleOf(p.provider)
+	return "Providers"
+}
+
+// The two-letter icon helpers keep a glyph off a terminal that cannot draw
+// it, and keep buttons readable when colour is off.
+
+func (p *providersPage) icon(glyph, fallback string) string {
+	if p.app.opts.UTF8 {
+		return glyph
+	}
+	return fallback
 }
 
 func (p *providersPage) titleOf(name string) string {
@@ -73,13 +87,21 @@ func (p *providersPage) providerOf(name string) (Provider, bool) {
 	return Provider{}, false
 }
 
-// Refresh rebuilds both regions from the snapshot.
+// Refresh rebuilds both views from the snapshot.
 func (p *providersPage) Refresh() {
 	p.buildList()
 	p.buildDetail()
 }
 
+func (p *providersPage) query() string {
+	if !p.searching {
+		return ""
+	}
+	return strings.TrimSpace(p.in.Value())
+}
+
 func (p *providersPage) buildList() {
+	q := p.query()
 	var nodes []shell.Node
 	groups := []struct{ title, kind string }{
 		{"READY", ""}, {"FREE", "free"}, {"PLANS", "plan"}, {"PAID", "paid"}, {"LOCAL", "local"},
@@ -106,49 +128,57 @@ func (p *providersPage) buildList() {
 					continue
 				}
 			}
-			seen[pr.Name] = true
+			n := len(rows)
 			rows = append(rows, pr)
+			_ = n
+			seen[pr.Name] = true
 		}
-		if len(rows) == 0 {
-			continue
-		}
-		nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: g.title})
+		var items []shell.Node
 		for _, pr := range rows {
 			title := pr.Title
 			if title == "" {
 				title = pr.Name
 			}
-			cells := []shell.Cell{{Text: title}}
-			detail := ""
-			switch {
-			case len(pr.Accounts) > 1:
-				detail = fmt.Sprintf("%d keys", len(pr.Accounts))
-			case pr.Auth != "":
-				detail = "sign-in"
-			case !pr.Ready():
-				detail = "needs a key"
-			case pr.Verified > 0:
-				detail = fmt.Sprintf("%d verified", pr.Verified)
+			detail := rowDetail(pr)
+			if q != "" && tui.RankMatch(q, title+" "+pr.Name+" "+pr.Kind+" "+pr.BaseURL+" "+detail) <= 0 {
+				continue
 			}
-			nodes = append(nodes, shell.Node{Kind: shell.NodeRow, ID: pr.Name, Cells: cells, Detail: detail})
+			items = append(items, shell.Node{Kind: shell.NodeRow, ID: pr.Name, Cells: []shell.Cell{{Text: title}}, Detail: detail})
 		}
+		if len(items) == 0 {
+			continue
+		}
+		nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: g.title})
+		nodes = append(nodes, items...)
 	}
 	if len(nodes) == 0 {
-		nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "none", Detail: "No providers found."})
+		detail := "No providers found."
+		if q != "" {
+			detail = "No provider matches."
+		}
+		nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "none", Detail: detail})
 	}
 	p.list.SetRows(nodes)
-	if p.provider == "" {
-		p.list.Home()
-		if n, ok := p.list.Selected(); ok {
-			p.provider = n.ID
-		}
+}
+
+func rowDetail(pr Provider) string {
+	switch {
+	case len(pr.Accounts) > 1:
+		return fmt.Sprintf("%d keys", len(pr.Accounts))
+	case pr.Auth != "":
+		return "sign-in"
+	case !pr.Ready():
+		return "needs a key"
+	case pr.Verified > 0:
+		return fmt.Sprintf("%d verified", pr.Verified)
 	}
-	if p.provider != "" {
-		p.list.Select(p.provider)
-	}
+	return "ready"
 }
 
 func (p *providersPage) buildDetail() {
+	if !p.inDetail {
+		return
+	}
 	if _, ok := p.providerOf(p.provider); !ok {
 		p.det.SetRows(nil)
 		return
@@ -156,24 +186,21 @@ func (p *providersPage) buildDetail() {
 	p.det.SetRows(p.detailNodes())
 }
 
-// detailNodes builds the detail pane's rows without drawing them.
+// detailNodes is the provider's page: endpoint, keys, models, actions.
 func (p *providersPage) detailNodes() []shell.Node {
-	var nodes []shell.Node
 	pr, ok := p.providerOf(p.provider)
 	if !ok {
 		return nil
 	}
-	header := pr.Title
-	if header == "" {
-		header = pr.Name
-	}
-	nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: header})
-	nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "dialect", Detail: apiLine(pr)})
+	q := p.query()
+	var nodes []shell.Node
 
+	nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "dialect", Detail: apiLine(pr)})
+	nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: "KEYS"})
 	if len(pr.Accounts) == 0 {
 		nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "nokey", Detail: "No key stored."})
 	}
-	for i, a := range pr.Accounts {
+	for _, a := range pr.Accounts {
 		style := shell.ToneDim
 		if a.State == "ready" {
 			style = shell.ToneOK
@@ -187,7 +214,6 @@ func (p *providersPage) detailNodes() []shell.Node {
 			},
 			Detail: a.Detail,
 		})
-		_ = i
 	}
 	if pr.Auth != "" {
 		nodes = append(nodes, shell.Node{
@@ -196,25 +222,45 @@ func (p *providersPage) detailNodes() []shell.Node {
 		})
 	}
 	if pr.Kind != "local" && pr.Auth == "" {
-		label := "+ Add a key"
+		label := p.icon("+ ", "+") + "Add a key"
 		if len(pr.Accounts) > 0 {
-			label = "+ Add another key"
+			label = p.icon("+ ", "+") + "Add another key"
 		}
 		nodes = append(nodes, shell.Node{Kind: shell.NodeAction, ID: "addkey", Cells: []shell.Cell{{Text: label, Tone: shell.ToneAccent}}})
 	}
+	if n := storedKeyCount(pr); n > 0 {
+		word := "key"
+		if n > 1 {
+			word = "keys"
+		}
+		label := p.icon("✕ ", "x ") + fmt.Sprintf("Remove %d %s", n, word)
+		nodes = append(nodes, shell.Node{Kind: shell.NodeAction, ID: "removekeys", Cells: []shell.Cell{{Text: label, Tone: shell.ToneErr}}})
+	}
 
-	// Prefer the answer just received: it is the newest truth the page has,
-	// and the backend may already have moved on. Without a fetch answer, fall
-	// back to what the backend knows.
 	conferred := p.models
 	if len(conferred) == 0 {
 		conferred = p.app.be.Models(pr.Name)
 	}
-	nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: "MODELS"})
-	if len(conferred) == 0 {
-		nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "nomodels", Detail: "No models known. Add a key, then refresh."})
+	head := "MODELS"
+	shown := conferred
+	if q != "" {
+		shown = nil
+		for _, m := range conferred {
+			if tui.RankMatch(q, m.ID+" "+m.Note) > 0 {
+				shown = append(shown, m)
+			}
+		}
 	}
-	for _, m := range conferred {
+	nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: head})
+	switch {
+	case len(conferred) == 0 && p.refreshing:
+		nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "fetching", Detail: "Fetching models…"})
+	case len(conferred) == 0:
+		nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "nomodels", Detail: "No models known. Add a key, then refresh."})
+	case len(shown) == 0:
+		nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "nomatch", Detail: "No model matches."})
+	}
+	for _, m := range shown {
 		label, tone := m.Verify.Label()
 		nodes = append(nodes, shell.Node{
 			Kind: shell.NodeRow, ID: "model:" + pr.Name + "/" + m.ID,
@@ -225,14 +271,26 @@ func (p *providersPage) detailNodes() []shell.Node {
 			Detail: m.Note,
 		})
 	}
-	nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: "ACTIONS"})
-	refresh := "Refresh models"
+
+	refresh := p.icon("↻ ", "~ ") + "Refresh models"
 	if p.refreshing {
-		refresh = "Refreshing…"
+		refresh = p.icon("↻ ", "~ ") + "Refreshing…"
 	}
 	nodes = append(nodes, shell.Node{Kind: shell.NodeAction, ID: "refresh", Cells: []shell.Cell{{Text: refresh}}})
-
 	return nodes
+}
+
+func storedKeyCount(pr Provider) int {
+	n := 0
+	for _, a := range pr.Accounts {
+		switch {
+		case a.Kind == "key":
+			n++
+		case a.Kind == "signin" && a.State == "ready":
+			n++
+		}
+	}
+	return n
 }
 
 func apiLine(pr Provider) string {
@@ -247,77 +305,87 @@ func apiLine(pr Provider) string {
 	return line
 }
 
-func (p *providersPage) Body() string {
-	if p.form != nil {
-		return p.form.View()
+// head is everything drawn above the table: the search field, a notice, or
+// an error. It is what the table's height is measured against.
+func (p *providersPage) head() []string {
+	var out []string
+	if p.searching {
+		out = append(out, p.in.View().Content)
 	}
-	if p.remove != nil {
-		return p.removeLine()
-	}
-	left := p.list.View()
-	right := p.det.View()
-	width := p.l.BodyW
-	if width < 70 || !p.l.Sidebar() {
-		// one column: the detail under the list
-		lines := []string{left, ""}
-		if p.err != "" {
-			lines = append(lines, p.th.Err.Render(p.err), "")
-		}
-		if p.notice != "" {
-			lines = append(lines, p.th.Dim.Render(p.notice), "")
-		}
-		return strings.Join(append(lines, right), "\n")
-	}
-	leftW := providerListW(width, p.list.Nodes)
-	rightW := width - leftW - 2
-	lp := padBlock(left, leftW)
-	rp := padBlock(right, rightW)
-	rows := max(len(lp), len(rp))
-	var b strings.Builder
-	for i := 0; i < rows; i++ {
-		l, r := strings.Repeat(" ", leftW), ""
-		if i < len(lp) {
-			l = lp[i]
-		}
-		if i < len(rp) {
-			r = rp[i]
-		}
-		b.WriteString(l + "  " + r)
-		if i < rows-1 {
-			b.WriteString("\n")
-		}
-	}
-	out := b.String()
 	if p.err != "" {
-		out = p.th.Err.Render(p.err) + "\n\n" + out
+		out = append(out, p.th.Err.Render(p.err))
+	}
+	if p.notice != "" {
+		out = append(out, p.th.Dim.Render(p.notice))
+	}
+	if len(out) > 0 {
+		out = append(out, "")
 	}
 	return out
 }
 
-func (p *providersPage) Hints() []shell.Hint {
+func (p *providersPage) tbl() *shell.Table {
+	if p.inDetail {
+		return &p.det
+	}
+	return &p.list
+}
+
+func (p *providersPage) resize() {
+	w := min(p.l.BodyW, 100)
+	h := max(p.l.BodyH-len(p.head()), 1)
+	p.list.Width, p.list.Height = w, h
+	p.det.Width, p.det.Height = w, h
+	nm, _ := p.in.Update(tea.WindowSizeMsg{Width: max(w-2, 8), Height: 1})
+	p.in = nm.(tui.Input)
+}
+
+func (p *providersPage) Body() string {
 	if p.form != nil {
-		return p.form.Hints()
+		return p.formView()
 	}
 	if p.remove != nil {
-		return []shell.Hint{shell.H("y", "remove"), shell.H("n", "keep")}
+		return p.removeView()
 	}
-	if p.focus == 1 {
-		return []shell.Hint{shell.H("j/k", "move"), shell.H("enter", "choose"), shell.H("a", "add key"), shell.H("d", "remove"), shell.H("r", "refresh"), shell.H("h", "back")}
+	lines := p.head()
+	lines = append(lines, p.tbl().View())
+	return strings.Join(lines, "\n")
+}
+
+func (p *providersPage) Hints() []shell.Hint {
+	if p.form != nil {
+		return []shell.Hint{shell.H("enter", "save and check"), shell.H("esc", "cancel")}
 	}
-	return []shell.Hint{shell.H("j/k", "move"), shell.H("enter", "open"), shell.H("q", "quit")}
+	if p.remove != nil {
+		return []shell.Hint{shell.H("y", "remove"), shell.H("n", "keep"), shell.H("esc", "cancel")}
+	}
+	if p.searching {
+		return []shell.Hint{shell.H("type", "filter"), shell.H("↑↓", "move"), shell.H("enter", "open"), shell.H("esc", "clear")}
+	}
+	if p.inDetail {
+		return []shell.Hint{
+			shell.H("j/k", "move"), shell.H("enter", "choose"), shell.H("a", "add key"),
+			shell.H("d", "remove keys"), shell.H("r", "refresh"), shell.H("esc", "back"),
+		}
+	}
+	return []shell.Hint{shell.H("j/k", "move"), shell.H("/", "search"), shell.H("enter", "open")}
 }
 
 func (p *providersPage) Init() tea.Cmd { return nil }
 
-// Typing reports that the key form owns the keyboard, so tab numbers and the
-// tab key go into the field instead of switching pages.
-func (p *providersPage) Typing() bool { return p.form != nil || p.remove != nil }
+// Typing reports that a field owns the keyboard, so tab keys and digits go
+// into it instead of switching pages.
+func (p *providersPage) Typing() bool { return p.searching || p.form != nil || p.remove != nil }
 
-func (p *providersPage) FocusNext(d int) {
-	p.focus = (p.focus + d + 2) % 2
-}
+func (p *providersPage) FocusNext(int) {}
 
 func (p *providersPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch v := msg.(type) {
+	case shell.Sized:
+		p.l = p.l.WithBody(v.W, v.H)
+		p.resize()
+		return p, nil
+	}
 	if p.form != nil {
 		return p.updateForm(msg)
 	}
@@ -328,15 +396,8 @@ func (p *providersPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return p, nil
 	}
 	switch v := msg.(type) {
-	case shell.Sized:
-		p.l = p.l.WithBody(v.W, v.H)
-		p.resize()
 	case modelsMsg:
-		if v.provider == p.provider {
-			p.models = v.models
-			p.refreshing = false
-		}
-		p.Refresh()
+		p.applyModels(v)
 	case tea.KeyPressMsg:
 		return p.key(v)
 	case tea.MouseClickMsg:
@@ -345,143 +406,240 @@ func (p *providersPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return p, nil
 }
 
-func (p *providersPage) resize() {
-	h := max(p.l.BodyH, 1)
-	leftW := providerListW(p.l.BodyW, p.list.Nodes)
-	p.list.Width, p.list.Height = min(leftW, 100), h
-	p.det.Width, p.det.Height = min(p.l.BodyW-leftW-2, 100), h
-}
-
-// providerListW sizes the provider column to its own content: wide enough
-// that no name or note is cut, and never more than a third of the body. The
-// fixed 38 the first version used starved the detail column on wide
-// terminals, which is what cut the model list to an ellipsis.
-func providerListW(bodyW int, nodes []shell.Node) int {
-	want := 0
-	for _, n := range nodes {
-		if n.Kind == shell.NodeHead || n.Kind == shell.NodeNote {
-			continue
-		}
-		cols := 0
-		for _, c := range n.Cells {
-			cols += lipgloss.Width(c.Text) + 2
-		}
-		cols += lipgloss.Width(n.Detail) + 4 // the cursor column
-		want = max(want, cols)
-	}
-	left := max(min(want, bodyW*2/5), 20)
-	left = min(left, max(bodyW-32, 12))
-	return left
-}
-
 func (p *providersPage) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	t := &p.list
-	if p.focus == 1 {
-		t = &p.det
+	if k.Mod&tea.ModCtrl != 0 && k.Code == 'c' {
+		return p, tea.Quit
+	}
+	if p.searching {
+		return p.searchKey(k)
 	}
 	switch {
 	case isRune(k, 'j') || k.Code == tea.KeyDown:
-		t.Move(1)
-		if p.focus == 0 {
-			return p, p.selectProvider()
-		}
+		p.tbl().Move(1)
 	case isRune(k, 'k') || k.Code == tea.KeyUp:
-		t.Move(-1)
-		if p.focus == 0 {
-			return p, p.selectProvider()
-		}
+		p.tbl().Move(-1)
 	case isRune(k, 'g'):
-		t.Home()
+		p.tbl().Home()
 	case isRune(k, 'G'):
-		t.End()
+		p.tbl().End()
+	case k.Code == tea.KeyPgDown || (k.Mod&tea.ModCtrl != 0 && k.Code == 'f'):
+		p.tbl().Page(1)
+	case k.Code == tea.KeyPgUp || (k.Mod&tea.ModCtrl != 0 && k.Code == 'b'):
+		p.tbl().Page(-1)
+	case k.Mod&tea.ModCtrl != 0 && k.Code == 'd':
+		p.tbl().HalfPage(1)
+	case k.Mod&tea.ModCtrl != 0 && k.Code == 'u':
+		p.tbl().HalfPage(-1)
+	case isRune(k, '/') || isRune(k, 'i'):
+		p.startSearch()
 	case k.Code == tea.KeyEscape:
-		if p.focus == 1 {
-			p.focus = 0
+		if p.inDetail {
+			return p, p.back()
+		}
+	case isRune(k, 'h') || k.Code == tea.KeyLeft:
+		if p.inDetail {
+			return p, p.back()
 		}
 	case isSubmit(k):
-		if p.focus == 0 {
-			if n, ok := p.list.Selected(); ok {
-				p.provider = n.ID
-				p.models = nil
-				p.focus = 1
-				p.buildDetail()
-				return p, p.startRefresh()
-			}
-			return p, nil
+		return p, p.chooseCurrent()
+	case isRune(k, 'l') || k.Code == tea.KeyRight:
+		if !p.inDetail {
+			return p, p.openProvider()
 		}
-		if n, ok := p.det.Selected(); ok {
-			return p.chooseDetail(n)
-		}
-	case isRune(k, 'l') || isRune(k, 'h') || k.Code == tea.KeyTab || k.Code == tea.KeyRight || k.Code == tea.KeyLeft:
-		// After enter, so returning a key covers both: enter opens the
-		// provider and j/k walk its keys, while l and tab move the focus.
-		p.FocusNext(1)
-	case isRune(k, 'a'):
-		// Adding a key only ever means "for the provider showing", so the key
-		// works from either region; the detail pane's cursor is a list of keys
-		// and models, not a menu of providers.
-		return p.openKeyForm()
-	case isRune(k, 'r'):
-		// Works from either region: refresh always means the provider shown.
-		return p, p.startRefresh()
-	case isRune(k, 'd') || isRune(k, 'x'):
-		// Removing a provider removes every key it holds, so it asks first.
-		if p.form == nil && p.remove != nil {
-			return p, p.confirmRemove()
-		}
-		if _, ok := p.det.Selected(); ok && p.focus == 1 {
-			p.remove = &removePrompt{provider: p.provider, accounts: p.accountCount(), title: p.titleOf(p.provider)}
-			return p, nil
+	}
+	if p.inDetail {
+		switch {
+		case isRune(k, 'a') || isRune(k, 'A'):
+			return p, p.openKeyForm()
+		case isRune(k, 'd') || isRune(k, 'x'):
+			return p, p.askRemove()
+		case isRune(k, 'r'):
+			return p, p.startRefresh()
 		}
 	}
 	return p, nil
 }
 
-func (p *providersPage) selectProvider() tea.Cmd {
-	if n, ok := p.list.Selected(); ok && n.ID != p.provider {
-		p.provider = n.ID
-		p.models = nil
+// chooseCurrent is Enter: it opens a provider from the list, or picks the
+// highlighted row of a provider page.
+func (p *providersPage) chooseCurrent() tea.Cmd {
+	if !p.inDetail {
+		return p.openProvider()
+	}
+	n, ok := p.det.Selected()
+	if !ok {
+		return nil
+	}
+	return p.chooseDetail(n)
+}
+
+func (p *providersPage) searchKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if k.Mod&tea.ModCtrl != 0 && k.Code == 'c' {
+		return p, tea.Quit
+	}
+	switch {
+	case k.Code == tea.KeyEscape:
+		p.stopSearch()
+		return p, nil
+	case k.Code == tea.KeyUp:
+		p.tbl().Move(-1)
+		return p, nil
+	case k.Code == tea.KeyDown:
+		p.tbl().Move(1)
+		return p, nil
+	case isSubmit(k):
+		return p, p.chooseCurrent()
+	}
+	before := p.in.Value()
+	nm, cmd := p.in.Update(k)
+	p.in = nm.(tui.Input)
+	if p.in.Value() != before {
+		p.rebuildActive()
+	}
+	return p, cmd
+}
+
+func (p *providersPage) startSearch() {
+	p.searching = true
+	p.in.SetValue("")
+	p.in.SetPrompt("/")
+	p.rebuildActive()
+	p.resize()
+}
+
+func (p *providersPage) stopSearch() {
+	p.searching = false
+	p.in.SetValue("")
+	p.rebuildActive()
+	p.resize()
+}
+
+func (p *providersPage) rebuildActive() {
+	if p.inDetail {
 		p.buildDetail()
+	} else {
+		p.buildList()
+	}
+}
+
+// openProvider opens the highlighted provider's page and fetches its models.
+func (p *providersPage) openProvider() tea.Cmd {
+	n, ok := p.list.Selected()
+	if !ok {
+		return nil
+	}
+	p.inDetail = true
+	p.provider = n.ID
+	p.models = nil
+	p.err, p.notice = "", ""
+	p.searching = false
+	p.in.SetValue("")
+	p.buildDetail()
+	p.resize()
+	return p.startRefresh()
+}
+
+// back returns to the provider list.
+func (p *providersPage) back() tea.Cmd {
+	p.inDetail = false
+	p.provider = ""
+	p.models = nil
+	p.refreshing = false
+	p.refCh = nil
+	p.err, p.notice = "", ""
+	p.searching = false
+	p.in.SetValue("")
+	p.buildList()
+	p.resize()
+	return nil
+}
+
+func (p *providersPage) chooseDetail(n shell.Node) tea.Cmd {
+	switch n.ID {
+	case "addkey":
+		return p.openKeyForm()
+	case "removekeys":
+		return p.askRemove()
+	case "refresh":
+		return p.startRefresh()
 	}
 	return nil
 }
 
-func (p *providersPage) chooseDetail(n shell.Node) (tea.Model, tea.Cmd) {
-	switch n.ID {
-	case "addkey":
-		return p.openKeyForm()
-	case "refresh":
-		return p, p.startRefresh()
-	}
-	return p, nil
-}
-
-func (p *providersPage) openKeyForm() (tea.Model, tea.Cmd) {
+func (p *providersPage) openKeyForm() tea.Cmd {
 	pr, ok := p.providerOf(p.provider)
 	if !ok {
-		return p, nil
+		return nil
 	}
 	if pr.Auth != "" {
 		p.err = "this provider signs in; run: tsunagi login " + pr.Name
-		return p, nil
+		return nil
 	}
-	account := ""
-	if len(pr.Accounts) > 0 {
-		account = p.app.be.NextAccount(pr.Name)
+	p.form = newKeyForm(p.th, p.titleOf(pr.Name), storedKeyCount(pr) > 0, p.app.opts.UTF8)
+	p.resize()
+	return nil
+}
+
+// askRemove always asks before deleting: every key of the provider goes.
+func (p *providersPage) askRemove() tea.Cmd {
+	if p.provider == "" || storedKeyCount(p.accountsOf()) == 0 {
+		p.err = "this provider has no key to remove"
+		return nil
 	}
-	p.form = newKeyForm(p.th, p.titleOf(pr.Name), account != "", p.l.BodyW)
-	return p, nil
+	pr := p.accountsOf()
+	p.remove = &removePrompt{provider: p.provider, accounts: storedKeyCount(pr), title: p.titleOf(p.provider)}
+	p.resize()
+	return nil
+}
+
+// accountsOf is the provider shown, for the removal prompt and the key form.
+func (p *providersPage) accountsOf() Provider {
+	pr, _ := p.providerOf(p.provider)
+	return pr
+}
+
+func (p *providersPage) formView() string {
+	f := p.form
+	w := dialogWidth(p.l.BodyW)
+	lines := []string{
+		p.th.Text.Render(f.title), "",
+		f.in.View().Content, "",
+		p.th.Dim.Render("Stored in the macOS keychain, then checked for tool calls."),
+	}
+	if f.err != "" {
+		lines = append(lines, "", p.th.Err.Render(f.err))
+	}
+	return strings.Join(shell.Center(shell.Dialog(p.th, w, p.app.opts.UTF8, "Store a key", lines), p.l.BodyW), "\n")
+}
+
+func (p *providersPage) removeView() string {
+	r := p.remove
+	word := "key"
+	if r.accounts > 1 {
+		word = fmt.Sprintf("%d keys", r.accounts)
+	}
+	lines := []string{
+		p.th.Err.Render("Remove " + word + " for " + r.title + "?"), "",
+		p.th.Dim.Render("The provider stays in the list; add a key again to use it."), "",
+		p.th.Accent.Render("y") + p.th.Dim.Render(" remove") + "   " +
+			p.th.Accent.Render("n") + p.th.Dim.Render(" keep"),
+	}
+	return strings.Join(shell.Center(shell.Dialog(p.th, dialogWidth(p.l.BodyW), p.app.opts.UTF8, "Remove keys", lines), p.l.BodyW), "\n")
 }
 
 func (p *providersPage) updateForm(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case shell.Sized:
 		p.l = p.l.WithBody(v.W, v.H)
-		p.form.Resize(min(v.W, 100))
+		p.resize()
 		return p, nil
 	case tea.KeyPressMsg:
+		if v.Mod&tea.ModCtrl != 0 && v.Code == 'c' {
+			return p, tea.Quit
+		}
 		if v.Code == tea.KeyEscape {
 			p.form = nil
+			p.resize()
 			return p, nil
 		}
 		if isSubmit(v) {
@@ -493,10 +651,11 @@ func (p *providersPage) updateForm(msg tea.Msg) (tea.Model, tea.Cmd) {
 			pr, ok := p.providerOf(p.provider)
 			if !ok {
 				p.form = nil
+				p.resize()
 				return p, nil
 			}
 			account := ""
-			if len(pr.Accounts) > 0 {
+			if storedKeyCount(pr) > 0 {
 				account = p.app.be.NextAccount(pr.Name)
 			}
 			if err := p.app.be.SaveKey(pr.Name, account, key); err != nil {
@@ -505,14 +664,13 @@ func (p *providersPage) updateForm(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			p.form = nil
 			p.app.refresh()
-			p.Refresh()
 			p.notice = "key stored; checking what it can serve"
+			p.buildDetail()
+			p.resize()
 			return p, p.startRefresh()
 		}
 		p.form.Update(v)
 		return p, nil
-	case modelsMsg:
-		return p.Update(msg)
 	}
 	return p, nil
 }
@@ -526,20 +684,23 @@ func (p *providersPage) startRefresh() tea.Cmd {
 	}
 	ch := p.app.be.Refresh(context.Background(), p.provider)
 	if ch == nil {
-		p.notice = "this provider cannot be checked here"
+		if pr, ok := p.providerOf(p.provider); ok && storedKeyCount(pr) == 0 && pr.Kind != "local" {
+			p.notice = "no key stored; add one to check its models"
+		} else {
+			p.notice = "this provider cannot be checked here"
+		}
+		p.buildDetail()
 		return nil
 	}
+	p.notice = ""
 	p.refreshing = true
 	p.refCh = ch
 	p.buildDetail()
 	return waitModels(context.Background(), ch, p.provider)
 }
 
-// takeRefresh hands back the channel a running refresh is still reading, so
-// the app can ask for its next answer.
 func (p *providersPage) takeRefresh() <-chan []Model { return p.refCh }
 
-// endRefresh marks a refresh finished when its channel closes.
 func (p *providersPage) endRefresh(provider string) {
 	if provider != p.provider {
 		return
@@ -549,9 +710,9 @@ func (p *providersPage) endRefresh(provider string) {
 	p.buildDetail()
 }
 
-// applyModels takes a refresh answer and redraws. Storing the list without
-// rebuilding the detail pane is what left the window on "Refreshing..." with
-// the models already in hand.
+// applyModels takes a streamed answer and redraws. Storing the list without
+// rebuilding the page is what left the window on "Refreshing..." with the
+// models already in hand.
 func (p *providersPage) applyModels(v modelsMsg) {
 	if v.provider != p.provider {
 		return
@@ -560,54 +721,14 @@ func (p *providersPage) applyModels(v modelsMsg) {
 	if len(p.models) == 0 {
 		p.models = v.models
 	}
-	p.det.SetRows(p.detailNodes())
+	p.buildDetail()
 }
 
-// accountCount is how many keys the provider holds, for the prompt's words.
-func (p *providersPage) accountCount() int {
-	pr, ok := p.providerOf(p.provider)
-	if !ok {
-		return 0
-	}
-	return len(pr.Accounts)
-}
-
-// removePrompt asks before a provider's keys go. It is a row, not a screen:
-// y confirms, anything else cancels.
-type removePrompt struct {
-	provider string
-	accounts int
-	title    string
-}
-
-func (p *providersPage) confirmRemove() tea.Cmd { return nil }
-
-// removeLine is the question, drawn under the page title.
-func (p *providersPage) removeLine() string {
-	keys := "key"
-	if p.remove.accounts > 1 {
-		keys = fmt.Sprintf("%d keys", p.remove.accounts)
-	}
-	who := p.remove.title
-	if who == "" {
-		who = p.remove.provider
-	}
-	return strings.Join([]string{
-		p.th.Err.Render("Remove " + who + "?"),
-		"",
-		p.th.Text.Render("This deletes " + keys + " for " + who + " from the keychain."),
-		p.th.Dim.Render("The provider stays in the list; add a key again to use it."),
-		"",
-		p.th.Accent.Render("y") + p.th.Dim.Render(" remove") + "   " +
-			p.th.Accent.Render("n") + p.th.Dim.Render(" keep"),
-	}, "\n")
-}
-
-// answerRemove carries out or cancels a pending removal.
 func (p *providersPage) answerRemove(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	pending := p.remove
 	p.remove = nil
 	if !isRune(k, 'y') && !isRune(k, 'Y') {
+		p.resize()
 		return p, nil
 	}
 	if pending == nil {
@@ -615,13 +736,16 @@ func (p *providersPage) answerRemove(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	if err := p.app.be.RemoveKeys(pending.provider); err != nil {
 		p.err = err.Error()
+		p.resize()
 		return p, nil
 	}
 	p.err = ""
-	p.notice = pending.provider + " removed"
+	p.notice = pending.provider + " keys removed"
 	p.models = nil
 	p.app.refresh()
-	p.Refresh()
+	p.buildList()
+	p.buildDetail()
+	p.resize()
 	return p, nil
 }
 
@@ -632,17 +756,19 @@ type keyForm struct {
 	title   string
 	another bool
 	err     string
-	width   int
 }
 
-func newKeyForm(th tui.Theme, provider string, another bool, width int) *keyForm {
+func newKeyForm(th tui.Theme, provider string, another bool, utf8 bool) *keyForm {
 	placeholder := "Paste the " + provider + " key"
 	if another {
 		placeholder = "Paste another " + provider + " key"
 	}
-	in := tui.NewInput(placeholder, true, th, true)
-	in.SetPrompt("key › ")
-	return &keyForm{in: in, th: th, title: provider, another: another, width: width}
+	in := tui.NewInput(placeholder, true, th, utf8)
+	in.SetPrompt("key ›")
+	if !utf8 {
+		in.SetPrompt("key >")
+	}
+	return &keyForm{in: in, th: th, title: provider, another: another}
 }
 
 func (f *keyForm) Value() string { return f.in.Value() }
@@ -652,33 +778,12 @@ func (f *keyForm) Update(k tea.KeyPressMsg) {
 	f.in = nm.(tui.Input)
 }
 
-func (f *keyForm) Resize(w int) { f.width = w }
-
-func (f *keyForm) Hints() []shell.Hint {
-	return []shell.Hint{shell.H("enter", "save and check"), shell.H("esc", "cancel")}
-}
-
-func (f *keyForm) View() string {
-	lines := []string{
-		f.th.Dim.Render("STORE A KEY"), "",
-		f.th.Text.Render(f.title), "",
-		f.in.View().Content, "",
-		f.th.Dim.Render("It goes to the macOS keychain. tsunagi then checks which of this key's models can serve tool calls."),
-	}
-	if f.err != "" {
-		lines = append(lines, "", f.th.Err.Render(f.err))
-	}
-	return strings.Join(lines, "\n")
-}
-
-// padBlock splits a block into lines and pads to at least w columns, so two
-// blocks can be printed side by side.
-func padBlock(s string, w int) []string {
-	var out []string
-	for _, l := range strings.Split(s, "\n") {
-		out = append(out, shell.PadRight(l, w))
-	}
-	return out
+// removePrompt asks before a provider's keys go: y confirms, anything else
+// cancels.
+type removePrompt struct {
+	provider string
+	accounts int
+	title    string
 }
 
 func (p *providersPage) View() tea.View { return tea.NewView(p.Body()) }

@@ -65,7 +65,15 @@ func New(o tui.Options, be Backend) (*App, error) {
 	a.refresh()
 	a.tab = a.startTab()
 	a.buildPage(a.tab)
+	a.onShow()
 	return a, nil
+}
+
+// onShow lets the visible page pick its default cursor when it appears.
+func (a *App) onShow() {
+	if s, ok := a.page().(interface{ onShow() }); ok {
+		s.onShow()
+	}
 }
 
 // startTab always lands on Home. A first run sees the one row that opens the
@@ -143,6 +151,7 @@ func (a *App) setTabCmd(t Tab) tea.Cmd {
 	a.tab = t
 	a.buildPage(t)
 	a.page().Refresh()
+	a.onShow()
 	return nil
 }
 
@@ -181,6 +190,9 @@ func (a *App) tabs() []shell.Tab {
 	out := make([]shell.Tab, 0, len(TabList))
 	for _, t := range TabList {
 		tb := shell.Tab{Key: t.Label(), Label: t.Label()}
+		if a.opts.UTF8 {
+			tb.Icon = t.Icon()
+		}
 		switch t {
 		case TabPlan:
 			if a.planDirty {
@@ -278,18 +290,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, a.setTabCmd(v.tab)
 	case startMsg:
 		return a.start()
-	case planSavedMsg:
-		a.planDirty = false
-		a.notice = "saved"
-		a.refresh()
-		a.rebuild(TabPlan, TabProviders, TabHome)
-		return a, nil
-	case errMsg:
-		a.err = v.err.Error()
-		return a, nil
-	case noticeMsg:
-		a.notice = v.text
-		return a, nil
 	case catalogMsg:
 		// New provider and model data is on disk: rebuild the pages that
 		// read it, so the model lists fill in without a restart.
@@ -304,8 +304,15 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			p.applyModels(v)
 		}
 		// Keep reading: the provider's list lands first, then one answer per
-		// probe, so the window fills in while the checks run.
+		// probe, so the window fills in while the checks run. Either page can
+		// own the stream: Providers when its detail is open, Plan when the
+		// add-target dialog is fetching a provider.
 		if p, ok := a.pages[TabProviders].(*providersPage); ok {
+			if ch := p.takeRefresh(); ch != nil {
+				return a, nextModels(context.Background(), ch, v.provider)
+			}
+		}
+		if p, ok := a.pages[TabPlan].(*planPage); ok {
 			if ch := p.takeRefresh(); ch != nil {
 				return a, nextModels(context.Background(), ch, v.provider)
 			}
@@ -313,6 +320,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 	case modelsDoneMsg:
 		if p, ok := a.pages[TabProviders].(*providersPage); ok {
+			p.endRefresh(v.provider)
+		}
+		if p, ok := a.pages[TabPlan].(*planPage); ok {
 			p.endRefresh(v.provider)
 		}
 		return a, nil
@@ -410,9 +420,6 @@ func (a *App) rebuild(tabs ...Tab) {
 // Messages pages send to the app.
 type tabMsg struct{ tab Tab }
 type startMsg struct{}
-type planSavedMsg struct{}
-type errMsg struct{ err error }
-type noticeMsg struct{ text string }
 type modelsMsg struct {
 	provider string
 	models   []Model

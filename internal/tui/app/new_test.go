@@ -213,10 +213,11 @@ func TestReorderMovesTheRowYouAreCarrying(t *testing.T) {
 func TestStartSavesThePlanAndAsksToLaunch(t *testing.T) {
 	be := saved()
 	m := newTestApp(t, be)
-	m.setTab(TabPlan)
-	p := m.page().(*planPage)
-	p.table.Select("start")
-	_, cmd := p.Update(enter())
+	// Home is the only place a session starts, and its cursor is on Start.
+	if m.tab != TabHome {
+		t.Fatalf("tab = %v, want home", m.tab)
+	}
+	_, cmd := m.Update(enter())
 	if cmd == nil {
 		t.Fatal("enter on start produced no message")
 	}
@@ -249,32 +250,43 @@ func TestStartRefusesAnEmptyPlan(t *testing.T) {
 	}
 }
 
-func TestRemoveCannotDropThePrimary(t *testing.T) {
-	m := newTestApp(t, saved())
+// TestPlanCanBeEmptied is the rule: any target can go, primary included, and
+// Start simply has nothing to run until one comes back.
+func TestPlanCanBeEmptied(t *testing.T) {
+	be := saved()
+	m := newTestApp(t, be)
 	m.setTab(TabPlan)
 	p := m.page().(*planPage)
 	p.table.Select("mistral/mistral-large-latest")
 	m = key(t, m, press("d"))
-	if len(m.planTargets) != 2 {
-		t.Fatalf("the primary was removed: %v", m.planTargets)
-	}
-	if p.err == "" {
-		t.Error("removing the primary gave no explanation")
+	if len(m.planTargets) != 1 || m.planTargets[0] != "tokenharbor/deepseek-v4" {
+		t.Fatalf("after removing the primary: %v", m.planTargets)
 	}
 	p.table.Select("tokenharbor/deepseek-v4")
 	m = key(t, m, press("d"))
-	if len(m.planTargets) != 1 {
-		t.Fatalf("the fallback was kept: %v", m.planTargets)
+	if len(m.planTargets) != 0 {
+		t.Fatalf("plan = %v, want empty", m.planTargets)
+	}
+	// Home has no Start row to press; it offers the plan instead.
+	m.setTab(TabHome)
+	home := m.page().(*homePage)
+	if _, ok := home.table.Selected(); ok {
+		if n, _ := home.table.Selected(); n.ID == "start" {
+			t.Fatal("Home still offers Start on an empty plan")
+		}
+	}
+	if got := m.page().Body(); !strings.Contains(got, "Open Plan") {
+		t.Errorf("empty Home does not point at the plan:\n%s", got)
 	}
 }
 
-func TestProviderPaneAddsAKeyAndRefreshes(t *testing.T) {
+func TestProviderAddsAKeyAndRefreshes(t *testing.T) {
 	be := saved()
 	m := newTestApp(t, be)
 	m.setTab(TabProviders)
-	m = key(t, m, press("l")) // into the detail pane
-	if m.page().(*providersPage).focus != 1 {
-		t.Fatal("l did not move focus into the detail pane")
+	m = key(t, m, enter()) // opens the provider's page
+	if !m.page().(*providersPage).inDetail {
+		t.Fatal("enter did not open the provider page")
 	}
 	m = key(t, m, press("a"))
 	if m.page().(*providersPage).form == nil {
@@ -295,12 +307,12 @@ func TestProviderPaneAddsAKeyAndRefreshes(t *testing.T) {
 	}
 }
 
-func TestProviderPaneReportsABadKey(t *testing.T) {
+func TestProviderReportsABadKey(t *testing.T) {
 	be := saved()
 	be.keyErr = errors.New("this key looks like openai, not mistral")
 	m := newTestApp(t, be)
 	m.setTab(TabProviders)
-	m = key(t, m, press("l"))
+	m = key(t, m, enter())
 	m = key(t, m, press("a"))
 	m = key(t, m, press("x"))
 	m = key(t, m, enter())
@@ -369,9 +381,6 @@ func TestEnterArrivesAsCodeOrText(t *testing.T) {
 		}
 		be := saved()
 		m := newTestApp(t, be)
-		m.setTab(TabPlan)
-		p := m.page().(*planPage)
-		p.table.Select("start")
 		nm, cmd := m.Update(k)
 		if cmd == nil {
 			t.Fatalf("%s: enter on start produced no command", name)
@@ -443,9 +452,9 @@ func TestDroppingDoesNotEatTheNextKey(t *testing.T) {
 	}
 }
 
-// TestEnterStartsEvenMidCarry covers the gesture that left a session running
-// tsunagi instead of Claude Code: grab a row, press enter, expect a launch.
-func TestEnterStartsEvenMidCarry(t *testing.T) {
+// TestPlanNeverStarts: start belongs to the dashboard, so enter in Plan must
+// not launch a session, mid-carry or not.
+func TestPlanNeverStarts(t *testing.T) {
 	be := saved()
 	m := newTestApp(t, be)
 	m.setTab(TabPlan)
@@ -455,13 +464,17 @@ func TestEnterStartsEvenMidCarry(t *testing.T) {
 	if !p.table.Carried() {
 		t.Fatal("nothing was carried")
 	}
-	nm, cmd := m.Update(enter())
-	if cmd == nil {
-		t.Fatal("enter mid-carry produced no command")
-	}
-	nm, _ = nm.(*App).Update(cmd())
-	if nm.(*App).Action() != Start {
-		t.Error("enter mid-carry did not start the session")
+	for _, k := range []tea.KeyPressMsg{enter(), press(" ")} {
+		nm, cmd := m.Update(k)
+		m = nm.(*App)
+		if m.Action() == Start {
+			t.Fatal("the plan tab started a session")
+		}
+		if cmd != nil {
+			if _, ok := cmd().(startMsg); ok {
+				t.Fatal("the plan tab asked to start a session")
+			}
+		}
 	}
 }
 
@@ -484,35 +497,34 @@ func TestQQuitsFromEveryPage(t *testing.T) {
 	}
 }
 
-// TestProviderEnterOpensAndLetterLFocuses is the flow the e2e kept failing:
-// enter opens the highlighted provider, then l must move the focus into its
-// detail pane, and a must open the key form for it.
-func TestProviderEnterOpensAndLetterLFocuses(t *testing.T) {
+// TestProviderEnterOpensAndFetches is the flow the user asked for: enter on
+// a provider opens its page and starts fetching its models without another
+// key.
+func TestProviderEnterOpensAndFetches(t *testing.T) {
 	be := saved()
+	be.models = nil
+	be.refresh = map[string][]Model{"tokenharbor": {{ID: "deepseek-v4", Verify: Verified}}}
 	m := newTestApp(t, be)
 	m.setTab(TabProviders)
 	p := m.page().(*providersPage)
-	target := p.list.Nodes[len(p.list.Nodes)-1].ID
-	for _, n := range p.list.Nodes {
-		if n.ID == "tokenharbor" {
-			target = "tokenharbor"
-		}
+	p.list.Select("tokenharbor")
+	nm, cmd := m.Update(enter())
+	m = nm.(*App)
+	p = m.page().(*providersPage)
+	if !p.inDetail || p.provider != "tokenharbor" {
+		t.Fatalf("enter: inDetail=%v provider=%q, want the tokenharbor page", p.inDetail, p.provider)
 	}
-	p.list.Select(target)
-	nm, _ := m.Update(enter())
-	m = nm.(*App)
-	p = m.page().(*providersPage)
-	if p.provider != target || p.focus != 1 {
-		t.Fatalf("enter: provider=%q focus=%d, want %q and focus 1", p.provider, p.focus, target)
+	if cmd == nil || !p.refreshing {
+		t.Fatal("opening the provider did not start a fetch")
 	}
-	nm, _ = m.Update(press("l"))
+	if msg := cmd(); msg == nil {
+		t.Fatal("the fetch command produced no message")
+	}
+	// escape goes back to the list, not out of the app
+	nm, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
 	m = nm.(*App)
-	p = m.page().(*providersPage)
-	nm, _ = m.Update(press("a"))
-	m = nm.(*App)
-	p = m.page().(*providersPage)
-	if p.form == nil {
-		t.Fatalf("a did not open a key form (provider=%q focus=%d)", p.provider, p.focus)
+	if p := m.page().(*providersPage); p.inDetail {
+		t.Error("escape did not return to the provider list")
 	}
 }
 
@@ -549,21 +561,21 @@ func TestCatalogueRefreshRebuildsPages(t *testing.T) {
 	}
 }
 
-// TestRefreshKeyWorksFromTheList is why refresh felt dead: r did nothing
-// unless the focus had been moved into the detail pane first.
-func TestRefreshKeyWorksFromTheList(t *testing.T) {
+// TestRefreshKeyOnProviderPage: r re-checks the provider shown.
+func TestRefreshKeyOnProviderPage(t *testing.T) {
 	be := saved()
 	be.refresh = map[string][]Model{"mistral": {{ID: "m1", Verify: Verified}}}
 	m := newTestApp(t, be)
 	m.setTab(TabProviders)
+	m = key(t, m, enter())
 	p := m.page().(*providersPage)
-	if p.focus != 0 {
-		t.Fatalf("focus = %d, want the list", p.focus)
+	if !p.inDetail {
+		t.Fatal("enter did not open a provider")
 	}
 	nm, cmd := m.Update(press("r"))
 	p = nm.(*App).page().(*providersPage)
 	if cmd == nil {
-		t.Fatal("r produced no command from the provider list")
+		t.Fatal("r produced no command")
 	}
 	if !p.refreshing || p.refCh == nil {
 		t.Fatal("the page did not record a running refresh")
@@ -587,6 +599,7 @@ func TestRefreshChannelIsDrained(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.setTab(TabProviders)
+	m = key(t, m, enter())
 	nm, cmd := m.Update(press("r"))
 	m = nm.(*App)
 	if cmd == nil {
@@ -613,10 +626,10 @@ func TestRemovingProviderConfirmsAndDeletesEveryKey(t *testing.T) {
 	m := newTestApp(t, be)
 	m.setTab(TabProviders)
 	p := m.page().(*providersPage)
-	p.focus = 1
 	p.list.Select("mistral")
-	p.provider = "mistral"
-	p.buildDetail()
+	nm, _ := m.Update(enter())
+	m = nm.(*App)
+	p = m.page().(*providersPage)
 
 	// d alone only asks
 	m = key(t, m, press("d"))
@@ -627,7 +640,7 @@ func TestRemovingProviderConfirmsAndDeletesEveryKey(t *testing.T) {
 	if len(be.removed) != 0 {
 		t.Fatal("the key was deleted before confirmation")
 	}
-	if !strings.Contains(p.Body(), "Remove Mistral?") {
+	if !strings.Contains(p.Body(), "Remove key for Mistral?") {
 		t.Fatalf("the question is missing:\n%s", p.Body())
 	}
 
@@ -656,13 +669,294 @@ func TestRemoveKeepsTypingAwayFromTabs(t *testing.T) {
 	m := newTestApp(t, be)
 	m.setTab(TabProviders)
 	p := m.page().(*providersPage)
-	p.focus = 1
 	p.list.Select("mistral")
-	p.provider = "mistral"
+	m = key(t, m, enter())
 	m = key(t, m, press("d"))
 	before := m.tab
 	m = key(t, m, press("2"))
 	if m.tab != before {
 		t.Error("a digit switched tabs while the removal prompt was open")
+	}
+}
+
+// TestHomeStartsOnTheStartRow: opening Home puts the cursor on Start, so one
+// enter launches the session on the saved plan.
+func TestHomeStartsOnTheStartRow(t *testing.T) {
+	m := newTestApp(t, saved())
+	h := m.page().(*homePage)
+	n, ok := h.table.Selected()
+	if !ok || n.ID != "start" {
+		t.Fatalf("home cursor = %q (ok=%v), want start", n.ID, ok)
+	}
+	if !strings.Contains(h.Body(), "Start Claude Code") {
+		t.Fatalf("home body has no start row:\n%s", h.Body())
+	}
+}
+
+// TestHomeShowsPlanEdits: the dashboard reflects the plan as it is being
+// edited, not the plan last saved.
+func TestHomeShowsPlanEdits(t *testing.T) {
+	m := newTestApp(t, saved())
+	m.setTab(TabPlan)
+	p := m.page().(*planPage)
+	p.table.Select("mistral/mistral-large-latest")
+	m = key(t, m, press("d"))
+	m.setTab(TabHome)
+	h := m.page().(*homePage)
+	body := h.Body()
+	if strings.Contains(body, "mistral-large-latest") {
+		t.Errorf("home still lists the removed target:\n%s", body)
+	}
+	if !strings.Contains(body, "deepseek-v4") {
+		t.Errorf("home lost the remaining target:\n%s", body)
+	}
+}
+
+// TestAddTargetDialogAddsAModel walks the dialog the user asked for:
+// provider first, then its models, and the model lands in the plan.
+func TestAddTargetDialogAddsAModel(t *testing.T) {
+	be := saved()
+	be.models["tokenharbor"] = append(be.models["tokenharbor"], Model{ID: "deepseek-v5", Verify: Verified})
+	m := newTestApp(t, be)
+	m.setTab(TabPlan)
+	m = key(t, m, press("a"))
+	p := m.page().(*planPage)
+	if p.add == nil {
+		t.Fatal("a did not open the add-target dialog")
+	}
+	if !strings.Contains(p.Body(), "Add target") {
+		t.Fatalf("dialog title missing:\n%s", p.Body())
+	}
+	for _, r := range "token" { // the dialog's field is always focused
+		m = key(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+	p = m.page().(*planPage)
+	if n, ok := p.add.list.Selected(); !ok || n.ID != "p:tokenharbor" {
+		t.Fatalf("filtered provider = %q (ok=%v), want tokenharbor", n.ID, ok)
+	}
+	nm, _ := m.Update(enter())
+	m = nm.(*App)
+	p = m.page().(*planPage)
+	if p.add == nil || p.add.step != 1 {
+		t.Fatal("enter did not move to the provider's models")
+	}
+	for _, r := range "v5" {
+		m = key(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+	nm, _ = m.Update(enter())
+	m = nm.(*App)
+	p = m.page().(*planPage)
+	if p.add != nil {
+		t.Fatal("choosing a model left the dialog open")
+	}
+	if got := m.planTargets[len(m.planTargets)-1]; got != "tokenharbor/deepseek-v5" {
+		t.Fatalf("added %q, want tokenharbor/deepseek-v5", got)
+	}
+	if !m.planDirty {
+		t.Error("adding a target did not mark the plan edited")
+	}
+}
+
+// TestAddTargetDialogStepsBack: escape goes model list -> provider list ->
+// closed, and typing reaches the field rather than switching tabs.
+func TestAddTargetDialogStepsBack(t *testing.T) {
+	m := newTestApp(t, saved())
+	m.setTab(TabPlan)
+	m = key(t, m, press("a"))
+	m = key(t, m, enter()) // into tokenharbor/mistral models
+	p := m.page().(*planPage)
+	if p.add == nil || p.add.step != 1 {
+		t.Fatal("dialog did not reach the model step")
+	}
+	m = key(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	p = m.page().(*planPage)
+	if p.add == nil || p.add.step != 0 {
+		t.Fatal("escape did not go back to providers")
+	}
+	before := m.tab
+	m = key(t, m, press("2")) // a digit types, it does not switch tabs
+	if m.tab != before {
+		t.Fatal("a digit switched tabs from inside the dialog")
+	}
+	m = key(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	if m.page().(*planPage).add != nil {
+		t.Fatal("a second escape did not close the dialog")
+	}
+}
+
+// TestAddTargetRefusesADuplicate keeps the plan free of repeated targets.
+func TestAddTargetRefusesADuplicate(t *testing.T) {
+	m := newTestApp(t, saved())
+	m.setTab(TabPlan)
+	p := m.page().(*planPage)
+	p.add = newAddDialog(m, p.l)
+	p.add.step = 1
+	p.add.provider = "mistral"
+	p.add.models = []Model{{ID: "mistral-large-latest", Verify: Verified}}
+	p.add.buildModels()
+	nm, _ := m.Update(enter())
+	m = nm.(*App)
+	p = m.page().(*planPage)
+	if p.add == nil || p.add.err != "already in the plan" {
+		t.Fatalf("duplicate add: dialog=%v err=%q", p.add != nil, func() string {
+			if p.add != nil {
+				return p.add.err
+			}
+			return ""
+		}())
+	}
+	if len(m.planTargets) != 2 {
+		t.Errorf("plan grew to %v", m.planTargets)
+	}
+}
+
+// TestProviderSearchFilters is the missing `/`: type to narrow the provider
+// list, enter opens, escape clears.
+func TestProviderSearchFilters(t *testing.T) {
+	m := newTestApp(t, saved())
+	m.setTab(TabProviders)
+	m = key(t, m, press("/"))
+	p := m.page().(*providersPage)
+	if !p.searching {
+		t.Fatal("/ did not open the provider search")
+	}
+	for _, r := range "token" {
+		m = key(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+	p = m.page().(*providersPage)
+	if n, ok := p.list.Selected(); !ok || n.ID != "tokenharbor" {
+		t.Fatalf("filtered provider = %q (ok=%v), want tokenharbor", n.ID, ok)
+	}
+	if strings.Contains(p.Body(), "Mistral") {
+		t.Errorf("the filter kept Mistral:\n%s", p.Body())
+	}
+	nm, _ := m.Update(enter())
+	m = nm.(*App)
+	p = m.page().(*providersPage)
+	if !p.inDetail || p.provider != "tokenharbor" {
+		t.Fatalf("enter from search: inDetail=%v provider=%q", p.inDetail, p.provider)
+	}
+	if p.searching {
+		t.Error("opening a provider left the search field active")
+	}
+}
+
+// TestProviderPageHasOneColumn: the provider page is the main column only,
+// with the list replaced by the detail view.
+func TestProviderPageHasOneColumn(t *testing.T) {
+	m := newTestApp(t, saved())
+	m.setTab(TabProviders)
+	list := m.page().Body()
+	if !strings.Contains(list, "READY") {
+		t.Fatalf("list body missing groups:\n%s", list)
+	}
+	m = key(t, m, enter())
+	detail := m.page().(*providersPage).Body()
+	for _, want := range []string{"KEYS", "MODELS", "Refresh models"} {
+		if !strings.Contains(detail, want) {
+			t.Errorf("detail body missing %q:\n%s", want, detail)
+		}
+	}
+	if strings.Contains(detail, "READY\n") {
+		t.Errorf("detail body still draws the provider list:\n%s", detail)
+	}
+}
+
+// TestTabsCarryIcons: the sidebar has a glyph per tab on a UTF-8 terminal and
+// none when the terminal cannot draw them.
+func TestTabsCarryIcons(t *testing.T) {
+	m := newTestApp(t, saved())
+	out := m.View().Content
+	for _, glyph := range []string{"⌂", "☰", "◈", "▤", "◉", "✓"} {
+		if !strings.Contains(out, glyph) {
+			t.Errorf("sidebar is missing %q:\n%s", glyph, out)
+		}
+	}
+	opts := tui.DefaultOptions()
+	opts.W, opts.H, opts.Anim, opts.UTF8 = 120, 34, false, false
+	m2, err := New(opts, saved())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(m2.View().Content, "⌂") {
+		t.Error("an ASCII terminal was given a UTF-8 icon")
+	}
+}
+
+// TestDialogsFitEveryTerminal keeps the boxes inside small screens: the same
+// 9x11 sweep, with the add dialog and the key form open.
+func TestDialogsFitEveryTerminal(t *testing.T) {
+	widths := []int{24, 30, 40, 50, 60, 80, 100, 140}
+	heights := []int{6, 8, 10, 12, 16, 20, 24, 30}
+	for _, w := range widths {
+		for _, h := range heights {
+			opts := tui.DefaultOptions()
+			opts.W, opts.H, opts.Anim = w, h, false
+			m, err := New(opts, saved())
+			if err != nil {
+				t.Fatal(err)
+			}
+			nm, _ := m.Update(tea.WindowSizeMsg{Width: w, Height: h})
+			m = nm.(*App)
+			m.setTab(TabPlan)
+			m = key(t, m, press("a"))
+			if got := m.View().Content; !fits(got, w, h) {
+				t.Errorf("add dialog %dx%d overflows:\n%s", w, h, got)
+			}
+			m = key(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+			m.setTab(TabProviders)
+			m = key(t, m, enter())
+			m = key(t, m, press("a"))
+			if got := m.View().Content; !fits(got, w, h) {
+				t.Errorf("key form %dx%d overflows:\n%s", w, h, got)
+			}
+			m = key(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+			m = key(t, m, press("d"))
+			if got := m.View().Content; !fits(got, w, h) {
+				t.Errorf("remove prompt %dx%d overflows:\n%s", w, h, got)
+			}
+		}
+	}
+}
+
+func fits(out string, w, h int) bool {
+	lines := strings.Split(out, "\n")
+	if len(lines) > h {
+		return false
+	}
+	for _, l := range lines {
+		if tui.WidthOf(l) > w {
+			return false
+		}
+	}
+	return true
+}
+
+// TestAddTargetRowWorks: the visible row is the same action as the key.
+func TestAddTargetRowWorks(t *testing.T) {
+	m := newTestApp(t, saved())
+	m.setTab(TabPlan)
+	p := m.page().(*planPage)
+	p.table.Select("add")
+	nm, _ := m.Update(enter())
+	m = nm.(*App)
+	if m.page().(*planPage).add == nil {
+		t.Fatal("enter on + Add target did nothing")
+	}
+}
+
+// TestPlanOffersNoStart: the dashboard owns starting, so the plan has no
+// start row and says nothing about launching.
+func TestPlanOffersNoStart(t *testing.T) {
+	m := newTestApp(t, saved())
+	m.setTab(TabPlan)
+	p := m.page().(*planPage)
+	for _, n := range p.table.Nodes {
+		if n.ID == "start" {
+			t.Fatal("the plan has a start row")
+		}
+	}
+	if strings.Contains(p.Body(), "Start session") {
+		t.Errorf("the plan mentions starting:\n%s", p.Body())
 	}
 }

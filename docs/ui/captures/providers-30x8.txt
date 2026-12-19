@@ -1,8 +1,8 @@
-◆ tsunagi dev  Providers › Cer
+◆ tsunagi dev        Providers
 
 
   READY
-❯ Cerebras
+❯ Cerebras ready
   ↓ 31 more
 
  1-6 tabs · tab next tab

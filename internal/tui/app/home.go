@@ -10,8 +10,8 @@ import (
 	"github.com/silent9669/tsunagi/internal/tui/shell"
 )
 
-// homePage is the saved channel: what a session would start on, whether it
-// can start, and the one key that starts it.
+// homePage is the dashboard: the plan a session will run, and the one action
+// that starts Claude Code on it. Starting lives here and nowhere else.
 type homePage struct {
 	app   *App
 	th    tui.Theme
@@ -28,51 +28,63 @@ func newHomePage(a *App, l shell.Layout) *homePage {
 
 func (p *homePage) Title() string { return "Home" }
 
+// onShow puts the cursor on Start every time Home comes into view, so one
+// enter starts the session.
+func (p *homePage) onShow() {
+	if !p.table.Select("start") {
+		p.table.Select("plan")
+	}
+}
+
 func (p *homePage) Refresh() {
 	var nodes []shell.Node
-	nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: "SAVED CHANNEL"})
-	plan := p.app.snap.Plan
+	plan := p.app.planTargets
+	nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: "PLAN"})
 	if len(plan) == 0 {
 		nodes = append(nodes, shell.Node{
 			Kind: shell.NodeNote, ID: "none",
-			Detail: "Nothing saved yet. Open Plan to choose the model a session starts on.",
+			Detail: "No targets yet. Open Plan to add a model.",
 		})
 	}
 	for i, t := range plan {
+		prov, model := splitTarget(t)
 		role := "primary"
 		if i > 0 {
 			role = fmt.Sprintf("fallback %d", i)
 		}
-		prov, model := splitTarget(t)
+		label, _ := p.app.verifyOf(t).Label()
 		nodes = append(nodes, shell.Node{
-			Kind: shell.NodeRow, ID: t,
-			Cells: []shell.Cell{
-				{Text: model},
-				{Text: displayProvider(prov), Tone: shell.ToneDim},
-				{Text: role, Tone: shell.ToneDim},
-			},
+			Kind: shell.NodeNote, ID: "plan:" + t,
+			Detail: fmt.Sprintf("%d  %s  %s  %s  %s", i+1, model, displayProvider(prov), label, role),
 		})
 	}
 	nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: "SESSION"})
-	ready := len(plan) > 0
-	if ready {
+	if len(plan) > 0 {
+		arrow := "→ "
+		if !p.app.opts.UTF8 {
+			arrow = "-> "
+		}
 		nodes = append(nodes, shell.Node{
 			Kind: shell.NodeAction, ID: "start",
-			Cells:  []shell.Cell{{Text: "→ Start Claude Code", Tone: shell.ToneAccent}},
-			Detail: "on the saved channel",
+			Cells:  []shell.Cell{{Text: arrow + "Start Claude Code", Tone: shell.ToneAccent}},
+			Detail: "saves the plan and starts a session",
 		})
 	} else {
+		arrow := "→ "
+		if !p.app.opts.UTF8 {
+			arrow = "-> "
+		}
 		nodes = append(nodes, shell.Node{
 			Kind: shell.NodeAction, ID: "plan",
-			Cells:  []shell.Cell{{Text: "Choose a model", Tone: shell.ToneAccent}},
-			Detail: "opens the plan",
+			Cells:  []shell.Cell{{Text: arrow + "Open Plan", Tone: shell.ToneAccent}},
+			Detail: "choose a model first",
 		})
 	}
 	p.table.SetRows(nodes)
 }
 
 func (p *homePage) Body() string {
-	lines := []string{p.th.Dim.Render("HOW THIS SESSION RUNS"), ""}
+	var lines []string
 	if p.app.snap.ClaudePath == "" {
 		lines = append(lines, p.th.Err.Render("Claude Code is not in PATH"), "")
 	}
@@ -80,7 +92,10 @@ func (p *homePage) Body() string {
 }
 
 func (p *homePage) Hints() []shell.Hint {
-	return []shell.Hint{shell.H("j/k", "move"), shell.H("enter", "open"), shell.H("1-6", "tabs")}
+	if len(p.app.planTargets) == 0 {
+		return []shell.Hint{shell.H("j/k", "move"), shell.H("enter", "open")}
+	}
+	return []shell.Hint{shell.H("j/k", "move"), shell.H("enter", "start")}
 }
 
 func (p *homePage) Init() tea.Cmd { return nil }
@@ -91,8 +106,12 @@ func (p *homePage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case shell.Sized:
 		p.l = p.l.WithBody(v.W, v.H)
-		p.table.Width, p.table.Height = min(v.W, 100), max(v.H-3, 1)
-	case modelsMsg, planSavedMsg:
+		head := 0
+		if p.app.snap.ClaudePath == "" {
+			head = 2
+		}
+		p.table.Width, p.table.Height = min(v.W, 100), max(v.H-head, 1)
+	case modelsMsg:
 		p.Refresh()
 	case tea.KeyPressMsg:
 		switch {

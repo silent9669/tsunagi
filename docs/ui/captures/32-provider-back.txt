@@ -1,0 +1,34 @@
+◆ tsunagi dev                                                                                     Providers › OpenRouter
+
+                 no key stored; add one to check its models
+  ⌂ Home
+  ☰ Plan          free · anthropic · https://openrouter.ai/api
+❯ ◈ Providers 3    KEYS
+  ▤ Usage          No key stored.
+  ◉ Watch        ❯ + Add a key
+  ✓ Status         MODELS
+                   openrouter/free-code unverified
+                   ↻ Refresh models
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1-6 tabs · tab next tab · j/k move · enter choose · a add key · d remove keys · r refresh · esc back · q quit

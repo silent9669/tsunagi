@@ -1,12 +1,12 @@
 ◆ tsunagi dev                       Home
 
 
-HOW THIS SESSION RUNS
-
-  SAVED CHANNEL
-❯ llama-3.3-70b-v… groq      primary
-  llama3.1-8b      cerebras  fallback 1
+  PLAN
+  1  llama-3.3-70b-versatile  groq  unv…
+  2  llama3.1-8b  cerebras  unverified …
   SESSION
-  → Start Claude Code
+❯ → Start Claude Code
+
+
 
  1-6 tabs · tab next tab · j/k move

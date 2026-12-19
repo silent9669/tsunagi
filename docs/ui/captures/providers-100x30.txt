@@ -1,13 +1,13 @@
-◆ tsunagi dev                                                                   Providers › Cerebras
+◆ tsunagi dev                                                                              Providers
 
-                   READY                              Cerebras
-  Home           ❯ Cerebras                           …
-  Plan      2      Groq                             ❯ default           key         ready
-❯ Providers 3      FREE                               + Add another key
-  Usage            Cohere (trial key) needs a key     MODELS
-  Watch            Google AI Studio needs a key       llama3.1-8b       unverified
-  Status           OpenRouter needs a key             ACTIONS
-                   Z.ai API (GLM Flash) needs a key    …
+                   READY
+  ⌂ Home         ❯ Cerebras ready
+  ☰ Plan     2    Groq ready
+❯ ◈ Providers 3    FREE
+  ▤ Usage          Cohere (trial key) needs a key
+  ◉ Watch          Google AI Studio needs a key
+  ✓ Status         OpenRouter needs a key
+                   Z.ai API (GLM Flash) needs a key
                    PLANS
                    Alibaba Cloud Coding Plan needs a key
                    Kimi Code needs a key
@@ -27,4 +27,4 @@
                    Qwen needs a key
                    ↓ 8 more
 
- 1-6 tabs · tab next tab · j/k move · enter open · q quit · q quit
+ 1-6 tabs · tab next tab · j/k move · / search · enter open · q quit

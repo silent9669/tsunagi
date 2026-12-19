@@ -19,29 +19,52 @@ row that lists exactly the keys the focused region accepts.
 ## The tabs
 
 ```
-◆ tsunagi 0.13.0 · claude ✓ · Mistral ready                    Plan
-  Home           CHANNEL  mistral/mistral-large-latest +1 fallback
-  Plan     2     ─────────────────────────────────────────────────────────
-  Providers 4    ❯  1  mistral-large-latest      mistral      verified    primary
-  Usage             2  deepseek-v4.1-flash:free  tokenharbor  verified    fallback 1
-  Watch             ACTIONS
-  Status    1!      + Add target
-                    → Start session  saves the plan and starts Claude Code
- 1-6 tabs · tab next tab · j/k move · space grab · J/K swap · a add · enter start · q quit
+◆ tsunagi 0.14.0 · claude ✓                                               Home
+                   PLAN
+❯ ⌂ Home           1  mistral-large-latest  mistral  verified  primary
+  ☰ Plan     2    2  deepseek-v4.1-flash:free  tokenharbor  verified  fallback 1
+  ◈ Providers 4   SESSION
+  ▤ Usage        ❯ → Start Claude Code  saves the plan and starts a session
+  ◉ Watch
+  ✓ Status
+ 1-6 tabs · tab next tab · j/k move · enter start · q quit
 ```
 
 | Tab | What it is |
 | --- | --- |
-| Home | The saved channel: what a session would start on, and one key to start it |
+| Home | The dashboard: the plan, and the only place a session starts |
 | Plan | The ordered targets a session runs through. The only place order changes |
-| Providers | Every provider, its accounts and keys, and what each key can serve |
+| Providers | Every provider, its keys, config and models, in one column |
 | Usage | Traffic per provider and account, from the router's own events |
 | Watch | Target health (circuit state, failures, latency) and the recent requests |
 | Status | The launch checks, each with the action that repairs it |
 
-The sidebar marks what needs attention: `2` targets in the plan, `4` ready
-providers, `1!` a failing check, and `edited` when the plan differs from what
-is saved. On a narrow terminal the sidebar collapses to a tab strip.
+The sidebar has an icon per tab and marks what needs attention: `2` targets in
+the plan, `4` ready providers, `1!` a failing check, and `edited` when the plan
+differs from what is saved. On a narrow terminal the sidebar collapses to a tab
+strip.
+
+The layout is two columns: the navigation sidebar and one main page. A page
+never splits itself into a second pane; opening something replaces the main
+page, and `esc` goes back.
+
+**Home** opens with the cursor on `→ Start Claude Code`: one enter saves the
+plan and launches. Its plan lines follow edits made in Plan before they are
+saved. With no targets, Home offers `Open Plan` instead.
+
+**Plan** edits the target list. `a` or `+ Add target` opens the target dialog:
+choose a provider (search field focused, ready providers only), then one of
+its models (filterable). A provider with no known models is fetched on the
+spot. A duplicate is refused. `d` removes any target, primary included, so the
+plan can be emptied; Start then has nothing to run until a target is added.
+Plan never starts a session.
+
+**Providers** is one list; `enter` opens a provider's page and starts fetching
+its models immediately. The page shows its endpoint, keys, models and actions:
+`a` stores a key, `d` removes every key of that provider after a `y`/`n`
+confirmation, `r` re-checks the models. `/` searches the provider list or the
+page's models. `esc` goes back to the list. Every dialog is a centred box with
+its title and its keys.
 
 ### Reordering
 
@@ -56,18 +79,14 @@ not depend on vim modes:
   after the swap.)
 - A role is derived from position, never stored: the top row is `primary`
   whatever it used to be.
-- The primary cannot be removed; it is the channel. Choose another model
-  instead, which replaces it.
+- Any target can be removed, primary included; the plan may be empty.
 
 ### Keys
 
 `1`-`6` jump to a tab, `tab` cycles, `j`/`k` move, `g`/`G` jump, `ctrl+d`
 and `ctrl+u` move half pages, `ctrl+f` and `ctrl+b` whole pages, `q` quits
-from any tab. On Providers, `enter` opens the highlighted provider, `l`
-(or `tab`, or `→`) moves the focus between the list and the detail pane,
-`a` adds a key to the provider showing, `d` removes the provider's keys (all
-of them, after a `y`/`n` confirmation), and `r` re-checks its models. Typing in a
-key field never triggers a tab jump.
+from any tab. Typing in a search field, a key field or a dialog never triggers
+a tab jump.
 
 ## Model checks
 
@@ -82,9 +101,9 @@ check has two parts, and both are cached:
 
 A provider's own list is shown in the order it sent, and verification only
 marks a row: it never reorders the list, so a check cannot make rows jump under
-the cursor. A provider is fetched when it is opened (`enter`) or on `r`. There
-is no automatic fetch on a tab switch: that path started a fetch the window
-never showed, so it was removed rather than half-fixed.
+the cursor. Opening a provider (`enter`) fetches its models automatically; `r`
+re-checks them. The add-target dialog fetches a provider whose models are not
+known yet.
 
 A row is `verified`, `no tools`, `not on tier` (the provider's own words are
 kept as the note), `unverified`, or `checking`. Answers are cached per
@@ -136,6 +155,10 @@ for `ANTHROPIC_BASE_URL` and return if it is absent.
 | Q9 | Enter always starts, even mid-carry; `q` always quits |
 | Q10 | Cursor movement stops at the list edges instead of wrapping |
 | Q11 | Removing a provider removes every key it holds, after one confirmation |
+| Q12 | Two columns only: navigation sidebar and one main page |
+| Q13 | Start lives on the dashboard, never in Plan |
+| Q14 | Providers has `/` search; Enter opens a page that auto-fetches models |
+| Q15 | Icons on tabs and buttons on UTF-8 terminals, plain text otherwise |
 
 ## Files
 

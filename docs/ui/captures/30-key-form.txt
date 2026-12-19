@@ -1,12 +1,12 @@
 ◆ tsunagi dev                                                                                     Providers › OpenRouter
 
-                 STORE A KEY
-  Home
-  Plan           OpenRouter
-❯ Providers 3
-  Usage          key ›  Paste the OpenRouter key
-  Watch
-  Status         It goes to the macOS keychain. tsunagi then checks which of this key's models can serve tool calls.
+                              ╭─ Store a key ────────────────────────────────────────────────────────────╮
+  ⌂ Home                      │ OpenRouter                                                               │
+  ☰ Plan                     │                                                                          │
+❯ ◈ Providers 3               │ key › Paste the OpenRouter key                                           │
+  ▤ Usage                     │                                                                          │
+  ◉ Watch                     │ Stored in the macOS keychain, then checked for tool calls.               │
+  ✓ Status                    ╰──────────────────────────────────────────────────────────────────────────╯
 
 
 

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -14,12 +15,14 @@ import (
 // target's position changes. Reordering is grab and move: space picks a row
 // up, j/k carries it, space drops it; J/K swaps one step. The cursor always
 // stays on the row you moved, so a second press moves the same target.
+//
+// Start is not here: the dashboard is the only place a session begins.
 type planPage struct {
 	app   *App
 	th    tui.Theme
 	table shell.Table
 	l     shell.Layout
-	err   string
+	add   *addDialog
 }
 
 func newPlanPage(a *App, l shell.Layout) *planPage {
@@ -58,16 +61,13 @@ func (p *planPage) roles() {
 	}
 }
 
-// Refresh rebuilds rows through roles, so a refresh after a move always shows
-// the order that is actually saved.
 // Refresh rebuilds the rows from the plan and the verification state.
 func (p *planPage) Refresh() {
 	var nodes []shell.Node
 	targets := p.app.planTargets
 	for i, t := range targets {
 		prov, model := splitTarget(t)
-		verify := p.app.verifyOf(t)
-		label, tone := verify.Label()
+		label, tone := p.app.verifyOf(t).Label()
 		role := "primary"
 		if i > 0 {
 			role = fmt.Sprintf("fallback %d", i)
@@ -86,20 +86,14 @@ func (p *planPage) Refresh() {
 	if len(nodes) == 0 {
 		nodes = append(nodes, shell.Node{
 			Kind: shell.NodeNote, ID: "empty",
-			Detail: "No targets yet. Press a to add the model this session starts on.",
+			Detail: "No targets yet. Press a to add the first one.",
 		})
 	}
 	nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: "ACTIONS"})
-	nodes = append(nodes,
-		shell.Node{Kind: shell.NodeAction, ID: "add", Cells: []shell.Cell{{Text: "+ Add target"}}},
-	)
-	if len(targets) > 0 {
-		nodes = append(nodes, shell.Node{
-			Kind: shell.NodeAction, ID: "start",
-			Cells:  []shell.Cell{{Text: "→ Start session", Tone: shell.ToneAccent}},
-			Detail: "saves the plan and starts Claude Code",
-		})
-	}
+	nodes = append(nodes, shell.Node{
+		Kind: shell.NodeAction, ID: "add",
+		Cells: []shell.Cell{{Text: "+ Add target", Tone: shell.ToneAccent}},
+	})
 	p.table.SetRows(nodes)
 	p.roles()
 }
@@ -133,15 +127,14 @@ func toneOf(s string) shell.Tone {
 }
 
 func (p *planPage) Body() string {
+	if p.add != nil {
+		return p.addView()
+	}
 	head := p.th.Dim.Render("CHANNEL") + "  " + p.th.Text.Render(p.channelName())
 	if p.table.Carried() {
 		head += "   " + p.th.Accent.Render("moving · j/k to place · space to drop")
 	}
-	lines := []string{head, ""}
-	if p.err != "" {
-		lines = append(lines, p.th.Err.Render(p.err), "")
-	}
-	return strings.Join(append(lines, p.table.View()), "\n")
+	return strings.Join([]string{head, "", p.table.View()}, "\n")
 }
 
 // channelName is the model a session starts on: the primary target, or the
@@ -158,12 +151,15 @@ func (p *planPage) channelName() string {
 }
 
 func (p *planPage) Hints() []shell.Hint {
+	if p.add != nil {
+		return []shell.Hint{shell.H("type", "filter"), shell.H("↑↓", "move"), shell.H("enter", "choose"), shell.H("esc", "back")}
+	}
 	if p.table.Carried() {
 		return []shell.Hint{shell.H("j/k", "place"), shell.H("space", "drop"), shell.H("esc", "cancel")}
 	}
 	return []shell.Hint{
 		shell.H("j/k", "move"), shell.H("space", "grab"), shell.H("J/K", "swap"),
-		shell.H("a", "add"), shell.H("d", "remove"), shell.H("enter", "start"),
+		shell.H("a", "add"), shell.H("d", "remove"),
 	}
 }
 
@@ -171,36 +167,38 @@ func (p *planPage) Init() tea.Cmd { return nil }
 
 func (p *planPage) FocusNext(int) {}
 
+// Typing reports that the add-target dialog owns the keyboard.
+func (p *planPage) Typing() bool { return p.add != nil }
+
 func (p *planPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case shell.Sized:
 		p.l = p.l.WithBody(v.W, v.H)
-		p.table.Width, p.table.Height = min(v.W, 100), max(v.H-3, 1) // head, blank, err
+		p.table.Width, p.table.Height = min(v.W, 100), max(v.H-3, 1) // head, blank
 		return p, nil
 	case modelsMsg:
-		p.Refresh()
+		p.applyModels(v)
 		return p, nil
 	case tea.KeyPressMsg:
 		return p.key(v)
 	case tea.MouseClickMsg:
+		if p.add != nil {
+			return p, nil
+		}
 		if i, ok := p.table.RowAt(int(v.Y) - 2); ok {
 			p.table.ID = p.table.Nodes[i].ID
 			if p.table.Nodes[i].Kind == shell.NodeRow {
 				return p, nil
 			}
-			return p.choose(p.table.Nodes[i])
+			return p, p.choose(p.table.Nodes[i])
 		}
 	}
 	return p, nil
 }
 
 func (p *planPage) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	// Enter means start everywhere, even mid-carry: a user who lands on the
-	// start row and presses enter wants the session, not a dropped row.
-	if isSubmit(k) {
-		p.table.Drop()
-		p.markDirty()
-		return p, func() tea.Msg { return startMsg{} }
+	if p.add != nil {
+		return p.add.key(p, k)
 	}
 	if p.table.Carried() {
 		switch {
@@ -251,50 +249,46 @@ func (p *planPage) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			p.roles()
 			p.markDirty()
 		}
-	case isRune(k, 'a'):
-		return p, func() tea.Msg { return addTargetMsg{} }
+	case isRune(k, 'a') || isRune(k, 'A'):
+		p.add = newAddDialog(p.app, p.l)
+		return p, nil
 	case isRune(k, 'd') || isRune(k, 'x'):
 		return p, p.remove()
 	case isSubmit(k):
 		if n, ok := p.table.Selected(); ok {
-			return p.choose(n)
+			return p, p.choose(n)
 		}
 	}
 	return p, nil
 }
 
-func (p *planPage) choose(n shell.Node) (tea.Model, tea.Cmd) {
-	switch n.ID {
-	case "start":
-		return p, func() tea.Msg { return startMsg{} }
-	case "add":
-		return p, func() tea.Msg { return addTargetMsg{} }
+func (p *planPage) choose(n shell.Node) tea.Cmd {
+	if n.ID == "add" {
+		p.add = newAddDialog(p.app, p.l)
 	}
-	return p, nil
+	return nil
 }
 
-// remove drops the selected target. The primary is the channel itself, so it
-// cannot be removed: choosing another model replaces it instead.
+// remove drops the selected target, primary included: the plan is allowed to
+// be empty, and Start simply has nothing to run until a target is added.
 func (p *planPage) remove() tea.Cmd {
 	n, ok := p.table.Selected()
 	if !ok || n.Kind != shell.NodeRow {
 		return nil
 	}
 	i := p.target(n.ID)
-	if i <= 0 {
-		p.err = "the primary target is the channel itself; choose another model instead"
+	if i < 0 {
 		return nil
 	}
 	cur := p.app.planTargets
 	p.app.planTargets = append(append([]string{}, cur[:i]...), cur[i+1:]...)
-	p.err = ""
 	p.app.planDirty = true
 	p.Refresh()
 	return nil
 }
 
 // markDirty writes the table's order back to the plan and records that it
-// differs from what is saved, so the sidebar and the start action agree with
+// differs from what is saved, so the sidebar and the dashboard agree with
 // what the screen shows.
 func (p *planPage) markDirty() {
 	var targets []string
@@ -342,18 +336,6 @@ func isRune(k tea.KeyPressMsg, r rune) bool {
 	return k.Code == r
 }
 
-// addTargetMsg asks the app to open the target browser for the plan.
-type addTargetMsg struct{}
-
-func (p *planPage) View() tea.View { return tea.NewView(p.Body()) }
-
-func (p *planPage) applyModels(modelsMsg) { p.Refresh() }
-
-// debugPlan reports the plan as the page sees it; used by the save test.
-func (p *planPage) debugPlan() (int, int) {
-	return len(p.app.planTargets), len(p.table.Nodes)
-}
-
 // isSubmit reports an Enter press. Terminals differ: a real key event carries
 // KeyEnter, while some senders (and tmux send-keys) deliver "\r" as text, so
 // both forms count. Enter is checked before any letter, never through isRune,
@@ -361,3 +343,269 @@ func (p *planPage) debugPlan() (int, int) {
 func isSubmit(k tea.KeyPressMsg) bool {
 	return k.Code == tea.KeyEnter || k.Text == "\r" || k.Text == "\n"
 }
+
+func (p *planPage) View() tea.View { return tea.NewView(p.Body()) }
+
+// applyModels takes a streamed provider answer: the add dialog redraws while
+// its provider is fetching, and the rows re-read verification either way.
+func (p *planPage) applyModels(v modelsMsg) {
+	if p.add != nil && p.add.step == 1 && p.add.provider == v.provider {
+		p.add.models = p.app.be.Models(v.provider)
+		if len(p.add.models) == 0 {
+			p.add.models = v.models
+		}
+		p.add.buildModels()
+		return
+	}
+	p.Refresh()
+}
+
+// takeRefresh hands the app the channel the add dialog is still reading.
+func (p *planPage) takeRefresh() <-chan []Model {
+	if p.add == nil {
+		return nil
+	}
+	return p.add.refCh
+}
+
+// endRefresh marks the add dialog's fetch finished.
+func (p *planPage) endRefresh(provider string) {
+	if p.add != nil && p.add.provider == provider {
+		p.add.loading = false
+		p.add.refCh = nil
+		p.add.buildModels()
+	}
+}
+
+// addDialog is the target picker: providers first, then that provider's
+// models. Its search field is always focused, so typing filters at once and
+// there is no mode to enter or leave.
+type addDialog struct {
+	app      *App
+	th       tui.Theme
+	step     int // 0 providers, 1 models
+	provider string
+	title    string
+	in       tui.Input
+	list     shell.Table
+	models   []Model
+	loading  bool
+	refCh    <-chan []Model
+	err      string
+}
+
+func newAddDialog(a *App, l shell.Layout) *addDialog {
+	d := &addDialog{app: a, th: a.theme}
+	in := tui.NewInput("type to filter", false, a.theme, a.opts.UTF8)
+	in.SetPrompt("›")
+	if !a.opts.UTF8 {
+		in.SetPrompt(">")
+	}
+	d.in = in
+	d.list = shell.NewTable(a.theme, dialogWidth(l.BodyW)-4, addListRows(l.BodyH))
+	d.buildProviders()
+	return d
+}
+
+func addListRows(bodyH int) int { return max(min(bodyH-7, 12), 3) }
+
+func (d *addDialog) query() string { return strings.TrimSpace(d.in.Value()) }
+
+// buildProviders lists the providers a target can actually run on: ready
+// means a stored key (or a local server that answers).
+func (d *addDialog) buildProviders() {
+	q := d.query()
+	var nodes []shell.Node
+	for _, pr := range d.app.snap.Providers {
+		if !pr.Ready() {
+			continue
+		}
+		title := pr.Title
+		if title == "" {
+			title = pr.Name
+		}
+		if q != "" && tui.RankMatch(q, title+" "+pr.Name+" "+pr.Kind) <= 0 {
+			continue
+		}
+		detail := "ready"
+		if len(pr.Accounts) > 1 {
+			detail = fmt.Sprintf("%d keys", len(pr.Accounts))
+		}
+		nodes = append(nodes, shell.Node{Kind: shell.NodeRow, ID: "p:" + pr.Name, Cells: []shell.Cell{{Text: title}}, Detail: detail})
+	}
+	if len(nodes) == 0 {
+		detail := "No provider matches."
+		if q == "" {
+			detail = "No provider has a key yet. Open Providers to add one."
+		}
+		nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "none", Detail: detail})
+	}
+	d.list.SetRows(nodes)
+	d.list.Home()
+}
+
+func (d *addDialog) buildModels() {
+	q := d.query()
+	var nodes []shell.Node
+	for _, m := range d.models {
+		if q != "" && tui.RankMatch(q, m.ID+" "+m.Note) <= 0 {
+			continue
+		}
+		label, tone := m.Verify.Label()
+		detail := m.Note
+		for _, t := range d.app.planTargets {
+			if t == d.provider+"/"+m.ID {
+				detail = "already in the plan"
+				break
+			}
+		}
+		nodes = append(nodes, shell.Node{
+			Kind: shell.NodeRow, ID: "m:" + m.ID,
+			Cells:  []shell.Cell{{Text: m.ID}, {Text: label, Tone: toneOf(tone)}},
+			Detail: detail,
+		})
+	}
+	if len(nodes) == 0 {
+		detail := "No models known for this provider."
+		switch {
+		case d.loading:
+			detail = "Fetching models…"
+		case q != "":
+			detail = "No model matches."
+		}
+		nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "none", Detail: detail})
+	}
+	d.list.SetRows(nodes)
+	d.list.Home()
+}
+
+func (d *addDialog) titleOf(name string) string {
+	for _, pr := range d.app.snap.Providers {
+		if pr.Name == name && pr.Title != "" {
+			return pr.Title
+		}
+	}
+	return name
+}
+
+// openProvider moves to that provider's models and fetches them when nothing
+// is known yet, so a provider the catalogue does not list still works.
+func (d *addDialog) openProvider(name string) tea.Cmd {
+	d.step = 1
+	d.provider = name
+	d.title = d.titleOf(name)
+	d.in.SetValue("")
+	d.err = ""
+	d.loading = false
+	d.refCh = nil
+	d.models = d.app.be.Models(name)
+	d.buildModels()
+	if len(d.models) == 0 {
+		if ch := d.app.be.Refresh(context.Background(), name); ch != nil {
+			d.loading = true
+			d.refCh = ch
+			d.buildModels()
+			return waitModels(context.Background(), ch, name)
+		}
+	}
+	return nil
+}
+
+// back returns to the provider list from the model list.
+func (d *addDialog) back() {
+	d.step = 0
+	d.provider = ""
+	d.title = ""
+	d.in.SetValue("")
+	d.err = ""
+	d.loading = false
+	d.refCh = nil
+	d.models = nil
+	d.buildProviders()
+}
+
+func (d *addDialog) key(p *planPage, k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if k.Mod&tea.ModCtrl != 0 && k.Code == 'c' {
+		return p, tea.Quit
+	}
+	switch {
+	case k.Code == tea.KeyEscape:
+		if d.step == 1 {
+			d.back()
+			return p, nil
+		}
+		p.add = nil
+		return p, nil
+	case k.Code == tea.KeyUp:
+		d.list.Move(-1)
+		return p, nil
+	case k.Code == tea.KeyDown:
+		d.list.Move(1)
+		return p, nil
+	case isSubmit(k):
+		return p, d.choose(p)
+	}
+	before := d.in.Value()
+	nm, cmd := d.in.Update(k)
+	d.in = nm.(tui.Input)
+	if d.in.Value() != before {
+		d.err = ""
+		if d.step == 0 {
+			d.buildProviders()
+		} else {
+			d.buildModels()
+		}
+	}
+	return p, cmd
+}
+
+func (d *addDialog) choose(p *planPage) tea.Cmd {
+	n, ok := d.list.Selected()
+	if !ok {
+		return nil
+	}
+	if d.step == 0 {
+		return d.openProvider(strings.TrimPrefix(n.ID, "p:"))
+	}
+	model := strings.TrimPrefix(n.ID, "m:")
+	target := d.provider + "/" + model
+	for _, t := range p.app.planTargets {
+		if t == target {
+			d.err = "already in the plan"
+			return nil
+		}
+	}
+	p.app.planTargets = append(p.app.planTargets, target)
+	p.app.planDirty = true
+	p.add = nil
+	p.Refresh()
+	p.table.Select(target)
+	return nil
+}
+
+// addView draws the dialog in the middle of the body.
+func (p *planPage) addView() string {
+	d := p.add
+	w := dialogWidth(p.l.BodyW)
+	d.list.Width = w - 4
+	d.list.Height = addListRows(p.l.BodyH)
+	lines := []string{d.in.View().Content, ""}
+	if d.err != "" {
+		lines = append(lines, p.th.Err.Render(d.err), "")
+	}
+	lines = append(lines, splitLines(d.list.View())...)
+	hint := "↑↓ move · enter choose · esc back"
+	if w-4 < 33 {
+		hint = "↑↓ · enter · esc" // a narrow box cannot hold the long legend
+	}
+	lines = append(lines, "", p.th.Dim.Render(hint))
+	title := "Add target"
+	if d.step == 1 {
+		title = "Add target · " + d.title
+	}
+	return strings.Join(shell.Center(shell.Dialog(p.th, w, p.app.opts.UTF8, title, lines), p.l.BodyW), "\n")
+}
+
+// dialogWidth is the box width for a body: a little narrower than the text
+// measure, and never so wide it stops looking like a dialog.
+func dialogWidth(bodyW int) int { return min(max(bodyW-4, 28), 76) }

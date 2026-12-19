@@ -1,5 +1,5 @@
   router 127.0.0.1:PORT  claude <claude-stub>
-  routes anthropic  groq  cerebras
+  routes anthropic  cerebras
   starting on cerebras/auto
 STUB-CLAUDE-OK http://127.0.0.1:PORT/TOKEN
 STUB-MODEL cerebras/auto

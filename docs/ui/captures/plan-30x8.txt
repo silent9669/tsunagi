@@ -1,8 +1,8 @@
 ◆ tsunagi dev             Home
 
 
-HOW THIS SESSION RUNS
+  ↑ 3 more
+  SESSION
+❯ → Start Claude Code
 
-  SAVED CHANNEL
-❯ llama-3… groq  primary
  1-6 tabs · tab next tab

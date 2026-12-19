@@ -1,0 +1,34 @@
+◆ tsunagi dev                                                                                           Providers › Groq
+
+                              ╭─ Remove keys ────────────────────────────────────────────────────────────╮
+  ⌂ Home                      │ Remove key for Groq?                                                     │
+  ☰ Plan                     │                                                                          │
+❯ ◈ Providers 3               │ The provider stays in the list; add a key again to use it.               │
+  ▤ Usage                     │                                                                          │
+  ◉ Watch                     │ y remove   n keep                                                        │
+  ✓ Status                    ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1-6 tabs · tab next tab · y remove · n keep · esc cancel · q quit

@@ -1,12 +1,12 @@
 ◆ tsunagi dev                                                                                                      Watch
 
                    TARGET HEALTH
-  Home             No target tried yet.
-  Plan
-  Providers 3      RECENT REQUESTS
-  Usage            Nothing routed yet this session.
-❯ Watch
-  Status
+  ⌂ Home           No target tried yet.
+  ☰ Plan
+  ◈ Providers 3    RECENT REQUESTS
+  ▤ Usage          Nothing routed yet this session.
+❯ ◉ Watch
+  ✓ Status
 
 
 

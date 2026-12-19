@@ -1,12 +1,12 @@
-◆ tsunagi dev                           Providers › Cerebras
+◆ tsunagi dev                                      Providers
 
                    READY
-  Home           ❯ Cerebras
-  Plan      2      Groq
-❯ Providers 3      FREE
-  Usage            Cohere (trial key) needs a key
-  Watch            Google AI Studio needs a key
-  Status           OpenRouter needs a key
+  ⌂ Home         ❯ Cerebras ready
+  ☰ Plan     2    Groq ready
+❯ ◈ Providers 3    FREE
+  ▤ Usage          Cohere (trial key) needs a key
+  ◉ Watch          Google AI Studio needs a key
+  ✓ Status         OpenRouter needs a key
                    Z.ai API (GLM Flash) needs a key
                    PLANS
                    Alibaba Cloud Coding Plan needs a key
@@ -17,4 +17,4 @@
                    Volcengine Ark Coding Plan needs a key
                    ↓ 18 more
 
- 1-6 tabs · tab next tab · j/k move · enter open · q quit
+ 1-6 tabs · tab next tab · j/k move · / search · enter open

@@ -46,37 +46,40 @@ Update with `brew upgrade --cask tsunagi`. Remove with `tsunagi uninstall`, then
 stored from the workspace's **Providers** tab, which then checks what that
 key can serve.
 
-Then run `tsunagi`, open a provider, choose a model, and press enter on
-**Start session**.
+Then run `tsunagi`, add a target in **Plan**, and press enter on **Start
+Claude Code** in **Home**.
 
 ## The interface
 
 `tsunagi` opens a workspace with a sidebar of tabs: **Home**, **Plan**,
-**Providers**, **Usage**, **Watch** and **Status**. A saved plan opens on
-Plan; a first run opens on Providers.
+**Providers**, **Usage**, **Watch** and **Status**. It always opens on Home.
 
 ```
-◆ tsunagi 0.13.0 · claude ✓                                        Plan
-  Home           CHANNEL  mistral/mistral-large-latest +1 fallback
-  Plan     2     ❯  1  mistral-large-latest      mistral      verified    primary
-  Providers 4       2  deepseek-v4.1-flash:free  tokenharbor  verified    fallback 1
-  Usage             ACTIONS
-  Watch             + Add target
-  Status    1!      → Start session  saves the plan and starts Claude Code
- 1-6 tabs · tab next tab · j/k move · space grab · J/K swap · a add · enter start · q quit
+◆ tsunagi 0.14.0 · claude ✓                                               Home
+                   PLAN
+❯ ⌂ Home           1  mistral-large-latest  mistral  verified  primary
+  ☰ Plan     2    2  deepseek-v4.1-flash:free  tokenharbor  verified  fallback 1
+  ◈ Providers 4   SESSION
+  ▤ Usage        ❯ → Start Claude Code  saves the plan and starts a session
+  ◉ Watch
+  ✓ Status
+ 1-6 tabs · tab next tab · j/k move · enter start · q quit
 ```
 
-**Plan** is the ordered channel a session runs through. **space** picks a
-target up, `j`/`k` carries it, **space** drops it, `esc` puts it back; `J`/`K`
-swaps one step. The cursor stays on the row you moved, and the role column is
-read from position, so the top row is always `primary`. `enter` starts on the
-row you are on.
+**Home** is the dashboard: the plan, with the cursor on `→ Start Claude Code`.
+One enter saves the plan and starts Claude Code. Start lives here only.
 
-**Providers** is where keys live. `enter` opens the highlighted provider,
-`l` moves the focus into its detail pane, `a` stores a key for it (the secret
-goes straight to the keychain), and `r` checks the models again. A second key
-for the same provider is stored beside the first and the router uses both
-before it moves to the next target.
+**Plan** edits the target list. **space** picks a target up, `j`/`k` carries
+it, **space** drops it, `esc` puts it back; `J`/`K` swaps one step. `a` or
+`+ Add target` opens the target dialog: choose a provider, then its model,
+with a search field always ready. `d` removes any target, primary included.
+Plan never starts a session.
+
+**Providers** is a single list; `/` searches it. `enter` opens a provider's
+page — its endpoint, keys, models and actions — and fetches its models right
+away. `a` stores a key, `d` removes every key of that provider (after a `y`/`n`
+confirmation), `r` re-checks the models, `/` filters the models, `esc` goes
+back.
 
 Every model is marked with what a check found: `verified`, `no tools`,
 `not on tier`, or `unverified`. Checking happens when a key is stored — the
@@ -92,9 +95,9 @@ launch checks, each with the action that fixes it.
 
 tsunagi also hands Claude Code a **mod**, and only the Claude Code it starts:
 a plain `claude` never loads it. Run `/tsunagi` in a session to open a pane
-with the channel, every target's health, the recent requests and how much of
-this session went to Anthropic. It reads the router's own status, never
-Claude Code's files. `TSUNAGI_NO_MOD=1` leaves it out.
+with the channel, every target's health and the recent requests. It reads the
+router's own status, never Claude Code's files. `TSUNAGI_NO_MOD=1` leaves it
+out.
 
 The old `.claude`-touching behaviour is unchanged: nothing is written there,
 and plain sessions keep their own defaults.

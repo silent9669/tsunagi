@@ -1,0 +1,34 @@
+◆ tsunagi dev                                                                                                       Plan
+
+                              ╭─ Add target ─────────────────────────────────────────────────────────────╮
+  ⌂ Home                      │ › type to filter                                                         │
+❯ ☰ Plan     edited              │                                                                          │
+  ◈ Providers 3               │ ❯ Cerebras ready                                                         │
+  ▤ Usage                     │   Groq ready                                                             │
+  ◉ Watch                     │   Ollama ready                                                           │
+  ✓ Status                    │                                                                          │
+                              │ ↑↓ move · enter choose · esc back                                        │
+                              ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1-6 tabs · tab next tab · type filter · ↑↓ move · enter choose · esc back · q quit

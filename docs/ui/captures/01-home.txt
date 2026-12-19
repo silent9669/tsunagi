@@ -1,12 +1,12 @@
 ◆ tsunagi dev                                                                                                       Home
 
-                 HOW THIS SESSION RUNS
-❯ Home
-  Plan             SAVED CHANNEL
-  Providers 3      Nothing saved yet. Open Plan to choose the model a session starts on.
-  Usage            SESSION
-  Watch          ❯ Choose a model opens the plan
-  Status
+                   PLAN
+❯ ⌂ Home           No targets yet. Open Plan to add a model.
+  ☰ Plan          SESSION
+  ◈ Providers 3  ❯ → Open Plan  choose a model first
+  ▤ Usage
+  ◉ Watch
+  ✓ Status
 
 
 
@@ -31,4 +31,4 @@
 
 
 
- 1-6 tabs · tab next tab · j/k move · enter open · 1-6 tabs · q quit
+ 1-6 tabs · tab next tab · j/k move · enter open · q quit

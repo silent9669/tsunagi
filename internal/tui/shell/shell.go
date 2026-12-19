@@ -14,8 +14,17 @@ import (
 // Tab is one row of the sidebar.
 type Tab struct {
 	Key   string
+	Icon  string // glyph before the label; empty on a terminal without UTF-8
 	Label string
 	Badge string // a short dim count or state, right-aligned; "" for none
+}
+
+// title is the row's text: icon and label.
+func (t Tab) title() string {
+	if t.Icon == "" {
+		return t.Label
+	}
+	return t.Icon + " " + t.Label
 }
 
 // Layout is the terminal divided into the parts a screen draws in.
@@ -110,7 +119,7 @@ func Tabs(th tui.Theme, l Layout, tabs []Tab, active int) []string {
 			if i == active {
 				lead, style = th.Accent.Render(marker), th.Text
 			}
-			line := lead + style.Render(padRight(t.Label, label))
+			line := lead + style.Render(padRight(t.title(), label))
 			if t.Badge != "" {
 				line += " " + th.Dim.Render(t.Badge)
 			}
@@ -118,14 +127,14 @@ func Tabs(th tui.Theme, l Layout, tabs []Tab, active int) []string {
 		}
 		return out
 	}
-	// Inline strip: "❯ Plan  Providers  Usage"
+	// Inline strip: "❯ ⌂ Home  ☰ Plan  ◈ Providers"
 	var cells []string
 	for i, t := range tabs {
 		if i == active {
-			cells = append(cells, th.Accent.Render(t.Label))
+			cells = append(cells, th.Accent.Render(t.title()))
 			continue
 		}
-		cells = append(cells, th.Dim.Render(t.Label))
+		cells = append(cells, th.Dim.Render(t.title()))
 	}
 	sep := "   "
 	out = append(out, "  "+strings.Join(cells, th.Dim.Render(sep)))
@@ -139,7 +148,7 @@ func (l Layout) InlineTabs() bool { return l.inline }
 func maxLabel(tabs []Tab) int {
 	n := 0
 	for _, t := range tabs {
-		n = max(n, lipgloss.Width(t.Label))
+		n = max(n, lipgloss.Width(t.title()))
 	}
 	return n
 }

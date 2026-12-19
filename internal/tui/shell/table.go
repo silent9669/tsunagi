@@ -330,7 +330,10 @@ func (t Table) View() string {
 func (t Table) columnWidths(from, to int) []int {
 	var widths []int
 	for _, n := range t.Nodes[from:to] {
-		if n.Kind == NodeHead || n.Kind == NodeNote {
+		// Only item rows share columns. A heading, a note or an action row
+		// sits on its own; measuring one of them here made "+ Add target"
+		// widen the rank column and pushed every row's number to the right.
+		if n.Kind != NodeRow {
 			continue
 		}
 		for c, cell := range n.Cells {
@@ -375,9 +378,23 @@ func (t Table) rowLine(n Node, widths []int, sel bool) string {
 	if t.Held != "" {
 		b.WriteString(held)
 	}
+	used := lipgloss.Width(marker) + lipgloss.Width(held)
+	if n.Kind == NodeAction {
+		for c, cell := range n.Cells {
+			if c > 0 {
+				b.WriteString("  ")
+				used += 2
+			}
+			b.WriteString(t.style(cell.Tone).Render(cell.Text))
+			used += lipgloss.Width(cell.Text)
+		}
+		if n.Detail != "" && used+lipgloss.Width(n.Detail)+2 < t.Width {
+			b.WriteString("  " + t.th.Dim.Render(n.Detail))
+		}
+		return strings.TrimRight(b.String(), " ")
+	}
 	// The first column is short and fixed (a rank, a count): one cell of
 	// padding keeps its numbers on the cursor line instead of floating.
-	used := lipgloss.Width(marker) + lipgloss.Width(held)
 	for c, cell := range n.Cells {
 		w := 0
 		if c < len(widths) {

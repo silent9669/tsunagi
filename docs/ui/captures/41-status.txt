@@ -1,19 +1,19 @@
 ◆ tsunagi dev                                                                                                     Status
 
                  LAUNCH CHECKS
-  Home
-  Plan             CHECKS
-  Providers 3    ❯ claude    ok  /opt/homebrew/bin/claude 2.1.345 (Claude Code)
-  Usage            keychain  ok  macOS security tool found
-  Watch            config    ok
-❯ Status           catalogue ok  synced just now
-                   accounts  ok  2 provider(s) ready
+  ⌂ Home
+  ☰ Plan          CHECKS
+  ◈ Providers 3  ❯ claude    ok  /opt/homebrew/bin/claude 2.1.345 (Claude Code)
+  ▤ Usage          keychain  ok  macOS security tool found
+  ◉ Watch          config    ok
+❯ ✓ Status         catalogue ok  synced just now
+                   accounts  ok  1 provider(s) ready
                    router    ok  can listen on 127.0.0.1
                    state     ok  cache directory writable
                    settings  ok  no conflicts, nothing is changed
                    PATHS
-                   /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.rnMwH19GJn/.config/tsunagi/config.json
-                   claude: /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.HMrPlXBpuL/claude-stub
+                   /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.QAO4AgQVfU/.config/tsunagi/config.json
+                   claude: /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.s5pKFyyw23/claude-stub
 
 
 
