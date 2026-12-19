@@ -57,6 +57,7 @@ func (w workspace) Snapshot() app.Snapshot {
 	snap.UI = app.UISettings{
 		Theme: cfg.UI.Theme, Look: cfg.UI.Look, IconColor: cfg.UI.IconColor,
 		Anim:      cfg.UI.Anim == nil || *cfg.UI.Anim,
+		Intro:     cfg.UI.Intro == nil || *cfg.UI.Intro,
 		Onboarded: cfg.UI.Onboarded != nil && *cfg.UI.Onboarded,
 	}
 	snap.Plan = w.planOf(cfg)
@@ -522,6 +523,13 @@ func (w workspace) SaveUI(ui app.UISettings) error {
 	}
 	anim := ui.Anim
 	next.Anim = &anim
+	// The intro is stored only once it is turned off, so a config that has
+	// never mentioned it keeps the default.
+	if !ui.Intro {
+		next.Intro = &ui.Intro
+	} else {
+		next.Intro = nil
+	}
 	onboarded := true
 	next.Onboarded = &onboarded
 	return config.SetKey(config.Path(), "ui", next)

@@ -42,6 +42,9 @@ type UIConfig struct {
 	// IconColor names the colour of the sidebar and action icons.
 	IconColor string `json:"icon_color,omitempty"`
 	Anim      *bool  `json:"anim,omitempty"`
+	// Intro turns the boot intro on or off. Nil means on: the intro plays
+	// whenever animation does, unless the user turns it off.
+	Intro *bool `json:"intro,omitempty"`
 	// Onboarded marks that the first-run wizard has completed.
 	Onboarded *bool `json:"onboarded,omitempty"`
 }

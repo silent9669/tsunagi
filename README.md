@@ -88,8 +88,8 @@ limited per address, and a stored key is used when one exists.
 
 **Settings** shows the appearance and version, reopens setup, and checks
 GitHub for the latest release. On first run a setup wizard asks for the theme,
-icon colour and intro animation; a short boot screen plays first when
-animation is on.
+icon colour, animation and whether the boot intro plays; a short boot
+screen plays first when animation and the intro are both on.
 
 Every model is marked with what a check found: `verified`, `no tools`,
 `not on tier`, or `unverified`. Checking happens when a key is stored — the
@@ -105,7 +105,10 @@ The UI settings written to `config.json`:
 ```json
 "ui": { "theme": "colour", "icon_color": "accent", "anim": true, "onboarded": true }
 ```
-`icon_color` is one of `accent`, `green`, `amber`, `pink`, `white`.
+`icon_color` is one of `accent`, `green`, `amber`, `pink`, `white`. To skip
+the boot intro and keep every other animation, add `"intro": false`; a config
+that does not mention `intro` plays it. The setup wizard and Settings list
+the two switches apart.
 
 ## Inside the session
 

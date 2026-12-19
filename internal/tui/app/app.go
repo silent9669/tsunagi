@@ -69,7 +69,9 @@ func New(o tui.Options, be Backend) (*App, error) {
 	a := &App{opts: o, theme: th, be: be, pages: map[Tab]Page{}, w: o.W, h: o.H}
 	a.refresh()
 	a.ui = a.settings()
-	a.intro = o.Anim
+	// The intro plays when animation is on and the user has not turned the
+	// intro itself off.
+	a.intro = o.Anim && a.ui.Intro
 	if !a.snap.UI.Onboarded {
 		a.setup = newSetupWizard(a, true)
 	}

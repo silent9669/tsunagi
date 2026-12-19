@@ -202,6 +202,9 @@ type UISettings struct {
 	Look      string
 	IconColor string
 	Anim      bool
+	// Intro is whether the boot intro plays. It is its own switch: turning
+	// animation off to skip the intro also stills everything else.
+	Intro     bool
 	Onboarded bool
 }
 

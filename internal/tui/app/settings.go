@@ -30,6 +30,14 @@ func newSettingsPage(a *App, l shell.Layout) *settingsPage {
 
 func (p *settingsPage) Title() string { return "Settings" }
 
+// onOff is a boolean setting as the Settings page shows it.
+func onOff(on bool) string {
+	if on {
+		return "on"
+	}
+	return "off"
+}
+
 func (p *settingsPage) Refresh() {
 	ui := p.app.settings()
 	anim := "off"
@@ -40,7 +48,8 @@ func (p *settingsPage) Refresh() {
 		{Kind: shell.NodeHead, ID: "APPEARANCE"},
 		{Kind: shell.NodeNote, ID: "theme", Detail: "theme  " + ui.Theme},
 		{Kind: shell.NodeNote, ID: "icon", Detail: "icon color  " + ui.IconColor},
-		{Kind: shell.NodeNote, ID: "anim", Detail: "intro animation  " + anim},
+		{Kind: shell.NodeNote, ID: "anim", Detail: "animation  " + anim},
+		{Kind: shell.NodeNote, ID: "intro", Detail: "boot intro  " + onOff(ui.Intro)},
 		{Kind: shell.NodeHead, ID: "ACTIONS"},
 		{Kind: shell.NodeAction, ID: "setup", Cells: []shell.Cell{{Text: p.app.glyph("✦ ", "* ") + "Run setup again", Tone: shell.ToneAccent}}, Detail: "theme, icon color, animation"},
 		{Kind: shell.NodeAction, ID: "update", Cells: []shell.Cell{{Text: p.app.glyph("↻ ", "~ ") + "Check for updates", Tone: shell.ToneAccent}}, Detail: "latest release on GitHub"},

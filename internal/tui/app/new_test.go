@@ -181,7 +181,7 @@ func saved() *fakeBackend {
 				{Name: "claude", OK: true},
 				{Name: "config", OK: true},
 			},
-			UI: UISettings{Theme: "colour", IconColor: "accent", Anim: false, Onboarded: true},
+			UI: UISettings{Theme: "colour", IconColor: "accent", Anim: false, Intro: true, Onboarded: true},
 		},
 		models: map[string][]Model{
 			"mistral":     {{ID: "mistral-large-latest", Verify: Verified}},
@@ -1117,6 +1117,15 @@ func TestFirstRunSetupChoosesThemeIconAnim(t *testing.T) {
 	// step 2: animation; current off (cursor 1), move to on
 	m = key(t, m, press("k"))
 	m = key(t, m, enter())
+	if m.setup == nil || m.setup.step != 3 {
+		t.Fatalf("after animation, setup=%v", m.setup)
+	}
+	if !strings.Contains(m.View().Content, "Step 4 of 4") || !strings.Contains(m.View().Content, "Boot intro") {
+		t.Errorf("the fourth step does not name the boot intro:\n%s", m.View().Content)
+	}
+	// step 3: boot intro; current on (cursor 0), move to off
+	m = key(t, m, press("j"))
+	m = key(t, m, enter())
 	if m.setup != nil {
 		t.Fatal("setup did not close after the last step")
 	}
@@ -1124,8 +1133,8 @@ func TestFirstRunSetupChoosesThemeIconAnim(t *testing.T) {
 		t.Fatalf("saved UI = %+v", be.uiSaved)
 	}
 	got := be.uiSaved[0]
-	if got.Theme != "amber" || got.IconColor != "green" || !got.Anim || !got.Onboarded {
-		t.Fatalf("saved UI = %+v, want amber/green/on/onboarded", got)
+	if got.Theme != "amber" || got.IconColor != "green" || !got.Anim || got.Intro || !got.Onboarded {
+		t.Fatalf("saved UI = %+v, want amber/green/animation on/intro off/onboarded", got)
 	}
 	if m.tab != TabHome {
 		t.Errorf("after setup tab = %v, want home", m.tab)
@@ -1735,5 +1744,39 @@ func TestAKeylessProviderIsUsedOnlyByChoice(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("Kilo is still not offered as a target after the choice")
+	}
+}
+
+// TestTheIntroCanBeTurnedOffAlone is why the intro has its own switch:
+// it stops playing while animation stays on, where before the only way to
+// skip it was to turn every animation off.
+func TestTheIntroCanBeTurnedOffAlone(t *testing.T) {
+	be := saved()
+	be.snap.UI.Anim = true
+	be.snap.UI.Intro = false
+	opts := tui.DefaultOptions()
+	opts.W, opts.H, opts.Anim = 120, 34, true // the terminal allows animation
+	m, err := New(opts, be)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.intro {
+		t.Fatal("the intro started although it is turned off")
+	}
+	if m.tab != TabHome || m.page() == nil {
+		t.Fatal("with no intro the workspace did not open on Home")
+	}
+	// animation itself is untouched: the setting the session uses is still on
+	if !m.settings().Anim {
+		t.Error("turning the intro off also turned animation off")
+	}
+
+	// Settings shows the setting
+	be2 := saved()
+	be2.snap.UI.Anim, be2.snap.UI.Intro = true, false
+	m2 := newTestApp(t, be2)
+	m2.setTab(TabSettings)
+	if body := m2.page().Body(); !strings.Contains(body, "boot intro  off") || !strings.Contains(body, "animation  on") {
+		t.Errorf("Settings does not show the two switches apart:\n%s", body)
 	}
 }

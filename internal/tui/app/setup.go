@@ -40,17 +40,18 @@ func (a *App) iconStyle() lipgloss.Style { return iconStyleFor(a.theme, a.ui.Ico
 type setupWizard struct {
 	app      *App
 	firstRun bool
-	step     int // 0 theme, 1 icon color, 2 intro animation
+	step     int // 0 theme, 1 icon color, 2 animation, 3 boot intro
 	cursor   int
 	theme    string
 	icon     string
 	anim     bool
+	intro    bool // whether the boot intro plays
 	err      string
 }
 
 func newSetupWizard(a *App, firstRun bool) *setupWizard {
 	ui := a.settings()
-	w := &setupWizard{app: a, firstRun: firstRun, theme: ui.Theme, icon: ui.IconColor, anim: ui.Anim}
+	w := &setupWizard{app: a, firstRun: firstRun, theme: ui.Theme, icon: ui.IconColor, anim: ui.Anim, intro: ui.Intro}
 	w.cursor = w.cursorForStep()
 	return w
 }
@@ -70,7 +71,7 @@ func (w *setupWizard) options() []string {
 		return setupThemes
 	case 1:
 		return setupIconColors
-	case 2:
+	case 2, 3:
 		return []string{"on", "off"}
 	}
 	return nil
@@ -83,7 +84,11 @@ func (w *setupWizard) value() string {
 	case 1:
 		return w.icon
 	}
-	if w.anim {
+	on := w.anim
+	if w.step == 3 {
+		on = w.intro
+	}
+	if on {
 		return "on"
 	}
 	return "off"
@@ -97,6 +102,8 @@ func (w *setupWizard) setValue(v string) {
 		w.icon = v
 	case 2:
 		w.anim = v == "on"
+	case 3:
+		w.intro = v == "on"
 	}
 }
 
@@ -107,7 +114,11 @@ func (w *setupWizard) cursorForStep() int {
 	case 1:
 		return indexOf(setupIconColors, w.icon)
 	}
-	if w.anim {
+	on := w.anim
+	if w.step == 3 {
+		on = w.intro
+	}
+	if on {
 		return 0
 	}
 	return 1
@@ -130,7 +141,7 @@ func (w *setupWizard) key(k tea.KeyPressMsg) tea.Cmd {
 		return nil
 	case isSubmit(k):
 		w.setValue(opts[w.cursor])
-		if w.step < 2 {
+		if w.step < 3 {
 			w.step++
 			w.cursor = w.cursorForStep()
 			w.err = ""
@@ -165,6 +176,7 @@ func (a *App) finishSetup(w *setupWizard) {
 	ui.Theme = w.theme
 	ui.IconColor = w.icon
 	ui.Anim = w.anim
+	ui.Intro = w.intro
 	ui.Onboarded = true
 	if err := a.be.SaveUI(ui); err != nil {
 		w.err = err.Error()
@@ -195,7 +207,7 @@ func (a *App) setupView() string {
 	w := a.setup
 	l := shell.Mount(a.w, a.h, 0)
 	bar := a.theme.BrandBar(Version, "Setup", l.W, a.opts.UTF8)
-	steps := []string{"Theme", "Icon color", "Intro animation"}
+	steps := []string{"Theme", "Icon color", "Animation", "Boot intro"}
 	opts := w.options()
 
 	cand := a.theme
@@ -205,7 +217,7 @@ func (a *App) setupView() string {
 		}
 	}
 	lines := []string{
-		a.theme.Dim.Render(fmt.Sprintf("Step %d of 3 · %s", w.step+1, steps[w.step])),
+		a.theme.Dim.Render(fmt.Sprintf("Step %d of 4 · %s", w.step+1, steps[w.step])),
 		"",
 	}
 	for i, o := range opts {
@@ -221,7 +233,7 @@ func (a *App) setupView() string {
 		lines = append(lines, lead+style.Render(label))
 	}
 	lines = append(lines, "")
-	lines = append(lines, w.preview(a, cand)...)
+	lines = append(lines, w.preview(a, cand, steps[w.step])...)
 	if w.err != "" {
 		lines = append(lines, "", a.theme.Err.Render(w.err))
 	}
@@ -257,7 +269,7 @@ func (a *App) setupTitle() string {
 // frame with the theme's real roles (accent, verified, warning, error, dim)
 // and the icon colour applied to a tab row, so theme and icon colour each show
 // a visible difference before it is saved.
-func (w *setupWizard) preview(a *App, cand tui.Theme) []string {
+func (w *setupWizard) preview(a *App, cand tui.Theme, step string) []string {
 	icon := w.icon
 	if w.step == 1 {
 		icon = setupIconColors[w.cursor]
@@ -291,12 +303,12 @@ func (w *setupWizard) preview(a *App, cand tui.Theme) []string {
 		"  deepseek-v4-flash   "+cand.Warn.Render(warn)+dot+cand.Dim.Render("2.4s"),
 		"  gpt-6-luna          "+cand.Err.Render(fail),
 	)
-	if w.step == 2 {
+	if w.step == 2 || w.step == 3 {
 		state := "on"
 		if w.cursor == 1 {
 			state = "off"
 		}
-		rows = append(rows, "", cand.Text.Render("Intro animation: "+state))
+		rows = append(rows, "", cand.Text.Render(step+": "+state))
 	}
 	return rows
 }
