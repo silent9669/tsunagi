@@ -72,6 +72,18 @@ key() {
   sleep "${3:-0.6}"
 }
 text() { tmux send-keys -l -t "$1" "$2"; sleep "${3:-0.6}"; }
+# waitfor waits for a pattern on the pane instead of a fixed sleep, so a slow
+# start waits and a fast one moves on. It returns 0 either way: the checks
+# below say what should be on the screen.
+waitfor() {
+  i=0
+  while [ "$i" -lt 60 ]; do
+    tmux capture-pane -p -t "$1" 2>/dev/null | grep -q "$2" && return 0
+    sleep 0.15
+    i=$((i+1))
+  done
+  return 0
+}
 ok=1
 chk() { grep -q "$2" "$OUT/$1.txt" || { echo "MISSING in $1: $2"; ok=0; }; }
 nope() { grep -q "$2" "$OUT/$1.txt" && { echo "LEAKED in $1: $2"; ok=0; } || true; }
@@ -81,7 +93,7 @@ nope() { grep -q "$2" "$OUT/$1.txt" && { echo "LEAKED in $1: $2"; ok=0; } || tru
 S=tsunagi-e2e; SESS="$S"
 tmux new-session -d -s $S -x 120 -y 34 \
   "env $ENVV sh -c 'stty -a > \"$OUT/stty-before.txt\"; \"$T\"; echo APP-EXIT=\$?; stty -a > \"$OUT/stty-after.txt\"; exec sh'"
-sleep 2
+waitfor $S "Home"
 cap $S 01-home
 chk 01-home "Home"
 chk 01-home "PLAN"
@@ -128,7 +140,7 @@ echo "$PLANCFG" > "$HOME/.config/tsunagi/config.json"
 P=tsunagi-e2e-plan; SESS="$SESS $P"
 PH=$(fresh_home "$PLANCFG")
 tmux new-session -d -s $P -x 120 -y 34 "env HOME='$PH' $BASE '$T'; echo APP-EXIT=\$?; sleep 20"
-sleep 2
+waitfor $P "Start Claude Code"
 # a bare tsunagi opens on Home; the plan is one tab away
 cap $P 09b-home-saved
 chk 09b-home-saved "Start Claude Code"
@@ -213,7 +225,7 @@ SAVECHK
 H=tsunagi-e2e-home; SESS="$SESS $H"
 HH=$(fresh_home "$(cat "$PH/.config/tsunagi/config.json")")
 tmux new-session -d -s $H -x 120 -y 34 "env HOME='$HH' $BASE sh -c '\"$T\"; exec sh'"
-sleep 2
+waitfor $H "Start Claude Code"
 cap $H 20-home
 chk 20-home "PLAN"
 chk 20-home "Start Claude Code"
@@ -234,7 +246,7 @@ chk 21-home-start "STUB-CLAUDE-OK"
 K=tsunagi-e2e-key; SESS="$SESS $K"
 KH=$(fresh_home '{"ui":{"anim":false,"onboarded":true}}')
 tmux new-session -d -s $K -x 120 -y 34 "env HOME='$KH' $BASE '$T'"
-sleep 2
+waitfor $K "Home"
 key $K 3 0.6
 # search, then enter opens the provider's page
 key $K / 0.4
@@ -271,7 +283,7 @@ tmux kill-session -t $K 2>/dev/null || true
 W=tsunagi-e2e-tabs; SESS="$SESS $W"
 WH=$(fresh_home)
 tmux new-session -d -s $W -x 120 -y 34 "env HOME='$WH' $BASE '$T'"
-sleep 2
+waitfor $W "Home"
 key $W 5 0.6
 cap $W 41-status
 chk 41-status "CHECKS"
@@ -307,7 +319,7 @@ RH=$(fresh_home "$PLANCFG")
 RE=$(mktemp -d)
 echo '{"groq":"dummy","cerebras":"dummy"}' > "$RE/keys.json"
 tmux new-session -d -s $R -x 120 -y 34 "env HOME='$RH' TSUNAGI_E2E_DIR='$RE' TSUNAGI_E2E_CLAUDE='$E2E/claude-stub' TSUNAGI_NO_ANIM=1 TSUNAGI_NO_MOD=1 '$T'"
-sleep 2
+waitfor $R "Home"
 key $R 3 0.8
 key $R / 0.4
 text $R groq 0.6
@@ -339,7 +351,7 @@ for sz in "120 42" "100 30" "80 24" "60 20" "40 12" "30 8"; do
   s="tsunagi-e2e-cap$w"; SESS="$SESS $s"
   CH=$(fresh_home "$PLANCFG")
   tmux new-session -d -s "$s" -x "$w" -y "$h" "env HOME='$CH' $BASE '$T'"
-  sleep 1.5
+  waitfor "$s" "Home"
   cap "$s" "plan-${w}x${h}"
   key "$s" 3 0.6
   cap "$s" "providers-${w}x${h}"
@@ -354,7 +366,7 @@ chk "providers-120x42" "READY"
 for th in colour mono; do
   s="tsunagi-e2e-$th"; SESS="$SESS $s"
   tmux new-session -d -s "$s" -x 100 -y 30 "env $ENVV '$T' --theme $th"
-  sleep 1.5
+  waitfor "$s" "Home"
   tmux capture-pane -p -e -t "$s" | expand -t 8 > "$OUT/plan-100x30-$th-ansi.txt"
   tmux kill-session -t "$s" 2>/dev/null || true
 done
@@ -364,7 +376,7 @@ done
 s=tsunagi-e2e-ascii; SESS="$SESS $s"
 AH=$(fresh_home "$PLANCFG")
 tmux new-session -d -s "$s" -x 80 -y 20 "env HOME='$AH' $BASE LANG=C LC_ALL=C '$T'"
-sleep 1.5
+waitfor "$s" "Home"
 cap "$s" plan-ascii
 tmux kill-session -t "$s" 2>/dev/null || true
 nope plan-ascii '(❯|›|⌂)'

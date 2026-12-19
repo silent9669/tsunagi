@@ -1780,3 +1780,41 @@ func TestTheIntroCanBeTurnedOffAlone(t *testing.T) {
 		t.Errorf("Settings does not show the two switches apart:\n%s", body)
 	}
 }
+
+// TestTheWholeSetupWizardFollowsTheTheme: changing the theme in the wizard
+// redraws the whole screen in it, not only the little preview box. Before,
+// the wizard chrome stayed in the old theme until setup finished.
+func TestTheWholeSetupWizardFollowsTheTheme(t *testing.T) {
+	be := saved()
+	be.snap.UI.Onboarded = false
+	be.snap.UI.Theme = "colour"
+	opts := tui.DefaultOptions()
+	opts.W, opts.H, opts.Anim = 100, 30, false
+	m, err := New(opts, be)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.setup == nil || m.setup.step != 0 {
+		t.Fatal("setup did not open on the theme step")
+	}
+	cand, err := tui.NewTheme("amber", opts.Profile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := cand.Accent.Render("◆ tsunagi")
+	if strings.Contains(m.View().Content, want) {
+		t.Fatal("the wizard already draws in amber before it is chosen")
+	}
+	m = key(t, m, press("j")) // highlight amber
+	if got := m.View().Content; !strings.Contains(got, want) {
+		t.Errorf("the wizard chrome did not follow the highlighted theme:\n%s", plain(got))
+	}
+	// Choosing it and moving to the next step keeps the new theme.
+	m = key(t, m, enter())
+	if m.setup == nil || m.setup.step != 1 {
+		t.Fatal("enter did not move past the theme step")
+	}
+	if got := m.View().Content; !strings.Contains(got, want) {
+		t.Errorf("the next step went back to the old theme:\n%s", plain(got))
+	}
+}

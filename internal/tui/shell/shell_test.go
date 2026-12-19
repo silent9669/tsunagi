@@ -3,6 +3,7 @@ package shell
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
@@ -523,5 +524,35 @@ func TestRenderBoundaryDropsControlSequences(t *testing.T) {
 	styled := th.Err.Render("red")
 	if got := sanitize(styled); got != styled {
 		t.Errorf("sanitize changed a styled line: %q, want %q", got, styled)
+	}
+}
+
+// TestSanitizeRefusesMalformedSequences covers the shapes a terminal might
+// act on even though the sequence is not the SGR the renderer emits: an SGR
+// with a non-parameter byte inside it, an escape that is never terminated,
+// and bytes that are not valid UTF-8. Every one is dropped whole.
+func TestSanitizeRefusesMalformedSequences(t *testing.T) {
+	cases := map[string]string{
+		"\x1b[31;1mok\x1b[0m": "\x1b[31;1mok\x1b[0m", // plain SGR survives
+		"\x1b[31?mok":         "\x1b[31?mok",         // ? is an SGR parameter too
+		"\x1b[31\x01mok":      "ok",                  // a control byte inside the parameters drops the whole sequence
+		"\x1b[2J\x1b[Hok":     "ok",                  // erase and cursor position are dropped
+		"\x1b]0;title\x07ok":  "ok",                  // OSC title
+		"\x1b]0;title":        "",                    // unterminated OSC
+		"\x1b[31":             "",                    // unterminated CSI
+		"a\x1b(Bb":            "ab",                  // charset selection
+		"a\x1b7b":             "ab",                  // save cursor
+		"a\xff\xfeb":          "ab",                  // bytes that are not UTF-8
+		"a\x1b[31m\xff":       "a\x1b[31m",           // bad byte after valid styling: styling stays, byte goes
+		"a\u009b31mb":         "a31mb",               // C1 CSI dropped; its bytes are plain text
+	}
+	for in, want := range cases {
+		got := sanitize(in)
+		if got != want {
+			t.Errorf("sanitize(%q) = %q, want %q", in, got, want)
+		}
+		if !utf8.ValidString(got) {
+			t.Errorf("sanitize(%q) emitted invalid UTF-8: %q", in, got)
+		}
 	}
 }

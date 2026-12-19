@@ -206,25 +206,31 @@ func (a *App) finishSetup(w *setupWizard) {
 func (a *App) setupView() string {
 	w := a.setup
 	l := shell.Mount(a.w, a.h, 0)
-	bar := a.theme.BrandBar(Version, "Setup", l.W, a.opts.UTF8)
 	steps := []string{"Theme", "Icon color", "Animation", "Boot intro"}
 	opts := w.options()
 
-	cand := a.theme
-	if w.step == 0 {
-		if th, err := tui.NewTheme(w.theme, a.opts.Profile()); err == nil {
-			cand = th
-		}
+	// The whole wizard is drawn in the theme being considered, not only its
+	// preview box: on the theme step that is the one under the cursor, and
+	// on the later steps the one already chosen. Moving the cursor
+	// therefore redraws every line of the wizard in the new colours.
+	themeName := w.theme
+	if w.step == 0 && w.cursor >= 0 && w.cursor < len(opts) {
+		themeName = opts[w.cursor]
 	}
+	cand := a.theme
+	if th, err := tui.NewTheme(themeName, a.opts.Profile()); err == nil {
+		cand = th
+	}
+	bar := cand.BrandBar(Version, "Setup", l.W, a.opts.UTF8)
 	lines := []string{
-		a.theme.Dim.Render(fmt.Sprintf("Step %d of 4 · %s", w.step+1, steps[w.step])),
+		cand.Dim.Render(fmt.Sprintf("Step %d of 4 · %s", w.step+1, steps[w.step])),
 		"",
 	}
 	for i, o := range opts {
 		lead := "  "
-		style := a.theme.Text
+		style := cand.Text
 		if i == w.cursor {
-			lead, style = a.theme.Accent.Render("❯ "), a.theme.Selected
+			lead, style = cand.Accent.Render("❯ "), cand.Selected
 		}
 		label := o
 		if o == w.value() {
@@ -235,7 +241,7 @@ func (a *App) setupView() string {
 	lines = append(lines, "")
 	lines = append(lines, w.preview(a, cand, steps[w.step])...)
 	if w.err != "" {
-		lines = append(lines, "", a.theme.Err.Render(w.err))
+		lines = append(lines, "", cand.Err.Render(w.err))
 	}
 	hint := "↑↓ move · enter continue · esc skip"
 	if !w.firstRun {
@@ -243,7 +249,7 @@ func (a *App) setupView() string {
 	}
 
 	b := shell.Box{Title: a.setupTitle(), Body: lines, Footer: hint}
-	box := shell.Center(shell.Dialog(a.theme, shell.DialogWidth(b, max(l.BodyW-4, 20)), a.opts.UTF8, b), l.BodyW)
+	box := shell.Center(shell.Dialog(cand, shell.DialogWidth(b, max(l.BodyW-4, 20)), a.opts.UTF8, b), l.BodyW)
 	top := max((l.BodyH-len(box))/2, 0)
 	body := make([]string, 0, len(box)+top)
 	for i := 0; i < top; i++ {
@@ -251,8 +257,8 @@ func (a *App) setupView() string {
 	}
 	body = append(body, box...)
 
-	rows := shell.Frame(a.theme, l, bar, nil, body)
-	hints := shell.Hints(a.theme, l, []shell.Hint{
+	rows := shell.Frame(cand, l, bar, nil, body)
+	hints := shell.Hints(cand, l, []shell.Hint{
 		shell.H("↑↓", "move"), shell.H("enter", "choose"), shell.H("esc", "skip"),
 	})
 	return rows + "\n" + hints
