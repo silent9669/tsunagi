@@ -156,3 +156,66 @@ are not repeated:
 - Whether real providers throttle at 12 concurrent probes.
 - Whether the icons are hard to read in the maintainer's terminal.
 - The real-time cost of a full sweep against Token Harbor.
+
+## Refactor plan
+
+The parts that needed a structural change, and what became of them.
+
+### Model verification (section A)
+
+- One state per model beyond the four that settle it: `Transient` means
+  asked and no settling answer came back, distinct from `Unverified` (never
+  asked). It is appended to the enum, because the values are stored in
+  `verified.json`.
+- One scheduler for both a pasted key and `r`: a sweep asks the models whose
+  answer does not still stand, never-asked first, at most 24 a sweep. Four
+  sweeps reach 101 models; no model is asked twice while its answer stands.
+- A sweep keeps answers; only removing a key forgets them.
+- A rate limit stores a retry time from the provider's `Retry-After`, held
+  within 30 seconds and an hour, and the model is left alone until then.
+- The sweep runs on the caller's context. Leaving the page, closing the
+  dialog or starting another sweep cancels it, and answers already written
+  stay cached.
+- The page says how far the check has got under the MODELS heading.
+
+Tests: `verify_sweep_test.go` drives the real `Refresh` against a fake
+provider (convergence, no repeats, cancellation, rate limit, retry bounds),
+in the normal build. `probe_test.go` covers `pending` and the cache.
+
+### Width policy (B1)
+
+One number: `shell.Layout.ContentWidth()` is the whole body, and the seven
+per-page `min(…, 100)` clamps are gone. Rows are fitted as a whole instead
+of per column: the trailing columns give up cells first, the name last, and
+a row's note is cut to the room left rather than dropped whole.
+
+### Dialog renderer (C)
+
+One renderer, `shell.Box` (title, body lines, footer). Dialog width is
+measured from what it must show, up to the room the page has. The target
+dialog lays its list out for the room, measures the box, then lays the list
+out again for the box. The key form, remove prompt and setup wizard use the
+same box.
+
+### Rows and tables (B2)
+
+Home's plan rows are table rows with cells, the same shape as the Plan
+tab's, instead of a single `fmt.Sprintf` string.
+
+### Render boundary (G4)
+
+`shell.sanitize` strips control sequences from every string the shell draws
+(table cells, notes, headings, dialog title and body, sidebar labels, hints,
+brand bar). SGR styling the renderer emits is kept; everything else is
+dropped, including malformed sequences and invalid UTF-8.
+
+### Decisions taken with the maintainer
+
+- Watch tab removed; the router's status document now carries a per-provider
+  usage total (requests, tokens, failures, skipped accounts, last time) and
+  the in-session `/tsunagi` pane draws it as a third tab.
+- A keyless provider (Kilo) is used only after the user chooses "Use with no
+  key" on its page; the choice lives in `config.json` as
+  `"keyless": ["kilo"]`. Kilo's gateway docs state anonymous access for free
+  models, rate limited per IP address.
+- The boot intro has its own switch (`ui.intro`), separate from animation.
