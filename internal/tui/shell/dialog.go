@@ -8,10 +8,34 @@ import (
 	"github.com/silent9669/tsunagi/internal/tui"
 )
 
-// Dialog draws a titled box around body lines, w cells wide. Rounded borders
-// on a UTF-8 terminal, plain +-| otherwise. Body lines keep their colour but
-// are clipped to the inner width so they can never push the box out.
-func Dialog(th tui.Theme, w int, utf8 bool, title string, lines []string) []string {
+// Box is one dialog: a title in the top border, the body lines, a hairline,
+// and a dim footer row of keys. It is the only shape a dialog takes, so
+// every dialog in the workspace is drawn and sized the same way.
+type Box struct {
+	Title  string
+	Body   []string
+	Footer string
+}
+
+// DialogWidth is how wide a dialog should be for the body it has to show:
+// its widest line, plus the border and the padding, and no wider than the
+// room the page gives it. A dialog is sized by what it must show, so a
+// model name and its note are not cut while the terminal has space.
+func DialogWidth(b Box, room int) int {
+	need := lipgloss.Width(b.Title) + 4
+	for _, l := range b.Body {
+		need = max(need, lipgloss.Width(l)+4)
+	}
+	if b.Footer != "" {
+		need = max(need, lipgloss.Width(b.Footer)+4)
+	}
+	return min(max(need, 20), max(room, 20))
+}
+
+// Dialog draws a Box w cells wide. Rounded borders on a UTF-8 terminal, plain
+// +-| otherwise. Every line is cut to the inner width, so nothing can push
+// the box out. The footer is left out when it cannot be read in the width.
+func Dialog(th tui.Theme, w int, utf8 bool, b Box) []string {
 	w = max(w, 20)
 	inner := w - 4
 	h, v := "─", "│"
@@ -19,74 +43,24 @@ func Dialog(th tui.Theme, w int, utf8 bool, title string, lines []string) []stri
 	if !utf8 {
 		h, v, tl, tr, bl, br = "-", "|", "+", "+", "+", "+"
 	}
-	t := clip(title, max(inner-2, 1))
-	top := tl + h + " " + t + " "
+	border := th.Border
+	row := func(text string) string {
+		return border.Render(v) + " " + text + strings.Repeat(" ", max(inner-lipgloss.Width(text), 0)) + " " + border.Render(v)
+	}
+	top := border.Render(tl+h) + " " + clip(b.Title, max(inner-2, 1)) + " "
 	if rem := w - lipgloss.Width(top) - 1; rem > 0 {
-		top += strings.Repeat(h, rem)
+		top += border.Render(strings.Repeat(h, rem))
 	}
-	top += tr
-	body := lipgloss.NewStyle().MaxWidth(inner)
-	out := []string{th.Border.Render(top)}
-	for _, l := range lines {
-		line := body.Render(l)
-		line += strings.Repeat(" ", max(inner-lipgloss.Width(line), 0))
-		out = append(out, th.Border.Render(v)+" "+line+" "+th.Border.Render(v))
+	out := []string{top + border.Render(tr)}
+	for _, l := range b.Body {
+		out = append(out, row(lipgloss.NewStyle().MaxWidth(inner).Render(l)))
 	}
-	out = append(out, th.Border.Render(bl+strings.Repeat(h, w-2)+br))
+	if b.Footer != "" && lipgloss.Width(b.Footer) <= inner {
+		out = append(out, row(border.Render(strings.Repeat(h, inner))))
+		out = append(out, row(th.Dim.Render(b.Footer)))
+	}
+	out = append(out, border.Render(bl+strings.Repeat(h, w-2)+br))
 	return out
-}
-
-// DialogWithFooter draws a titled box whose last inner row is a bar of key
-// hints, separated by a light rule. The body keeps its colour; the bar is
-// dim, so the keys read as instructions rather than as content.
-func DialogWithFooter(th tui.Theme, w int, utf8 bool, title string, lines []string, footer string) []string {
-	if footer == "" {
-		return Dialog(th, w, utf8, title, lines)
-	}
-	out := Dialog(th, w, utf8, title, append(lines, "", splitRule(th, w-4, utf8)))
-	// the last line is Dialog's bottom border; insert the footer above it
-	h := "─"
-	if !utf8 {
-		h = "-"
-	}
-	v := "│"
-	if !utf8 {
-		v = "|"
-	}
-	inner := w - 4
-	f := truncateCells(footer, inner)
-	f += strings.Repeat(" ", max(inner-lipgloss.Width(f), 0))
-	row := th.Border.Render(v) + " " + th.Dim.Render(f) + " " + th.Border.Render(v)
-	out = append(out[:len(out)-1], row, out[len(out)-1])
-	_ = h
-	return out
-}
-
-// truncateCells cuts s to n cells, measuring escapes as zero width.
-func truncateCells(s string, n int) string {
-	if n <= 0 || lipgloss.Width(s) <= n {
-		return s
-	}
-	var b strings.Builder
-	used := 0
-	for _, r := range s {
-		w := lipgloss.Width(string(r))
-		if used+w > n {
-			break
-		}
-		b.WriteRune(r)
-		used += w
-	}
-	return b.String()
-}
-
-// splitRule is the hairline drawn between a dialog's body and its keys.
-func splitRule(th tui.Theme, w int, utf8 bool) string {
-	h := "─"
-	if !utf8 {
-		h = "-"
-	}
-	return th.Border.Render(strings.Repeat(h, max(w, 1)))
 }
 
 // Center pads every line on the left so the block sits in the middle of

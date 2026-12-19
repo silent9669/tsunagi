@@ -432,8 +432,6 @@ func (p *providersPage) Init() tea.Cmd { return nil }
 // into it instead of switching pages.
 func (p *providersPage) Typing() bool { return p.searching || p.form != nil || p.remove != nil }
 
-func (p *providersPage) FocusNext(int) {}
-
 func (p *providersPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case shell.Sized:
@@ -671,7 +669,6 @@ func (p *providersPage) accountsOf() Provider {
 
 func (p *providersPage) formView() string {
 	f := p.form
-	w := dialogWidth(p.l.BodyW)
 	lines := []string{
 		p.th.Text.Render(f.title), "",
 		f.in.View().Content, "",
@@ -680,8 +677,14 @@ func (p *providersPage) formView() string {
 	if f.err != "" {
 		lines = append(lines, "", p.th.Err.Render(f.err))
 	}
-	box := shell.DialogWithFooter(p.th, w, p.app.opts.UTF8, "Store a key", lines, "enter save · esc cancel")
-	return strings.Join(shell.Center(box, p.l.BodyW), "\n")
+	return p.dialog(shell.Box{Title: "Store a key", Body: lines, Footer: "enter save · esc cancel"})
+}
+
+// dialog draws one dialog centred in the page, as wide as its content needs.
+func (p *providersPage) dialog(b shell.Box) string {
+	room := max(p.l.BodyW-4, 20)
+	w := shell.DialogWidth(b, room)
+	return strings.Join(shell.Center(shell.Dialog(p.th, w, p.app.opts.UTF8, b), p.l.BodyW), "\n")
 }
 
 func (p *providersPage) removeView() string {
@@ -695,8 +698,7 @@ func (p *providersPage) removeView() string {
 		p.th.Dim.Render("The provider stays in the list; add a key again to use it."),
 		p.th.Dim.Render("Its targets also leave the plan."), "",
 	}
-	box := shell.DialogWithFooter(p.th, dialogWidth(p.l.BodyW), p.app.opts.UTF8, "Remove keys", lines, "y remove · n keep · esc cancel")
-	return strings.Join(shell.Center(box, p.l.BodyW), "\n")
+	return p.dialog(shell.Box{Title: "Remove keys", Body: lines, Footer: "y remove · n keep · esc cancel"})
 }
 
 func (p *providersPage) updateForm(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -828,13 +830,18 @@ func (p *providersPage) applyModels(v modelsMsg) {
 }
 
 func (p *providersPage) answerRemove(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	pending := p.remove
-	p.remove = nil
-	if !isRune(k, 'y') && !isRune(k, 'Y') {
-		p.resize()
+	// The prompt promises "y remove · n keep · esc cancel", so those are
+	// the keys it answers. Any other key leaves it open: a key pressed by
+	// accident, such as j, must not dismiss a question this destructive.
+	confirm := isRune(k, 'y') || isRune(k, 'Y')
+	cancel := isRune(k, 'n') || isRune(k, 'N') || k.Code == tea.KeyEscape
+	if !confirm && !cancel {
 		return p, nil
 	}
-	if pending == nil {
+	pending := p.remove
+	p.remove = nil
+	if !confirm || pending == nil {
+		p.resize()
 		return p, nil
 	}
 	if err := p.app.be.RemoveKeys(pending.provider); err != nil {

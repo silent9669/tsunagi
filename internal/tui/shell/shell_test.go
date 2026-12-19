@@ -409,3 +409,55 @@ func TestClipNeverAnswersWiderThanAsked(t *testing.T) {
 		t.Errorf("clip(\"abcdef\", 3) = %q, want ab…", got)
 	}
 }
+
+// TestDialogRowsAreOneWidth: every row of a dialog is as wide as its top
+// border, whatever the lines inside it and however wide the box is asked
+// to be. The footer is drawn by the same renderer as the body, so it
+// cannot push the box out; it used to be spliced into the body's output.
+func TestDialogRowsAreOneWidth(t *testing.T) {
+	th := theme(t)
+	long := strings.Repeat("model-name-", 20)
+	for _, utf8 := range []bool{true, false} {
+		for _, w := range append([]int{0, 12}, widths...) {
+			b := Box{
+				Title:  "Change model · a provider with a long name",
+				Body:   []string{"› type to filter", "", long, th.Err.Render("an error line that is far too long to fit") + long},
+				Footer: "↑↓ move · enter choose · esc back",
+			}
+			for _, l := range Dialog(th, w, utf8, b) {
+				if got := lipgloss.Width(l); got > max(w, 20) {
+					t.Errorf("utf8=%v w=%d: a dialog row is %d cells: %q", utf8, w, got, strip(l))
+				}
+			}
+			rows := Dialog(th, w, utf8, b)
+			first := lipgloss.Width(rows[0])
+			for _, l := range rows[1:] {
+				if got := lipgloss.Width(l); got != first {
+					t.Errorf("utf8=%v w=%d: a row is %d cells, the top is %d: %q", utf8, w, got, first, strip(l))
+				}
+			}
+		}
+	}
+}
+
+// TestDialogWidthFollowsTheContent: a dialog is as wide as its widest line
+// needs, and no wider than the room it is given.
+func TestDialogWidthFollowsTheContent(t *testing.T) {
+	// A dialog is never narrower than 20 cells, so the content is wider
+	// than that: the footer here is the widest line.
+	footer := "↑↓ move · enter choose · esc back"
+	b := Box{Title: "Add target", Body: []string{"a short line"}, Footer: footer}
+	if got, want := DialogWidth(b, 80), lipgloss.Width(footer)+4; got != want {
+		t.Errorf("a short dialog is %d cells, want %d", got, want)
+	}
+	long := Box{Body: []string{strings.Repeat("x", 60)}}
+	if got := DialogWidth(long, 80); got != 64 {
+		t.Errorf("a 60-cell line gives a %d-cell dialog, want 64", got)
+	}
+	if got := DialogWidth(long, 40); got != 40 {
+		t.Errorf("a long line in 40 cells of room gives %d, want 40", got)
+	}
+	if got := DialogWidth(Box{}, 8); got != 20 {
+		t.Errorf("no room at all gives %d, want the 20-cell minimum", got)
+	}
+}

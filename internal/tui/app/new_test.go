@@ -151,7 +151,6 @@ func enter() tea.KeyPressMsg { return tea.KeyPressMsg{Code: tea.KeyEnter} }
 func saved() *fakeBackend {
 	return &fakeBackend{
 		snap: Snapshot{
-			Version:     "test",
 			ClaudePath:  "/usr/local/bin/claude",
 			ConfigPath:  "/tmp/config.json",
 			LaunchModel: "mistral/auto",
@@ -1478,5 +1477,122 @@ func TestEscapeFromAnEditClosesTheDialog(t *testing.T) {
 	p := m.page().(*planPage)
 	if p.add == nil || p.add.step != 0 {
 		t.Fatal("escape from the add dialog's model list did not go back to the providers")
+	}
+}
+
+// TestDialogIsAsWideAsWhatItShows is the dialog defect in the brief: the
+// box was a fixed width, so a long model name and its note were cut while
+// the terminal had room. A dialog is now measured from its content, and
+// nothing in it draws past its border.
+func TestDialogIsAsWideAsWhatItShows(t *testing.T) {
+	const longID = "deepseek-v4-1-flash-1017-ultrafast-extended-context-version"
+	const note = "this model is not available to this key"
+	be := saved()
+	be.models["tokenharbor"] = []Model{{ID: longID, Verify: Blocked, Note: note}, {ID: "deepseek-v4", Verify: Verified}}
+	for _, wh := range [][2]int{{40, 24}, {60, 24}, {80, 24}, {120, 34}, {160, 40}} {
+		w, h := wh[0], wh[1]
+		opts := tui.DefaultOptions()
+		opts.W, opts.H, opts.Anim = w, h, false
+		m, err := New(opts, be)
+		if err != nil {
+			t.Fatal(err)
+		}
+		nm, _ := m.Update(tea.WindowSizeMsg{Width: w, Height: h})
+		m = nm.(*App)
+		m.setTab(TabPlan)
+		m.page().(*planPage).table.Select("tokenharbor/deepseek-v4")
+		m = key(t, m, enter())
+		view := m.View().Content
+		if !fits(view, w, h) {
+			t.Errorf("%dx%d: the dialog does not fit the screen:\n%s", w, h, plain(view))
+		}
+		// Where the body has room for the name and the state column, the
+		// name is shown whole. (The border, the padding and the gaps take
+		// 12 cells; the state column takes 11.)
+		body := m.page().(*planPage).l.BodyW
+		if body >= len(longID)+11+12 && !strings.Contains(plain(view), longID) {
+			t.Errorf("%dx%d: the model name is cut though the body is %d cells:\n%s", w, h, body, plain(view))
+		}
+	}
+}
+
+// plain removes colour escapes so a test can read the cells a view draws.
+func plain(s string) string {
+	var b strings.Builder
+	esc := false
+	for _, r := range s {
+		switch {
+		case r == '\x1b':
+			esc = true
+		case esc && (r == 'm' || r == 'K'):
+			esc = false
+		case !esc:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// TestRemovePromptAnswersOnlyTheKeysItNames: the prompt says "y remove ·
+// n keep · esc cancel", so y removes, n and escape keep, and any other key
+// leaves the question open.
+func TestRemovePromptAnswersOnlyTheKeysItNames(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		key  tea.KeyPressMsg
+		want int // removed providers after the key
+		open bool
+	}{
+		{"y removes", press("y"), 1, false},
+		{"Y removes", press("Y"), 1, false},
+		{"n keeps", press("n"), 0, false},
+		{"escape keeps", tea.KeyPressMsg{Code: tea.KeyEscape}, 0, false},
+		{"j leaves it open", press("j"), 0, true},
+		{"enter leaves it open", enter(), 0, true},
+	} {
+		be := saved()
+		m := newTestApp(t, be)
+		m.setTab(TabProviders)
+		m.page().(*providersPage).list.Select("mistral")
+		m = key(t, m, enter())
+		m = key(t, m, press("d"))
+		m = key(t, m, c.key)
+		p := m.page().(*providersPage)
+		if len(be.removed) != c.want || (p.remove != nil) != c.open {
+			t.Errorf("%s: removed %v, prompt open %v; want %d removed, open %v", c.name, be.removed, p.remove != nil, c.want, c.open)
+		}
+	}
+}
+
+// TestAddDialogSaysWhenEveryModelIsTaken: with every model of the provider
+// already in the plan, the dialog says so before a row is chosen, instead
+// of leaving a choice that can only answer "already in the plan". Editing
+// a row is not blocked by this: the row being changed is the one to pick.
+func TestAddDialogSaysWhenEveryModelIsTaken(t *testing.T) {
+	be := saved()
+	be.models["mistral"] = []Model{{ID: "mistral-large-latest", Verify: Verified}}
+	be.models["tokenharbor"] = []Model{{ID: "deepseek-v4", Verify: Verified}, {ID: "deepseek-v5", Verify: Verified}}
+
+	m := newTestApp(t, be)
+	m.setTab(TabPlan)
+	p := m.page().(*planPage)
+	p.add = newAddDialog(m, p.l)
+	p.add.step, p.add.provider = 1, "mistral"
+	p.add.models = be.models["mistral"]
+	p.add.buildModels()
+	if !strings.Contains(p.addView(), "Every model of this provider is already in the plan.") {
+		t.Errorf("the add dialog does not say that every model is taken:\n%s", p.addView())
+	}
+	// a provider with a model left to add says nothing of the kind
+	p.add.provider, p.add.models = "tokenharbor", be.models["tokenharbor"]
+	p.add.buildModels()
+	if strings.Contains(p.addView(), "Every model of this provider") {
+		t.Errorf("the dialog says every model is taken when deepseek-v5 is free:\n%s", p.addView())
+	}
+	// editing a row whose provider's models are all in the plan is not a
+	// dead end: the list is offered without that message
+	p.add = newEditDialog(m, p.l, "tokenharbor/deepseek-v4")
+	if strings.Contains(p.addView(), "Every model of this provider") {
+		t.Errorf("the change-model dialog reports a dead end:\n%s", p.addView())
 	}
 }

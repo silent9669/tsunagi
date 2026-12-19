@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"strings"
 
 	"charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -221,7 +220,7 @@ func (a *App) setupView() string {
 		}
 		lines = append(lines, lead+style.Render(label))
 	}
-	lines = append(lines, "", a.theme.Border.Render(strings.Repeat(a.rule(), dialogWidth(l.BodyW)-4)), "")
+	lines = append(lines, "")
 	lines = append(lines, w.preview(a, cand)...)
 	if w.err != "" {
 		lines = append(lines, "", a.theme.Err.Render(w.err))
@@ -231,8 +230,8 @@ func (a *App) setupView() string {
 		hint = "↑↓ move · enter choose · esc cancel"
 	}
 
-	box := shell.DialogWithFooter(a.theme, dialogWidth(l.BodyW), a.opts.UTF8, a.setupTitle(), lines, hint)
-	box = shell.Center(box, l.BodyW)
+	b := shell.Box{Title: a.setupTitle(), Body: lines, Footer: hint}
+	box := shell.Center(shell.Dialog(a.theme, shell.DialogWidth(b, max(l.BodyW-4, 20)), a.opts.UTF8, b), l.BodyW)
 	top := max((l.BodyH-len(box))/2, 0)
 	body := make([]string, 0, len(box)+top)
 	for i := 0; i < top; i++ {
@@ -245,14 +244,6 @@ func (a *App) setupView() string {
 		shell.H("↑↓", "move"), shell.H("enter", "choose"), shell.H("esc", "skip"),
 	})
 	return rows + "\n" + hints
-}
-
-// rule is the horizontal character for this terminal.
-func (a *App) rule() string {
-	if a.opts.UTF8 {
-		return "─"
-	}
-	return "-"
 }
 
 func (a *App) setupTitle() string {

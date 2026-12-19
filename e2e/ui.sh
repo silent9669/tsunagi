@@ -176,10 +176,12 @@ key $P C-m 1.5
 cap $P 18c-change-model
 chk 18c-change-model "Change model"
 chk 18c-change-model "Groq"
-key $P Escape 0.8
+# From a plan row there is no provider list to go back to: one escape
+# closes the dialog and the plan is showing again.
 key $P Escape 0.8
 cap $P 18d-change-back
 chk 18d-change-back "llama-3.3-70b-versatile"
+nope 18d-change-back "Change model"
 # start belongs to the dashboard: Home with the cursor on Start, one enter
 key $P 1 0.8
 cap $P 19-home-edited

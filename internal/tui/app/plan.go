@@ -165,8 +165,6 @@ func (p *planPage) Hints() []shell.Hint {
 
 func (p *planPage) Init() tea.Cmd { return nil }
 
-func (p *planPage) FocusNext(int) {}
-
 // Typing reports that the add-target dialog owns the keyboard.
 func (p *planPage) Typing() bool { return p.add != nil }
 
@@ -450,7 +448,7 @@ func newAddDialog(a *App, l shell.Layout) *addDialog {
 		in.SetPrompt(">")
 	}
 	d.in = in
-	d.list = shell.NewTable(a.theme, dialogWidth(l.BodyW)-4, addListRows(l.BodyH))
+	d.list = shell.NewTable(a.theme, max(l.BodyW-8, 10), addListRows(l.BodyH))
 	d.buildProviders()
 	return d
 }
@@ -492,6 +490,9 @@ func (d *addDialog) buildProviders() {
 	d.list.Home()
 }
 
+// alreadyInPlan is the note on a model the plan already holds.
+const alreadyInPlan = "already in the plan"
+
 func (d *addDialog) buildModels() {
 	q := d.query()
 	var nodes []shell.Node
@@ -503,7 +504,7 @@ func (d *addDialog) buildModels() {
 		detail := m.Note
 		for _, t := range d.app.planTargets {
 			if t == d.provider+"/"+m.ID {
-				detail = "already in the plan"
+				detail = alreadyInPlan
 				break
 			}
 		}
@@ -522,6 +523,21 @@ func (d *addDialog) buildModels() {
 			detail = "No model matches."
 		}
 		nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "none", Detail: detail})
+	} else if d.edit == "" {
+		// When adding: say up front when there is nothing left to add,
+		// rather than offering rows that can only answer "already in the
+		// plan". The rows stay, so it is plain which models are taken.
+		taken := 0
+		for _, n := range nodes {
+			if n.Kind == shell.NodeRow && n.Detail == alreadyInPlan {
+				taken++
+			}
+		}
+		if taken == len(nodes) {
+			nodes = append([]shell.Node{shell.Node{
+				Kind: shell.NodeNote, ID: "alltaken", Detail: "Every model of this provider is already in the plan.",
+			}}, nodes...)
+		}
 	}
 	d.list.SetRows(nodes)
 	d.list.Home()
@@ -724,21 +740,13 @@ func (d *addDialog) choose(p *planPage) tea.Cmd {
 	return nil
 }
 
-// addView draws the dialog in the middle of the body.
+// addView draws the dialog in the middle of the body. The box is as wide
+// as what it shows needs: the list is first laid out for the full room the
+// page has, the box is measured from those lines, and the list is then laid
+// out once more for the box. A model name and its note are therefore shown
+// whole whenever the terminal has the space.
 func (p *planPage) addView() string {
 	d := p.add
-	w := dialogWidth(p.l.BodyW)
-	d.list.Width = w - 4
-	d.list.Height = addListRows(p.l.BodyH)
-	lines := []string{d.in.View().Content, ""}
-	if d.err != "" {
-		lines = append(lines, p.th.Err.Render(d.err), "")
-	}
-	lines = append(lines, splitLines(d.list.View())...)
-	hint := "↑↓ move · enter choose · esc back"
-	if w-4 < 33 {
-		hint = "↑↓ · enter · esc" // a narrow box cannot hold the long legend
-	}
 	verb := "Add target"
 	if d.edit != "" {
 		verb = "Change model"
@@ -747,10 +755,20 @@ func (p *planPage) addView() string {
 	if d.step == 1 {
 		title = verb + " · " + d.title
 	}
-	box := shell.DialogWithFooter(p.th, w, p.app.opts.UTF8, title, lines, hint)
-	return strings.Join(shell.Center(box, p.l.BodyW), "\n")
+	room := max(p.l.BodyW-4, 20)
+	const footer = "↑↓ move · enter choose · esc back"
+	body := func() []string {
+		d.list.Width = room - 4
+		d.list.Height = addListRows(p.l.BodyH)
+		lines := []string{d.in.View().Content, ""}
+		if d.err != "" {
+			lines = append(lines, p.th.Err.Render(d.err), "")
+		}
+		return append(lines, splitLines(d.list.View())...)
+	}
+	box := shell.Box{Title: title, Body: body(), Footer: footer}
+	w := shell.DialogWidth(box, room)
+	d.list.Width = w - 4 // the box is narrower than the room: fit the rows to it
+	box.Body = body()
+	return strings.Join(shell.Center(shell.Dialog(p.th, w, p.app.opts.UTF8, box), p.l.BodyW), "\n")
 }
-
-// dialogWidth is the box width for a body: a little narrower than the text
-// measure, and never so wide it stops looking like a dialog.
-func dialogWidth(bodyW int) int { return min(max(bodyW-4, 28), 76) }
