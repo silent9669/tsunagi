@@ -4,10 +4,6 @@
 
 
 
-
-
-
-
                       ╭─ Setup ──────────────────────────────────────────────────────────────────╮
                       │ Step 1 of 3 · Theme                                                      │
                       │                                                                          │
@@ -17,15 +13,19 @@
                       │   newsprint                                                              │
                       │   mono                                                                   │
                       │                                                                          │
-                      │ ◆ tsunagi   ⌂ Home   ≡ Plan   ◈ Providers                                │
-                      │ ❯ 1  mistral-large-latest  verified                                      │
+                      │ ──────────────────────────────────────────────────────────────────────── │
                       │                                                                          │
+                      │ ◆ tsunagi   Home › Providers                                             │
+                      │                                                                          │
+                      │ ⌂ Home   ≡ Plan   ◈ Providers   ⚙ Settings                               │
+                      │                                                                          │
+                      │ ❯ mistral-large-latest  verified  ready                                  │
+                      │   deepseek-v4-flash   slow  2.4s                                         │
+                      │   gpt-6-luna          no key                                             │
+                      │                                                                          │
+                      │ ──────────────────────────────────────────────────────────────────────── │
                       │ ↑↓ move · enter choose · esc cancel                                      │
                       ╰──────────────────────────────────────────────────────────────────────────╯
-
-
-
-
 
 
 

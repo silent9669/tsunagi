@@ -350,9 +350,11 @@ func (w workspace) Refresh(ctx context.Context, name string) <-chan []app.Model 
 	if !p.Local {
 		key, _ = fetchKey(cfg, p)
 	}
+	// Room for the whole shortlist at probeTimeout with four in flight.
 	if _, has := ctx.Deadline(); !has {
+		span := time.Duration(len(shortlist(seenLive(name), w.Models(name)))/4+2) * probeTimeout
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, 45*time.Second)
+		ctx, cancel = context.WithTimeout(ctx, min(span, 6*time.Minute))
 		_ = cancel
 	}
 	ch := make(chan []app.Model, 64)
@@ -411,6 +413,32 @@ func shortlist(live []string, known []app.Model) []string {
 // configMu serializes the read-modify-write of the config file, which two
 // tsunagi processes can reach at once (one saved a plan, another is polling).
 var configMu sync.Mutex
+
+// ReplacePlanTarget swaps one target for a list, keeping the other targets
+// and their order: the plan row gets a new model without losing its place.
+func (w workspace) ReplacePlanTarget(from string, to []string) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	plan := w.planOf(cfg)
+	out := make([]string, 0, len(plan)+len(to))
+	done := false
+	for _, t := range plan {
+		if t != from {
+			out = append(out, t)
+			continue
+		}
+		if !done {
+			out = append(out, to...)
+			done = true
+		}
+	}
+	if !done {
+		out = append(out, to...)
+	}
+	return (backend{}).SaveChain(out)
+}
 
 // SavePlan stores an ordered target list and points new sessions at it.
 func (w workspace) SavePlan(targets []string) error {

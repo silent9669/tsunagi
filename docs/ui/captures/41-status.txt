@@ -3,7 +3,7 @@
                     │ LAUNCH CHECKS
   ⌂ Home            │
   ≡ Plan            │   CHECKS
-  ◈ Providers 3     │ ❯ claude    ok  /opt/homebrew/bin/claude 2.1.345 (Claude Code)
+  ◈ Providers 2     │ ❯ claude    ok  /opt/homebrew/bin/claude 2.1.352 (Claude Code)
   ▤ Usage           │   keychain  ok  macOS security tool found
   ◉ Watch           │   config    ok
 ❯ ✓ Status          │   catalogue ok  synced just now
@@ -12,8 +12,8 @@
                     │   state     ok  cache directory writable
                     │   settings  ok  no conflicts, nothing is changed
                     │   PATHS
-                    │   /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.x0PEzScJN7/.config/tsunagi/config.json
-                    │   claude: /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.qyrErAjTV9/claude-stub
+                    │   /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.oFpob3nUOD/.config/tsunagi/config.json
+                    │   claude: /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.9rnpu3wdkq/claude-stub
                     │
                     │
                     │

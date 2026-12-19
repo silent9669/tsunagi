@@ -3,7 +3,7 @@
                     │ no key stored; add one to check its models
   ⌂ Home            │
   ≡ Plan            │   free · anthropic · https://openrouter.ai/api
-❯ ◈ Providers 3     │   KEYS
+❯ ◈ Providers 2     │   KEYS
   ▤ Usage           │   No key stored.
   ◉ Watch           │ ❯ + Add a key
   ✓ Status          │   MODELS

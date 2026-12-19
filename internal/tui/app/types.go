@@ -230,6 +230,14 @@ type Backend interface {
 	SaveUI(settings UISettings) error
 }
 
+// PlanBackend is optional: a backend that can swap one plan target for
+// another, or drop one, without rewriting the whole plan.
+type PlanBackend interface {
+	// ReplacePlanTarget swaps one target for the given list, keeping the
+	// others and their order, and saves it.
+	ReplacePlanTarget(from string, to []string) error
+}
+
 // UpdateBackend is optional: a backend that can check the latest release.
 type UpdateBackend interface {
 	// CheckUpdate answers once with a one-line result. Nil means the backend

@@ -93,7 +93,7 @@ nope 01-home "Claude (your subscription)"
 key $S 3 1.0
 cap $S 02-providers
 chk 02-providers "READY"
-chk 02-providers "needs a key"
+chk 02-providers "no key"
 
 # / searches the provider list
 key $S / 0.4
@@ -169,7 +169,18 @@ cap $P 18-plan-added
 chk 18-plan-added "gpt-oss-120b"
 chk 18-plan-added "fallback 2"
 
-# Start belongs to the dashboard: switch to Home (cursor is on Start) and enter
+# enter on a plan row opens that provider's page to change the model there
+key $P k 0.6
+cap $P 18b-row-cursor
+key $P C-m 1.5
+cap $P 18c-change-model
+chk 18c-change-model "Change model"
+chk 18c-change-model "Groq"
+key $P Escape 0.8
+key $P Escape 0.8
+cap $P 18d-change-back
+chk 18d-change-back "llama-3.3-70b-versatile"
+# start belongs to the dashboard: Home with the cursor on Start, one enter
 key $P 1 0.8
 cap $P 19-home-edited
 chk 19-home-edited "Start Claude Code"

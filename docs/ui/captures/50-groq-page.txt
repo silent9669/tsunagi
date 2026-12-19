@@ -3,7 +3,7 @@
                     │ this provider cannot be checked here
   ⌂ Home            │
   ≡ Plan      2     │   free · openai-chat · https://api.groq.com/openai/v1
-❯ ◈ Providers 3     │   KEYS
+❯ ◈ Providers 2     │   KEYS
   ▤ Usage           │ ❯ default                 key         ready
   ◉ Watch           │   + Add another key
   ✓ Status          │   ✕ Remove 1 key

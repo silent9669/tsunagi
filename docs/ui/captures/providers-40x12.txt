@@ -2,11 +2,11 @@
 ────────────────────────────────────────
 
   READY
-❯ Cerebras ready
-  Groq ready
+❯ Cerebras         ready
+  Groq             ready
+
   FREE
-  Cohere (trial key) needs a key
-  Google AI Studio needs a key
-  ↓ 27 more
+  Cohere (trial k… no key
+  ↓ 31 more
 
  1-7 tabs · tab next tab · j/k move

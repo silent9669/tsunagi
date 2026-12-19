@@ -139,14 +139,21 @@ func (p *providersPage) buildList() {
 			if title == "" {
 				title = pr.Name
 			}
-			detail := rowDetail(pr)
-			if q != "" && tui.RankMatch(q, title+" "+pr.Name+" "+pr.Kind+" "+pr.BaseURL+" "+detail) <= 0 {
+			state, tone, detail := rowState(pr)
+			if q != "" && tui.RankMatch(q, title+" "+pr.Name+" "+pr.Kind+" "+pr.BaseURL+" "+state+" "+detail) <= 0 {
 				continue
 			}
-			items = append(items, shell.Node{Kind: shell.NodeRow, ID: pr.Name, Cells: []shell.Cell{{Text: title}}, Detail: detail})
+			items = append(items, shell.Node{
+				Kind: shell.NodeRow, ID: pr.Name,
+				Cells:  []shell.Cell{{Text: title}, {Text: state, Tone: tone}},
+				Detail: detail,
+			})
 		}
 		if len(items) == 0 {
 			continue
+		}
+		if len(nodes) > 0 {
+			nodes = append(nodes, shell.Node{Kind: shell.NodeDim, ID: "-" + g.title})
 		}
 		nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: g.title})
 		nodes = append(nodes, items...)
@@ -161,18 +168,22 @@ func (p *providersPage) buildList() {
 	p.list.SetRows(nodes)
 }
 
-func rowDetail(pr Provider) string {
+// rowState is a provider row's state column: its tone carries whether it can
+// be used, so the eye reads the list by colour rather than by reading every
+// line. The note after it stays dim.
+func rowState(pr Provider) (string, shell.Tone, string) {
 	switch {
-	case len(pr.Accounts) > 1:
-		return fmt.Sprintf("%d keys", len(pr.Accounts))
-	case pr.Auth != "":
-		return "sign-in"
 	case !pr.Ready():
-		return "needs a key"
+		if pr.Auth != "" {
+			return "sign-in", shell.ToneDim, "not signed in"
+		}
+		return "no key", shell.ToneDim, ""
+	case len(pr.Accounts) > 1:
+		return "ready", shell.ToneOK, fmt.Sprintf("%d keys", len(pr.Accounts))
 	case pr.Verified > 0:
-		return fmt.Sprintf("%d verified", pr.Verified)
+		return "ready", shell.ToneOK, fmt.Sprintf("%d verified", pr.Verified)
 	}
-	return "ready"
+	return "ready", shell.ToneOK, ""
 }
 
 func (p *providersPage) buildDetail() {
@@ -626,7 +637,8 @@ func (p *providersPage) formView() string {
 	if f.err != "" {
 		lines = append(lines, "", p.th.Err.Render(f.err))
 	}
-	return strings.Join(shell.Center(shell.Dialog(p.th, w, p.app.opts.UTF8, "Store a key", lines), p.l.BodyW), "\n")
+	box := shell.DialogWithFooter(p.th, w, p.app.opts.UTF8, "Store a key", lines, "enter save · esc cancel")
+	return strings.Join(shell.Center(box, p.l.BodyW), "\n")
 }
 
 func (p *providersPage) removeView() string {
@@ -637,11 +649,11 @@ func (p *providersPage) removeView() string {
 	}
 	lines := []string{
 		p.th.Err.Render("Remove " + word + " for " + r.title + "?"), "",
-		p.th.Dim.Render("The provider stays in the list; add a key again to use it."), "",
-		p.th.Accent.Render("y") + p.th.Dim.Render(" remove") + "   " +
-			p.th.Accent.Render("n") + p.th.Dim.Render(" keep"),
+		p.th.Dim.Render("The provider stays in the list; add a key again to use it."),
+		p.th.Dim.Render("Its targets also leave the plan."), "",
 	}
-	return strings.Join(shell.Center(shell.Dialog(p.th, dialogWidth(p.l.BodyW), p.app.opts.UTF8, "Remove keys", lines), p.l.BodyW), "\n")
+	box := shell.DialogWithFooter(p.th, dialogWidth(p.l.BodyW), p.app.opts.UTF8, "Remove keys", lines, "y remove · n keep · esc cancel")
+	return strings.Join(shell.Center(box, p.l.BodyW), "\n")
 }
 
 func (p *providersPage) updateForm(msg tea.Msg) (tea.Model, tea.Cmd) {

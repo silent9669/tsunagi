@@ -3,7 +3,7 @@
                     │ groq keys removed
   ⌂ Home            │
   ≡ Plan            │   free · openai-chat · https://api.groq.com/openai/v1
-❯ ◈ Providers 2     │   KEYS
+❯ ◈ Providers 1     │   KEYS
   ▤ Usage           │   No key stored.
   ◉ Watch           │ ❯ + Add a key
   ✓ Status          │   MODELS

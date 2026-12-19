@@ -3,12 +3,12 @@
                     │            ╭─ Add target · Groq ──────────────────────────────────────────────────────╮
   ⌂ Home            │            │ › type to filter                                                         │
 ❯ ≡ Plan      edited│            │                                                                          │
-  ◈ Providers 3     │            │ ❯ gpt-oss-120b            unverified                                     │
+  ◈ Providers 2     │            │ ❯ gpt-oss-120b            unverified                                     │
   ▤ Usage           │            │   llama-3.3-70b-versatile unverified  already in the plan                │
   ◉ Watch           │            │                                                                          │
-  ✓ Status          │            │ ↑↓ move · enter choose · esc back                                        │
-  ⚙ Settings        │            ╰──────────────────────────────────────────────────────────────────────────╯
-                    │
+  ✓ Status          │            │ ──────────────────────────────────────────────────────────────────────── │
+  ⚙ Settings        │            │ ↑↓ move · enter choose · esc back                                        │
+                    │            ╰──────────────────────────────────────────────────────────────────────────╯
                     │
                     │
                     │

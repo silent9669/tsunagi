@@ -258,8 +258,12 @@ func (p *planPage) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return p, nil
 	case isRune(k, 'd') || isRune(k, 'x'):
 		return p, p.remove()
-	case isSubmit(k):
+	case isSubmit(k), isRune(k, 'l') || k.Code == tea.KeyRight:
 		if n, ok := p.table.Selected(); ok {
+			if n.Kind == shell.NodeRow {
+				p.add = newEditDialog(p.app, p.l, n.ID)
+				return p, p.add.openEdit()
+			}
 			return p, p.choose(n)
 		}
 	}
@@ -397,8 +401,10 @@ func (p *planPage) endRefresh(provider string) {
 // models. Its search field is always focused, so typing filters at once and
 // there is no mode to enter or leave.
 type addDialog struct {
-	app      *App
-	th       tui.Theme
+	app *App
+	th  tui.Theme
+	// edit names the plan row this dialog is changing; "" adds a new target.
+	edit     string
 	step     int // 0 providers, 1 models
 	provider string
 	title    string
@@ -408,6 +414,22 @@ type addDialog struct {
 	loading  bool
 	refCh    <-chan []Model
 	err      string
+}
+
+// editDialog changes one plan row: it opens on that target's provider with
+// its model list, and choosing a model there replaces the row in place.
+func newEditDialog(a *App, l shell.Layout, target string) *addDialog {
+	d := newAddDialog(a, l)
+	d.edit = target
+	if prov, model := splitTarget(target); prov != "" {
+		d.step = 1
+		d.provider = prov
+		d.title = d.titleOf(prov)
+		d.models = a.be.Models(prov)
+		d.buildModels()
+		d.list.Select("m:" + model)
+	}
+	return d
 }
 
 func newAddDialog(a *App, l shell.Layout) *addDialog {
@@ -575,6 +597,64 @@ func (d *addDialog) key(p *planPage, k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return p, cmd
 }
 
+// replace swaps the edited row for the chosen model of the shown provider.
+// It saves the whole plan so the order other rows have is kept.
+func (d *addDialog) replace(p *planPage, model string) tea.Cmd {
+	from := d.edit
+	to := d.provider + "/" + model
+	if from == to {
+		p.add = nil
+		return nil
+	}
+	kept := make([]string, 0, len(p.app.planTargets))
+	for _, t := range p.app.planTargets {
+		if t == to {
+			d.err = "already in the plan"
+			return nil
+		}
+	}
+	for _, t := range p.app.planTargets {
+		if t == from {
+			kept = append(kept, to)
+			continue
+		}
+		kept = append(kept, t)
+	}
+	if pb, ok := d.app.be.(PlanBackend); ok {
+		if err := pb.ReplacePlanTarget(from, []string{to}); err != nil {
+			d.err = err.Error()
+			return nil
+		}
+	}
+	p.app.planTargets = kept
+	p.app.planDirty = true
+	p.add = nil
+	p.app.refresh()
+	p.Refresh()
+	p.table.Select(to)
+	p.app.rebuild(TabHome)
+	return nil
+}
+
+// openEdit fetches the provider's models when the dialog opens on a row whose
+// provider is not known yet, so the list is never blank.
+func (d *addDialog) openEdit() tea.Cmd {
+	if len(d.models) > 0 {
+		d.models = d.app.be.Models(d.provider)
+		if len(d.models) > 0 {
+			d.buildModels()
+			return nil
+		}
+	}
+	if ch := d.app.be.Refresh(context.Background(), d.provider); ch != nil {
+		d.loading = true
+		d.refCh = ch
+		d.buildModels()
+		return waitModels(context.Background(), ch, d.provider)
+	}
+	return nil
+}
+
 // paste puts pasted text into the dialog's filter field.
 func (d *addDialog) paste(pm tea.PasteMsg) {
 	before := d.in.Value()
@@ -600,6 +680,9 @@ func (d *addDialog) choose(p *planPage) tea.Cmd {
 	}
 	model := strings.TrimPrefix(n.ID, "m:")
 	target := d.provider + "/" + model
+	if d.edit != "" {
+		return d.replace(p, model)
+	}
 	for _, t := range p.app.planTargets {
 		if t == target {
 			d.err = "already in the plan"
@@ -629,12 +712,16 @@ func (p *planPage) addView() string {
 	if w-4 < 33 {
 		hint = "↑↓ · enter · esc" // a narrow box cannot hold the long legend
 	}
-	lines = append(lines, "", p.th.Dim.Render(hint))
-	title := "Add target"
-	if d.step == 1 {
-		title = "Add target · " + d.title
+	verb := "Add target"
+	if d.edit != "" {
+		verb = "Change model"
 	}
-	return strings.Join(shell.Center(shell.Dialog(p.th, w, p.app.opts.UTF8, title, lines), p.l.BodyW), "\n")
+	title := verb
+	if d.step == 1 {
+		title = verb + " · " + d.title
+	}
+	box := shell.DialogWithFooter(p.th, w, p.app.opts.UTF8, title, lines, hint)
+	return strings.Join(shell.Center(box, p.l.BodyW), "\n")
 }
 
 // dialogWidth is the box width for a body: a little narrower than the text

@@ -3,7 +3,7 @@
                     │   PLAN
 ❯ ⌂ Home            │   No targets yet. Open Plan to add a model.
   ≡ Plan            │   SESSION
-  ◈ Providers 3     │ ❯ → Open Plan  choose a model first
+  ◈ Providers 2     │ ❯ → Open Plan  choose a model first
   ▤ Usage           │
   ◉ Watch           │
   ✓ Status          │

@@ -36,6 +36,59 @@ func Dialog(th tui.Theme, w int, utf8 bool, title string, lines []string) []stri
 	return out
 }
 
+// DialogWithFooter draws a titled box whose last inner row is a bar of key
+// hints, separated by a light rule. The body keeps its colour; the bar is
+// dim, so the keys read as instructions rather than as content.
+func DialogWithFooter(th tui.Theme, w int, utf8 bool, title string, lines []string, footer string) []string {
+	if footer == "" {
+		return Dialog(th, w, utf8, title, lines)
+	}
+	out := Dialog(th, w, utf8, title, append(lines, "", splitRule(th, w-4, utf8)))
+	// the last line is Dialog's bottom border; insert the footer above it
+	h := "─"
+	if !utf8 {
+		h = "-"
+	}
+	v := "│"
+	if !utf8 {
+		v = "|"
+	}
+	inner := w - 4
+	f := truncateCells(footer, inner)
+	f += strings.Repeat(" ", max(inner-lipgloss.Width(f), 0))
+	row := th.Border.Render(v) + " " + th.Dim.Render(f) + " " + th.Border.Render(v)
+	out = append(out[:len(out)-1], row, out[len(out)-1])
+	_ = h
+	return out
+}
+
+// truncateCells cuts s to n cells, measuring escapes as zero width.
+func truncateCells(s string, n int) string {
+	if n <= 0 || lipgloss.Width(s) <= n {
+		return s
+	}
+	var b strings.Builder
+	used := 0
+	for _, r := range s {
+		w := lipgloss.Width(string(r))
+		if used+w > n {
+			break
+		}
+		b.WriteRune(r)
+		used += w
+	}
+	return b.String()
+}
+
+// splitRule is the hairline drawn between a dialog's body and its keys.
+func splitRule(th tui.Theme, w int, utf8 bool) string {
+	h := "─"
+	if !utf8 {
+		h = "-"
+	}
+	return th.Border.Render(strings.Repeat(h, max(w, 1)))
+}
+
 // Center pads every line on the left so the block sits in the middle of
 // width cells. Narrow terminals get no padding.
 func Center(lines []string, width int) []string {

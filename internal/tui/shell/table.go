@@ -52,6 +52,7 @@ const (
 	NodeAction                 // a row-shaped command, such as "+ Add target"
 	NodeHead                   // a dim section label
 	NodeNote                   // a dim one-line explanation
+	NodeDim                    // one blank row, used to separate groups
 )
 
 // Node is one table row. ID identifies the item across reorders: the table
@@ -355,6 +356,8 @@ func (t Table) columnWidths(from, to int) []int {
 
 func (t Table) rowLine(n Node, widths []int, sel bool) string {
 	switch n.Kind {
+	case NodeDim:
+		return ""
 	case NodeHead:
 		return "  " + t.th.Dim.Render(clip(n.ID, t.Width-2))
 	case NodeNote:

@@ -3,13 +3,13 @@
                     │            ╭─ Store a key ────────────────────────────────────────────────────────────╮
   ⌂ Home            │            │ OpenRouter                                                               │
   ≡ Plan            │            │                                                                          │
-❯ ◈ Providers 3     │            │ key › Paste the OpenRouter key                                           │
+❯ ◈ Providers 2     │            │ key › Paste the OpenRouter key                                           │
   ▤ Usage           │            │                                                                          │
   ◉ Watch           │            │ Stored in the macOS keychain, then checked for tool calls.               │
-  ✓ Status          │            ╰──────────────────────────────────────────────────────────────────────────╯
-  ⚙ Settings        │
-                    │
-                    │
+  ✓ Status          │            │                                                                          │
+  ⚙ Settings        │            │ ──────────────────────────────────────────────────────────────────────── │
+                    │            │ enter save · esc cancel                                                  │
+                    │            ╰──────────────────────────────────────────────────────────────────────────╯
                     │
                     │
                     │

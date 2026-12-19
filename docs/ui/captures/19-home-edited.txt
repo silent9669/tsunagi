@@ -3,7 +3,7 @@
                     │   PLAN
 ❯ ⌂ Home            │   1  llama3.1-8b  cerebras  unverified  primary
   ≡ Plan      edited│   2  llama-3.3-70b-versatile  groq  unverified  fallback 1
-  ◈ Providers 3     │   3  gpt-oss-120b  groq  unverified  fallback 2
+  ◈ Providers 2     │   3  gpt-oss-120b  groq  unverified  fallback 2
   ▤ Usage           │   SESSION
   ◉ Watch           │ ❯ → Start Claude Code  saves the plan and starts a session
   ✓ Status          │

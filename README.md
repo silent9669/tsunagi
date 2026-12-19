@@ -69,7 +69,8 @@ Claude Code** in **Home**.
 **Home** is the dashboard: the plan, with the cursor on `→ Start Claude Code`.
 One enter saves the plan and starts Claude Code. Start lives here only.
 
-**Plan** edits the target list. **space** picks a target up, `j`/`k` carries
+**Plan** edits the target list. `enter` on a target opens its provider's
+models to change it in place. **space** picks a target up, `j`/`k` carries
 it, **space** drops it, `esc` puts it back; `J`/`K` swaps one step. `a` or
 `+ Add target` opens the target dialog: choose a provider, then its model,
 with a search field always ready. `d` removes any target, primary included.
@@ -89,8 +90,8 @@ animation is on.
 Every model is marked with what a check found: `verified`, `no tools`,
 `not on tier`, or `unverified`. Checking happens when a key is stored — the
 provider's own `/models` list for entitlement, then one small tool-carrying
-request per model on a shortlist — and the answers are cached for a week, so
-the check is paid once rather than at every launch.
+request per model on a shortlist of up to 24 — and the answers are cached for
+a week, so the check is paid once rather than at every launch.
 
 **Usage** and **Watch** read the router's own record: traffic per account,
 and each target's circuit state, failures and latency. **Status** is the

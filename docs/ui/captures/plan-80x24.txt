@@ -3,7 +3,7 @@
                     │   PLAN
 ❯ ⌂ Home            │   1  llama-3.3-70b-versatile  groq  unverified  primary
   ≡ Plan      2     │   2  llama3.1-8b  cerebras  unverified  fallback 1
-  ◈ Providers 3     │   SESSION
+  ◈ Providers 2     │   SESSION
   ▤ Usage           │ ❯ → Start Claude Code
   ◉ Watch           │
   ✓ Status          │

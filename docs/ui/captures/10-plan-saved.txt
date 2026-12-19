@@ -3,7 +3,7 @@
                     │ CHANNEL  groq/llama-3.3-70b-versatile +1 fallback
   ⌂ Home            │
 ❯ ≡ Plan      2     │ ❯ 1 llama-3.3-70b-versatile  groq      unverified  primary
-  ◈ Providers 3     │   2 llama3.1-8b              cerebras  unverified  fallback 1
+  ◈ Providers 2     │   2 llama3.1-8b              cerebras  unverified  fallback 1
   ▤ Usage           │   ACTIONS
   ◉ Watch           │   + Add target
   ✓ Status          │

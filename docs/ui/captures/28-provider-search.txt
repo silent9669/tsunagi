@@ -3,7 +3,7 @@
                     │ / openrouter                               …
   ⌂ Home            │
   ≡ Plan            │   FREE
-❯ ◈ Providers 3     │ ❯ OpenRouter needs a key
+❯ ◈ Providers 2     │ ❯ OpenRouter no key
   ▤ Usage           │
   ◉ Watch           │
   ✓ Status          │

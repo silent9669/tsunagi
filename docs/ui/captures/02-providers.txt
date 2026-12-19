@@ -1,34 +1,34 @@
 ◆ tsunagi dev                                                                                                  Providers
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │   READY
-  ⌂ Home            │ ❯ Cerebras ready
-  ≡ Plan            │   Groq ready
-❯ ◈ Providers 3     │   FREE
-  ▤ Usage           │   Cohere (trial key) needs a key
-  ◉ Watch           │   Google AI Studio needs a key
-  ✓ Status          │   OpenRouter needs a key
-  ⚙ Settings        │   Z.ai API (GLM Flash) needs a key
+  ⌂ Home            │ ❯ Cerebras                    ready
+  ≡ Plan            │   Groq                        ready
+❯ ◈ Providers 2     │
+  ▤ Usage           │   FREE
+  ◉ Watch           │   Cohere (trial key)          no key
+  ✓ Status          │   Google AI Studio            no key
+  ⚙ Settings        │   OpenRouter                  no key
+                    │   Z.ai API (GLM Flash)        no key
+                    │
                     │   PLANS
-                    │   Alibaba Cloud Coding Plan needs a key
-                    │   Kimi Code needs a key
-                    │   MiniMax M Plan (Token Plan) needs a key
-                    │   Ollama Cloud needs a key
-                    │   OpenCode Go needs a key
-                    │   Volcengine Ark Coding Plan needs a key
-                    │   Z.ai GLM Coding Plan needs a key
+                    │   Alibaba Cloud Coding Plan   no key
+                    │   Kimi Code                   no key
+                    │   MiniMax M Plan (Token Plan) no key
+                    │   Ollama Cloud                no key
+                    │   OpenCode Go                 no key
+                    │   Volcengine Ark Coding Plan  no key
+                    │   Z.ai GLM Coding Plan        no key
+                    │
                     │   PAID
-                    │   ChatGPT sign-in
-                    │   DeepSeek needs a key
-                    │   Fireworks needs a key
-                    │   Mistral needs a key
-                    │   Moonshot needs a key
-                    │   OpenAI needs a key
-                    │   opencode needs a key
-                    │   Qwen needs a key
-                    │   Together needs a key
-                    │   Token Harbor needs a key
-                    │   xAI needs a key
-                    │   LOCAL
-                    │   ↓ 4 more
+                    │   ChatGPT                     sign-in  not signed in
+                    │   DeepSeek                    no key
+                    │   Fireworks                   no key
+                    │   Mistral                     no key
+                    │   Moonshot                    no key
+                    │   OpenAI                      no key
+                    │   opencode                    no key
+                    │   Qwen                        no key
+                    │   Together                    no key
+                    │   ↓ 8 more
                     │
  1-7 tabs · tab next tab · j/k move · / search · enter open · q quit

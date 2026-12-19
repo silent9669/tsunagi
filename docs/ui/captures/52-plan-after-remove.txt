@@ -3,7 +3,7 @@
                     │ CHANNEL  cerebras/llama3.1-8b
   ⌂ Home            │
 ❯ ≡ Plan      1     │ ❯ 1 llama3.1-8b  cerebras  unverified  primary
-  ◈ Providers 2     │   ACTIONS
+  ◈ Providers 1     │   ACTIONS
   ▤ Usage           │   + Add target
   ◉ Watch           │
   ✓ Status          │

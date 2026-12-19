@@ -98,6 +98,19 @@ func (f *fakeBackend) Fix(check string) error {
 	return nil
 }
 
+func (f *fakeBackend) ReplacePlanTarget(from string, to []string) error {
+	var kept []string
+	for _, t := range f.snap.Plan {
+		if t == from {
+			kept = append(kept, to...)
+			continue
+		}
+		kept = append(kept, t)
+	}
+	f.snap.Plan = kept
+	return nil
+}
+
 func (f *fakeBackend) SaveUI(s UISettings) error {
 	if f.saveUIErr != nil {
 		return f.saveUIErr
@@ -1257,4 +1270,68 @@ func TestIntroEndsOnAFirstRun(t *testing.T) {
 	if m.setup == nil {
 		t.Fatal("the intro ending closed setup")
 	}
+}
+
+// TestPlanRowOpensItsProviderForModelChange: enter on a plan row opens that
+// target's provider and model list, and picking another model replaces the
+// row instead of adding a second one.
+func TestPlanRowOpensItsProviderForModelChange(t *testing.T) {
+	be := saved()
+	be.models["tokenharbor"] = []Model{
+		{ID: "deepseek-v4", Verify: Verified},
+		{ID: "deepseek-v5", Verify: Verified},
+	}
+	m := newTestApp(t, be)
+	m.setTab(TabPlan)
+	p := m.page().(*planPage)
+	p.table.Select("tokenharbor/deepseek-v4")
+	nm, cmd := m.Update(enter())
+	m = nm.(*App)
+	p = m.page().(*planPage)
+	if p.add == nil {
+		t.Fatal("enter on a plan row opened nothing")
+	}
+	if p.add.edit != "tokenharbor/deepseek-v4" || p.add.step != 1 || p.add.provider != "tokenharbor" {
+		t.Fatalf("dialog: edit=%q step=%d provider=%q", p.add.edit, p.add.step, p.add.provider)
+	}
+	if !strings.Contains(p.Body(), "Change model") {
+		t.Errorf("edit dialog has the add title:\n%s", p.Body())
+	}
+	_ = cmd
+	p.add.list.Select("m:deepseek-v5")
+	nm, _ = m.Update(enter())
+	m = nm.(*App)
+	p = m.page().(*planPage)
+	if len(m.planTargets) != 2 {
+		t.Fatalf("plan = %v, want the row replaced, not added", m.planTargets)
+	}
+	if m.planTargets[1] != "tokenharbor/deepseek-v5" {
+		t.Fatalf("plan = %v, want the second row changed in place", m.planTargets)
+	}
+	if p.add != nil {
+		t.Error("the dialog stayed open after the change")
+	}
+	if !m.planDirty {
+		t.Error("the plan was not marked edited")
+	}
+}
+
+// TestProviderBadgeCountsKeyedProviders: a local server has no key, so it must
+// not inflate the Providers badge.
+func TestProviderBadgeCountsKeyedProviders(t *testing.T) {
+	be := saved()
+	be.snap.Providers = append(be.snap.Providers, Provider{
+		Name: "ollama", Title: "Ollama", Kind: "local",
+		Accounts: []Account{{Label: "local", Kind: "local", State: "ready"}},
+	})
+	m := newTestApp(t, be)
+	for _, tb := range m.tabs() {
+		if tb.Label == "Providers" {
+			if tb.Badge != "2" {
+				t.Errorf("providers badge = %q, want 2 (mistral, tokenharbor)", tb.Badge)
+			}
+			return
+		}
+	}
+	t.Fatal("no Providers tab")
 }

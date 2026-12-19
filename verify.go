@@ -16,10 +16,12 @@ import (
 // tiers, so the answer is re-checked eventually; Refresh re-checks at once.
 const verifyTTL = 7 * 24 * time.Hour
 
-// verifyProbeMax caps how many models one key's paste probes. A model list
-// can hold hundreds of entries, and each probe is a real request on the
-// user's own bill, so only the shortlist is tried.
-const verifyProbeMax = 12
+// verifyProbeMax caps how many models one key's paste probes. Measured at 8
+// workers, 24 probes take about 5 seconds on a real provider, so the cap is
+// high enough that most of a provider's list gets a real answer instead of
+// staying "unverified" until someone probes it by hand. Each probe is a real
+// 24-token request on the user's own bill, which is why there is a cap at all.
+const verifyProbeMax = 24
 
 // verified is one account's cached answer about one model.
 type verified struct {
@@ -174,12 +176,17 @@ func cachedStates(account string) map[string]verified {
 
 // probeEach probes the shortlist and emits each answer as it lands, so the
 // caller can redraw between probes instead of after all of them.
+// probeWorkers is how many probes run at once for one provider. Eight
+// finished a 12-model shortlist in about one probe's time here, and a provider
+// that meters concurrency answers with a rate limit, which is retried anyway.
+const probeWorkers = 8
+
 func probeEach(ctx context.Context, p provider.Provider, account, key string, candidates []string) <-chan app.Verify {
 	out := make(chan app.Verify)
 	go func() {
 		defer close(out)
 		var wg sync.WaitGroup
-		sem := make(chan struct{}, 4)
+		sem := make(chan struct{}, probeWorkers)
 		for _, m := range candidates {
 			m := m
 			wg.Add(1)

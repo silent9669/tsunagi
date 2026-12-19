@@ -245,9 +245,11 @@ func (a *App) tabs() []shell.Tab {
 				tb.Badge = fmt.Sprintf("%d", n)
 			}
 		case TabProviders:
+			// A local server needs no key, so it is not counted: the badge is
+			// how many providers hold a key of their own.
 			n := 0
 			for _, p := range a.snap.Providers {
-				if p.Ready() {
+				if p.Kind != "local" && p.Ready() {
 					n++
 				}
 			}

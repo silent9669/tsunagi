@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"strings"
 
 	"charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -220,7 +221,7 @@ func (a *App) setupView() string {
 		}
 		lines = append(lines, lead+style.Render(label))
 	}
-	lines = append(lines, "")
+	lines = append(lines, "", a.theme.Border.Render(strings.Repeat(a.rule(), dialogWidth(l.BodyW)-4)), "")
 	lines = append(lines, w.preview(a, cand)...)
 	if w.err != "" {
 		lines = append(lines, "", a.theme.Err.Render(w.err))
@@ -229,9 +230,8 @@ func (a *App) setupView() string {
 	if !w.firstRun {
 		hint = "↑↓ move · enter choose · esc cancel"
 	}
-	lines = append(lines, "", a.theme.Dim.Render(hint))
 
-	box := shell.Dialog(a.theme, dialogWidth(l.BodyW), a.opts.UTF8, a.setupTitle(), lines)
+	box := shell.DialogWithFooter(a.theme, dialogWidth(l.BodyW), a.opts.UTF8, a.setupTitle(), lines, hint)
 	box = shell.Center(box, l.BodyW)
 	top := max((l.BodyH-len(box))/2, 0)
 	body := make([]string, 0, len(box)+top)
@@ -247,6 +247,14 @@ func (a *App) setupView() string {
 	return rows + "\n" + hints
 }
 
+// rule is the horizontal character for this terminal.
+func (a *App) rule() string {
+	if a.opts.UTF8 {
+		return "─"
+	}
+	return "-"
+}
+
 func (a *App) setupTitle() string {
 	if a.setup != nil && a.setup.firstRun {
 		return "Welcome to tsunagi"
@@ -254,32 +262,50 @@ func (a *App) setupTitle() string {
 	return "Setup"
 }
 
-// preview shows what the highlighted choice looks like: a sample tab row and
-// selected row for the theme, the icon row for the icon colour, and the
-// animation state for the last step.
+// preview draws the choice being highlighted as the interface would use it: a
+// frame with the theme's real roles (accent, verified, warning, error, dim)
+// and the icon colour applied to a tab row, so theme and icon colour each show
+// a visible difference before it is saved.
 func (w *setupWizard) preview(a *App, cand tui.Theme) []string {
-	ic := iconStyleFor(cand, w.icon)
+	icon := w.icon
 	if w.step == 1 {
-		ic = iconStyleFor(cand, setupIconColors[w.cursor])
+		icon = setupIconColors[w.cursor]
 	}
-	tabs := ""
-	if a.opts.UTF8 {
-		tabs = ic.Render("⌂") + " " + cand.Dim.Render("Home") + "   " +
-			ic.Render("≡") + " " + cand.Dim.Render("Plan") + "   " +
-			ic.Render("◈") + " " + cand.Dim.Render("Providers")
+	ic := iconStyleFor(cand, icon)
+	utf := a.opts.UTF8
+	dot := "  "
+	check := "verified"
+	warn := "slow"
+	fail := "no key"
+	if utf {
+		dot = "  "
+	}
+	rows := []string{
+		cand.Accent.Render("◆ tsunagi") + "   " + cand.Dim.Render("Home") + " " +
+			cand.Dim.Render("›") + " " + cand.Text.Render("Providers"),
+		"",
+	}
+	if utf {
+		rows = append(rows,
+			ic.Render("⌂")+" "+cand.Dim.Render("Home")+"   "+
+				ic.Render("≡")+" "+cand.Text.Render("Plan")+"   "+
+				ic.Render("◈")+" "+cand.Dim.Render("Providers")+"   "+
+				ic.Render("⚙")+" "+cand.Dim.Render("Settings"))
 	} else {
-		tabs = cand.Dim.Render("Home   Plan   Providers")
+		rows = append(rows, cand.Dim.Render("Home   Plan   Providers   Settings"))
 	}
-	switch w.step {
-	case 2:
+	rows = append(rows,
+		"",
+		cand.Selected.Render("❯ mistral-large-latest")+"  "+cand.OK.Render(check)+dot+cand.Dim.Render("ready"),
+		"  deepseek-v4-flash   "+cand.Warn.Render(warn)+dot+cand.Dim.Render("2.4s"),
+		"  gpt-6-luna          "+cand.Err.Render(fail),
+	)
+	if w.step == 2 {
 		state := "on"
 		if w.cursor == 1 {
 			state = "off"
 		}
-		return []string{cand.Text.Render("Intro animation: " + state)}
+		rows = append(rows, "", cand.Text.Render("Intro animation: "+state))
 	}
-	return []string{
-		cand.Accent.Render("◆ tsunagi") + "   " + tabs,
-		cand.Selected.Render("❯ 1  mistral-large-latest  verified"),
-	}
+	return rows
 }

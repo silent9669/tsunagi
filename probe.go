@@ -70,6 +70,11 @@ func probeBody(p provider.Provider, model string) []byte {
 	return b
 }
 
+// probeTimeout is generous because a slow model is not a broken one: the
+// answer is cached, so one slow probe costs a wait once and not again. At 20
+// seconds the slowest models timed out and stayed "unverified" for a week.
+const probeTimeout = 60 * time.Second
+
 // probeOne sends one 24-token tool-carrying request and classifies what came
 // back. It never logs or returns the key.
 //
@@ -77,7 +82,7 @@ func probeBody(p provider.Provider, model string) []byte {
 //	no tools  the model answered, but the endpoint refused the tool schema
 //	blocked   the key is not entitled to the model, or the model does not exist
 func probeOne(ctx context.Context, p provider.Provider, key, model string) (app.Verify, string) {
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, probeEndpoint(p), bytes.NewReader(probeBody(p, model)))
 	if err != nil {
@@ -94,7 +99,7 @@ func probeOne(ctx context.Context, p provider.Provider, key, model string) (app.
 			req.Header.Set("Authorization", "Bearer "+key)
 		}
 	}
-	client := &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
+	client := &http.Client{Timeout: probeTimeout, CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse // a key must not follow a redirect
 	}}
 	if p.Untrusted {

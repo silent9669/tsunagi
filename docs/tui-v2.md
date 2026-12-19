@@ -41,8 +41,9 @@ row that lists exactly the keys the focused region accepts.
 
 The sidebar has a bright icon per tab (its colour is chosen in setup), a rule
 alongside the body, and marks what needs attention: `2` targets in the plan,
-`4` ready providers, `1!` a failing check, and `edited` when the plan differs
-from what is saved. On a narrow terminal the sidebar collapses to a tab strip.
+`2` keyed providers, `1!` a failing check, and `edited` when the plan differs
+from what is saved. The provider badge counts providers with a key of their
+own; a local server that needs no key is not one of them. On a narrow terminal the sidebar collapses to a tab strip.
 
 The layout is two columns: the navigation sidebar and one main page. A page
 never splits itself into a second pane; opening something replaces the main
@@ -52,7 +53,9 @@ page, and `esc` goes back.
 plan and launches. Its plan lines follow edits made in Plan before they are
 saved. With no targets, Home offers `Open Plan` instead.
 
-**Plan** edits the target list. `a` or `+ Add target` opens the target dialog:
+**Plan** edits the target list. `enter` on a target opens that target's
+provider, with its models, to change the model in place: the row keeps its
+position and the change is saved. `a` or `+ Add target` opens the target dialog:
 choose a provider (search field focused, ready providers only), then one of
 its models (filterable). A provider with no known models is fetched on the
 spot. A duplicate is refused. `d` removes any target, primary included, so the
@@ -117,8 +120,16 @@ check has two parts, and both are cached:
 1. **Entitlement.** `GET /models` with the stored key: what this key is
    offered at all.
 2. **Capability.** One 24-token request that carries an `echo` tool, sent for
-   the shortlist only: at most `verifyProbeMax` (12) models, four at a time,
-   each with a 20-second timeout and no redirects.
+   the shortlist only: at most `verifyProbeMax` (24) models, eight at a time,
+   each with a 60-second timeout and no redirects. Measured on a real
+   provider, 24 probes take about five seconds; at twelve in flight the same
+   provider starts answering 429, so eight is the working number. The longer
+   timeout is what lets slow models answer at all: at twenty seconds they
+   timed out and stayed unverified.
+
+The provider list gives every row a state column (`ready`, `no key`,
+`sign-in`) in a colour, with the count or note after it, and a blank row
+separates the groups.
 
 A provider's own list is shown in the order it sent, and verification only
 marks a row: it never reorders the list, so a check cannot make rows jump under
@@ -183,6 +194,8 @@ for `ANTHROPIC_BASE_URL` and return if it is absent.
 | Q16 | Removing a provider's keys also removes its targets from the plan |
 | Q17 | Boot intro (animated, skippable) and first-run setup for theme, icon colour, animation |
 | Q18 | Settings tab: appearance, run setup again, check for updates |
+| Q19 | Enter on a plan row changes that model through its provider page |
+| Q20 | Probe budget 24 models × 8 in flight, 60s each, so most of a list gets a real answer |
 
 ## Files
 

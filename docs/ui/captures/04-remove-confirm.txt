@@ -3,13 +3,13 @@
                     │            ╭─ Remove keys ────────────────────────────────────────────────────────────╮
   ⌂ Home            │            │ Remove key for Groq?                                                     │
   ≡ Plan            │            │                                                                          │
-❯ ◈ Providers 3     │            │ The provider stays in the list; add a key again to use it.               │
-  ▤ Usage           │            │                                                                          │
-  ◉ Watch           │            │ y remove   n keep                                                        │
-  ✓ Status          │            ╰──────────────────────────────────────────────────────────────────────────╯
-  ⚙ Settings        │
-                    │
-                    │
+❯ ◈ Providers 2     │            │ The provider stays in the list; add a key again to use it.               │
+  ▤ Usage           │            │ Its targets also leave the plan.                                         │
+  ◉ Watch           │            │                                                                          │
+  ✓ Status          │            │                                                                          │
+  ⚙ Settings        │            │ ──────────────────────────────────────────────────────────────────────── │
+                    │            │ y remove · n keep · esc cancel                                           │
+                    │            ╰──────────────────────────────────────────────────────────────────────────╯
                     │
                     │
                     │

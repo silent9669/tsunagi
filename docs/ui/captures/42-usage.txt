@@ -3,7 +3,7 @@
                     │ TRAFFIC
   ⌂ Home            │ Counted by the router from requests it already sent; nothing is read from Claude Code.
   ≡ Plan            │
-  ◈ Providers 3     │   BY PROVIDER
+  ◈ Providers 2     │   BY PROVIDER
 ❯ ▤ Usage           │   No routed requests yet. Run a session and it appears here.
   ◉ Watch           │   HEADERS
   ✓ Status          │   provider  account  requests  in  out  failed

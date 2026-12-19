@@ -3,7 +3,7 @@
                     │ / groq                                     …
   ⌂ Home            │
   ≡ Plan            │   READY
-❯ ◈ Providers 3     │ ❯ Groq ready
+❯ ◈ Providers 2     │ ❯ Groq ready
   ▤ Usage           │
   ◉ Watch           │
   ✓ Status          │

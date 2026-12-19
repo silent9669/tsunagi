@@ -3,6 +3,6 @@
 
   READY
 ❯ Cerebras ready
-  ↓ 31 more
+  ↓ 35 more
 
  1-7 tabs · tab next tab
