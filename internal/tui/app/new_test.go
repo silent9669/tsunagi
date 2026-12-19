@@ -918,23 +918,34 @@ func TestProviderPageHasOneColumn(t *testing.T) {
 	}
 }
 
-// TestTabsCarryIcons: the sidebar has a glyph per tab on a UTF-8 terminal and
+// TestTabsCarryIcons: the sidebar has a wide emoji icon per tab by default
+// on a UTF-8 terminal, the single-cell glyphs when that set is chosen, and
 // none when the terminal cannot draw them.
 func TestTabsCarryIcons(t *testing.T) {
 	m := newTestApp(t, saved())
 	out := m.View().Content
-	for _, glyph := range []string{"⌂", "≡", "◈", "▤", "✓", "⚙"} {
+	for _, glyph := range []string{"🏠", "📋", "🧩", "📊", "✅", "🔧"} {
 		if !strings.Contains(out, glyph) {
-			t.Errorf("sidebar is missing %q:\n%s", glyph, out)
+			t.Errorf("sidebar is missing the emoji icon %q:\n%s", glyph, out)
+		}
+	}
+	// the glyph set still exists, for a terminal that draws symbols better
+	be := saved()
+	be.snap.UI.Icons = "glyph"
+	m2 := newTestApp(t, be)
+	out2 := m2.View().Content
+	for _, glyph := range []string{"⌂", "≡", "◈", "▤", "✓", "⚙"} {
+		if !strings.Contains(out2, glyph) {
+			t.Errorf("sidebar is missing the glyph icon %q:\n%s", glyph, out2)
 		}
 	}
 	opts := tui.DefaultOptions()
 	opts.W, opts.H, opts.Anim, opts.UTF8 = 120, 34, false, false
-	m2, err := New(opts, saved())
+	m3, err := New(opts, saved())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(m2.View().Content, "⌂") {
+	if got := m3.View().Content; strings.Contains(got, "🏠") || strings.Contains(got, "⌂") {
 		t.Error("an ASCII terminal was given a UTF-8 icon")
 	}
 }
@@ -1112,18 +1123,36 @@ func TestFirstRunSetupChoosesThemeIconAnim(t *testing.T) {
 	m = key(t, m, press("j"))
 	m = key(t, m, enter())
 	if m.setup == nil || m.setup.step != 2 {
-		t.Fatalf("after icon, setup=%v", m.setup)
+		t.Fatalf("after icon colour, setup=%v", m.setup)
 	}
-	// step 2: animation; current off (cursor 1), move to on
-	m = key(t, m, press("k"))
+	// step 2: icons; current emoji, move to glyph
+	if !strings.Contains(m.View().Content, "Step 3 of 6 · Icons") {
+		t.Errorf("step 3 is not the icon set:\n%s", m.View().Content)
+	}
+	m = key(t, m, press("j"))
 	m = key(t, m, enter())
 	if m.setup == nil || m.setup.step != 3 {
+		t.Fatalf("after icons, setup=%v", m.setup)
+	}
+	// step 3: spacing; current comfortable, move to compact
+	if !strings.Contains(m.View().Content, "Step 4 of 6 · Spacing") {
+		t.Errorf("step 4 is not spacing:\n%s", m.View().Content)
+	}
+	m = key(t, m, press("j"))
+	m = key(t, m, enter())
+	if m.setup == nil || m.setup.step != 4 {
+		t.Fatalf("after spacing, setup=%v", m.setup)
+	}
+	// step 4: animation; current off (cursor 1), move to on
+	m = key(t, m, press("k"))
+	m = key(t, m, enter())
+	if m.setup == nil || m.setup.step != 5 {
 		t.Fatalf("after animation, setup=%v", m.setup)
 	}
-	if !strings.Contains(m.View().Content, "Step 4 of 4") || !strings.Contains(m.View().Content, "Boot intro") {
-		t.Errorf("the fourth step does not name the boot intro:\n%s", m.View().Content)
+	if !strings.Contains(m.View().Content, "Step 6 of 6") || !strings.Contains(m.View().Content, "Boot intro") {
+		t.Errorf("the last step does not name the boot intro:\n%s", m.View().Content)
 	}
-	// step 3: boot intro; current on (cursor 0), move to off
+	// step 5: boot intro; current on (cursor 0), move to off
 	m = key(t, m, press("j"))
 	m = key(t, m, enter())
 	if m.setup != nil {
@@ -1133,8 +1162,9 @@ func TestFirstRunSetupChoosesThemeIconAnim(t *testing.T) {
 		t.Fatalf("saved UI = %+v", be.uiSaved)
 	}
 	got := be.uiSaved[0]
-	if got.Theme != "amber" || got.IconColor != "green" || !got.Anim || got.Intro || !got.Onboarded {
-		t.Fatalf("saved UI = %+v, want amber/green/animation on/intro off/onboarded", got)
+	if got.Theme != "amber" || got.IconColor != "green" || got.Icons != "glyph" || got.Spacing != "compact" ||
+		!got.Anim || got.Intro || !got.Onboarded {
+		t.Fatalf("saved UI = %+v, want amber/green/glyph/compact/animation on/intro off/onboarded", got)
 	}
 	if m.tab != TabHome {
 		t.Errorf("after setup tab = %v, want home", m.tab)
@@ -1816,5 +1846,78 @@ func TestTheWholeSetupWizardFollowsTheTheme(t *testing.T) {
 	}
 	if got := m.View().Content; !strings.Contains(got, want) {
 		t.Errorf("the next step went back to the old theme:\n%s", plain(got))
+	}
+}
+
+// TestRanksFollowPositionAfterReorder: after a row is moved, both its rank
+// number and its role are derived from where it now sits. The rank cell
+// used to keep the old number, so a moved row read "2 primary" above
+// "1 fallback 1".
+func TestRanksFollowPositionAfterReorder(t *testing.T) {
+	m := newTestApp(t, saved())
+	m.setTab(TabPlan)
+	p := m.page().(*planPage)
+	cell := func(id string, c int) string {
+		for _, n := range p.table.Nodes {
+			if n.ID == id {
+				return n.Cells[c].Text
+			}
+		}
+		return ""
+	}
+	// grab the fallback, carry it to the top, drop it
+	m = key(t, m, press("j"))
+	m = key(t, m, press(" "))
+	m = key(t, m, press("k"))
+	m = key(t, m, press(" "))
+	top, second := "tokenharbor/deepseek-v4", "mistral/mistral-large-latest"
+	if got := m.planTargets[0]; got != top {
+		t.Fatalf("plan order = %v, want the carried row first", m.planTargets)
+	}
+	if got := cell(top, 0); got != "1" {
+		t.Errorf("top row rank = %q, want 1", got)
+	}
+	if got := cell(top, 4); got != "primary" {
+		t.Errorf("top row role = %q, want primary", got)
+	}
+	if got := cell(second, 0); got != "2" {
+		t.Errorf("second row rank = %q, want 2", got)
+	}
+	if got := cell(second, 4); got != "fallback 1" {
+		t.Errorf("second row role = %q, want fallback 1", got)
+	}
+	// the same after J/K has swapped them back
+	m = key(t, m, press("J"))
+	if got := cell(top, 0); got != "2" || cell(top, 4) != "fallback 1" {
+		t.Errorf("after swap the moved row = rank %q role %q, want 2/fallback 1", cell(top, 0), cell(top, 4))
+	}
+	if got := cell(second, 0); got != "1" || cell(second, 4) != "primary" {
+		t.Errorf("after swap the other row = rank %q role %q, want 1/primary", cell(second, 0), cell(second, 4))
+	}
+}
+
+// TestSettingsShowsIconsAndSpacing: the two new appearance choices are on
+// the Settings page, and comfortable spacing is what the pages are drawn in.
+func TestSettingsShowsIconsAndSpacing(t *testing.T) {
+	m := newTestApp(t, saved())
+	m.setTab(TabSettings)
+	body := m.page().Body()
+	for _, want := range []string{"icons  emoji", "spacing  comfortable"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("settings missing %q:\n%s", want, body)
+		}
+	}
+	if !m.theme.Spaced {
+		t.Error("the default spacing is not applied to the theme")
+	}
+	be := saved()
+	be.snap.UI.Spacing = "compact"
+	be.snap.UI.Icons = "glyph"
+	m2 := newTestApp(t, be)
+	if m2.theme.Spaced {
+		t.Error("compact spacing left the theme spaced")
+	}
+	if got := m2.View().Content; strings.Contains(got, "🏠") {
+		t.Errorf("the glyph icon set still drew emoji:\n%s", got)
 	}
 }

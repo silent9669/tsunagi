@@ -1,30 +1,30 @@
 ◆ tsunagi dev                                                                                                     Status
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │ LAUNCH CHECKS
-  ⌂ Home            │
-  ≡ Plan            │   CHECKS
-  ◈ Providers 2     │ ❯ claude    ok  /opt/homebrew/bin/claude 2.1.352 (Claude Code)
-  ▤ Usage           │   keychain  ok  macOS security tool found
-❯ ✓ Status          │   config    ok  /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.8mrCOtUbRb/.config/tsunagi/c…
-  ⚙ Settings        │   catalogue ok  synced just now
+  🏠 Home           │
+                    │   CHECKS
+  📋 Plan           │
+                    │ ❯ claude    ok  /opt/homebrew/bin/claude 2.1.352 (Claude Code)
+  🧩 Providers 2    │
+                    │   keychain  ok  macOS security tool found
+  📊 Usage          │
+                    │   config    ok  /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.5NlV60cyb9/.config/tsunagi/c…
+❯ ✅ Status         │
+                    │   catalogue ok  synced just now
+  🔧 Settings       │
                     │   accounts  ok  1 provider(s) ready
+                    │
                     │   router    ok  can listen on 127.0.0.1
+                    │
                     │   state     ok  cache directory writable
+                    │
                     │   settings  ok  no conflicts, nothing is changed
+                    │
                     │   PATHS
-                    │   /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.8mrCOtUbRb/.config/tsunagi/config.json
-                    │   claude: /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.OfeVQOWnga/claude-stub
                     │
+                    │   /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.5NlV60cyb9/.config/tsunagi/config.json
                     │
-                    │
-                    │
-                    │
-                    │
-                    │
-                    │
-                    │
-                    │
-                    │
+                    │   claude: /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.UFbjiC9iPH/claude-stub
                     │
                     │
                     │

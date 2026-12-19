@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                           Home
 ────────────────────────────────────────────────────────────
                     │   PLAN
-❯ ⌂ Home            │   1 llama-3.3-70b…  groq  unv…  pri…
-  ≡ Plan      2     │   2 llama3.1-8b     cer…  unv…  fal…
-  ◈ Providers 2     │   SESSION
-  ▤ Usage           │ ❯ → Start Claude Code  saves the plan…
-  ✓ Status          │
-  ⚙ Settings        │
+❯ 🏠 Home           │
+                    │   1 llama-3.3-70b…  groq  unv…  pri…
+  📋 Plan      2    │
+                    │   2 llama3.1-8b     cer…  unv…  fal…
+  🧩 Providers 2    │
+                    │   SESSION
+  📊 Usage          │
+                    │ ❯ → Start Claude Code  saves the plan…
+  ✅ Status         │
                     │
-                    │
-                    │
-                    │
-                    │
+  🔧 Settings       │
                     │
                     │
                     │

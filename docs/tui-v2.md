@@ -37,7 +37,9 @@ row that lists exactly the keys the focused region accepts.
 | Usage | Traffic per provider and account, from the router's own events |
 | Status | The launch checks, each with the action that repairs it |
 
-The sidebar has a bright icon per tab (its colour is chosen in setup), a rule
+The sidebar has a bright icon per tab (its colour is chosen in setup; wide
+emoji by default, a single-cell glyph set optional), comfortable spacing as
+the default (a blank row between tabs and table rows), a rule
 alongside the body, and marks what needs attention: `2` targets in the plan,
 `2` keyed providers, `1!` a failing check, and `edited` when the plan differs
 from what is saved. The provider badge counts providers with a key of their
@@ -71,8 +73,9 @@ Removing a provider's keys also takes that provider's targets out of the plan:
 a removed provider does not stay behind in the plan or on Home.
 
 **Settings** shows the current appearance and version, offers `Run setup
-again` (theme, icon colour, intro animation) and `Check for updates` (asks
-GitHub for the latest release and says whether to upgrade).
+again` (theme, icon colour, icons, spacing, animation, boot intro) and
+`Check for updates` (asks GitHub for the latest release and says whether to
+upgrade).
 
 Pasting works in every field: a clipboard paste arrives as its own message
 (`tea.PasteMsg`), not as key presses, and is forwarded to the field. The key
@@ -82,11 +85,13 @@ form, the provider and model filters and the add-target filter all take it.
 
 With animation on, `tsunagi` opens with a boot screen: the wordmark and the
 moving sea for about a second; any key skips it. On a first run (no completed
-setup in the config) the setup wizard follows: three steps — theme, icon
-colour and intro animation — with a live preview. Its choices are written to
-`ui.theme`, `ui.icon_color` and `ui.anim`, and setup is marked complete so it
-is not shown again; `Settings` can reopen it. The sidebar and action icons
-draw in the chosen icon colour.
+setup in the config) the setup wizard follows: six steps — theme, icon
+colour, icons, spacing, animation and boot intro — with a live preview drawn
+in the highlighted theme and icon set. Its choices are written to `ui.theme`,
+`ui.icon_color`, `ui.icons`, `ui.spacing`, `ui.anim` and `ui.intro`, and setup
+is marked complete so it is not shown again; `Settings` can reopen it. The
+sidebar and action icons draw in the chosen icon colour. `ui.icons` is
+`emoji` or `glyph`; `ui.spacing` is `comfortable` or `compact`.
 
 ### Reordering
 
@@ -194,7 +199,7 @@ for `ANTHROPIC_BASE_URL` and return if it is absent.
 | Q14 | Providers has `/` search; Enter opens a page that auto-fetches models |
 | Q15 | Icons on tabs and buttons on UTF-8 terminals, plain text otherwise |
 | Q16 | Removing a provider's keys also removes its targets from the plan |
-| Q17 | Boot intro (animated, skippable) and first-run setup for theme, icon colour, animation |
+| Q17 | Boot intro (animated, skippable; own switch) and first-run setup for theme, icon colour, icons, spacing, animation |
 | Q18 | Settings tab: appearance, run setup again, check for updates |
 | Q19 | Enter on a plan row changes that model through its provider page |
 | Q20 | Probe budget 24 models × 8 in flight, 60s each, so most of a list gets a real answer |

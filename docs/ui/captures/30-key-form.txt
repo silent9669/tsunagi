@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                     Providers › OpenRouter
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │    ╭─ Store a key ───────────────────────────────────────────────────────────────────────────╮
-  ⌂ Home            │    │ OpenRouter                                                                              │
-  ≡ Plan            │    │                                                                                         │
-❯ ◈ Providers 2     │    │ key › Paste the OpenRouter key                                                          │
-  ▤ Usage           │    │                                                                                         │
-  ✓ Status          │    │ Stored in the macOS keychain, then checked for tool calls.                              │
-  ⚙ Settings        │    │ ─────────────────────────────────────────────────────────────────────────────────────── │
-                    │    │ enter save · esc cancel                                                                 │
+  🏠 Home           │    │ OpenRouter                                                                              │
+                    │    │                                                                                         │
+  📋 Plan           │    │ key › Paste the OpenRouter key                                                          │
+                    │    │                                                                                         │
+❯ 🧩 Providers 2    │    │ Stored in the macOS keychain, then checked for tool calls.                              │
+                    │    │ ─────────────────────────────────────────────────────────────────────────────────────── │
+  📊 Usage          │    │ enter save · esc cancel                                                                 │
                     │    ╰─────────────────────────────────────────────────────────────────────────────────────────╯
+  ✅ Status         │
                     │
-                    │
-                    │
+  🔧 Settings       │
                     │
                     │
                     │

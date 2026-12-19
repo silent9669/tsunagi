@@ -1,12 +1,12 @@
 ◆ tsunagi dev                       Home
 ────────────────────────────────────────
 
-  PLAN
+  ↑ 1 more
   1 llama-3.3-70b-v…  groq  unv…  pri…
+
   2 llama3.1-8b       cer…  unv…  fal…
+
   SESSION
+
 ❯ → Start Claude Code  saves the plan a…
-
-
-
  1-6 tabs · tab next tab · q quit

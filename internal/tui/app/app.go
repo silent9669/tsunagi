@@ -69,6 +69,7 @@ func New(o tui.Options, be Backend) (*App, error) {
 	a := &App{opts: o, theme: th, be: be, pages: map[Tab]Page{}, w: o.W, h: o.H}
 	a.refresh()
 	a.ui = a.settings()
+	a.applyAppearance()
 	// The intro plays when animation is on and the user has not turned the
 	// intro itself off.
 	a.intro = o.Anim && a.ui.Intro
@@ -103,7 +104,19 @@ func (a *App) settings() UISettings {
 	if ui.IconColor == "" {
 		ui.IconColor = "accent"
 	}
+	if ui.Icons == "" {
+		ui.Icons = "emoji"
+	}
+	if ui.Spacing == "" {
+		ui.Spacing = "comfortable"
+	}
 	return ui
+}
+
+// applyAppearance puts the appearance settings into the theme the pages
+// are drawn with: spacing lives on the theme so every table reads it.
+func (a *App) applyAppearance() {
+	a.theme.Spaced = a.settings().Spacing == "comfortable"
 }
 
 // onShow lets the visible page pick its default cursor when it appears.
@@ -234,7 +247,11 @@ func (a *App) tabs() []shell.Tab {
 	for _, t := range TabList {
 		tb := shell.Tab{Key: t.Label(), Label: t.Label()}
 		if a.opts.UTF8 {
-			tb.Icon = t.Icon()
+			if a.settings().Icons == "glyph" {
+				tb.Icon = t.Icon()
+			} else {
+				tb.Icon = t.EmojiIcon()
+			}
 		}
 		switch t {
 		case TabPlan:

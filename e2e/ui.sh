@@ -98,7 +98,7 @@ cap $S 01-home
 chk 01-home "Home"
 chk 01-home "PLAN"
 chk 01-home "Open Plan"
-chk 01-home "⌂"
+chk 01-home "🏠"
 nope 01-home "Claude (your subscription)"
 
 # the provider list lives one tab away
@@ -305,7 +305,7 @@ chk 44-update-check "update check unavailable here"
 key $W k 0.3
 key $W C-m 0.8
 cap $W 45-setup
-chk 45-setup "Step 1 of 4 · Theme"
+chk 45-setup "Step 1 of 6 · Theme"
 key $W Escape 0.6
 cap $W 46-settings-back
 chk 46-settings-back "Run setup again"

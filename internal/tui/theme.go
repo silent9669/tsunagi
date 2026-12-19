@@ -55,7 +55,10 @@ var palettes = map[string]palette{
 // uses, plus the art gradient. Colors are already degraded to the terminal's
 // color profile; mono has no colors at all, only attributes.
 type Theme struct {
-	Name     string
+	Name string
+	// Spaced puts a blank row between table rows and sidebar tabs, so text
+	// has room to breathe. The wizard and Settings set it from ui.spacing.
+	Spaced   bool
 	prof     colorprofile.Profile
 	pal      palette
 	Text     lipgloss.Style

@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                                       Plan
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │      ╭─ Add target · Groq ─────────────────────────────────────────────────────────────────╮
-  ⌂ Home            │      │ › type to filter                                                                    │
-❯ ≡ Plan      edited│      │                                                                                     │
-  ◈ Providers 2     │      │ ❯ gpt-oss-120b            unverified                                                │
-  ▤ Usage           │      │   llama-3.3-70b-versatile unverified  already in the plan                           │
-  ✓ Status          │      │ ─────────────────────────────────────────────────────────────────────────────────── │
-  ⚙ Settings        │      │ ↑↓ move · enter choose · esc back                                                   │
+  🏠 Home           │      │ › type to filter                                                                    │
+                    │      │                                                                                     │
+❯ 📋 Plan      edited│      │ ❯ gpt-oss-120b            unverified                                                │
+                    │      │                                                                                     │
+  🧩 Providers 2    │      │   llama-3.3-70b-versatile unverified  already in the plan                           │
+                    │      │ ─────────────────────────────────────────────────────────────────────────────────── │
+  📊 Usage          │      │ ↑↓ move · enter choose · esc back                                                   │
                     │      ╰─────────────────────────────────────────────────────────────────────────────────────╯
+  ✅ Status         │
                     │
-                    │
-                    │
-                    │
+  🔧 Settings       │
                     │
                     │
                     │

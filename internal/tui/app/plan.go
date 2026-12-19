@@ -57,6 +57,9 @@ func (p *planPage) roles() {
 		if rank > 1 {
 			role = fmt.Sprintf("fallback %d", rank-1)
 		}
+		// The rank column is derived from position too: it used to keep the
+		// old number after a move, so the top row read "2 primary".
+		n.Cells[0].Text = fmt.Sprintf("%d", rank)
 		n.Cells[4].Text = role
 	}
 }
@@ -208,6 +211,7 @@ func (p *planPage) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			p.table.Drop()
 		case isRune(k, ' '):
 			p.table.Drop()
+			p.roles()
 			p.markDirty()
 		case isRune(k, 'j') || k.Code == tea.KeyDown:
 			p.table.Shift(1)

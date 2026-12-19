@@ -276,11 +276,15 @@ func (t *Table) reveal() {
 	t.Top = max(t.Top, 0)
 }
 
-// rowsRoom is how many rows fit once the "N more" indicators are allowed for.
+// rowsRoom is how many rows fit once the "N more" indicators are allowed
+// for, and on a comfortable theme the blank row between each pair of rows.
 func (t Table) rowsRoom() int {
 	room := t.Height
 	if len(t.Nodes) > room && room > 2 {
 		room -= 2
+	}
+	if t.th.Spaced {
+		room = (room + 1) / 2
 	}
 	return max(room, 1)
 }
@@ -295,6 +299,12 @@ func (t Table) RowAt(y int) (int, bool) {
 	}
 	if y < 0 || y >= vis {
 		return 0, false
+	}
+	if t.th.Spaced {
+		if y%2 == 1 {
+			return 0, false // a blank row between two nodes
+		}
+		y /= 2
 	}
 	i := t.Top + y
 	if i >= len(t.Nodes) {
@@ -318,6 +328,9 @@ func (t Table) View() string {
 		rows = append(rows, "  "+t.th.Dim.Render("↑ "+itoa(t.Top)+" more"))
 	}
 	for i := t.Top; i < end; i++ {
+		if t.th.Spaced && i > t.Top {
+			rows = append(rows, "")
+		}
 		rows = append(rows, t.rowLine(t.Nodes[i], widths, t.Nodes[i].ID == t.ID))
 	}
 	if rest := len(t.Nodes) - end; rest > 0 {
@@ -407,7 +420,7 @@ func (t Table) rowLine(n Node, widths []int, sel bool) string {
 	case NodeDim:
 		return ""
 	case NodeHead:
-		line := "  " + t.th.Dim.Render(clip(sanitize(n.ID), t.Width-2))
+		line := "  " + t.th.Accent.Render(clip(sanitize(n.ID), t.Width-2))
 		// A heading may carry a count on the right, such as how many of a
 		// provider's models are checked. It is dropped when it does not fit,
 		// so the heading itself is never pushed off the row.

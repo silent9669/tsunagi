@@ -13,6 +13,8 @@ import (
 var (
 	setupThemes     = []string{"colour", "amber", "matrix", "newsprint", "mono"}
 	setupIconColors = []string{"accent", "green", "amber", "pink", "white"}
+	setupIconSets   = []string{"emoji", "glyph"}
+	setupSpacing    = []string{"comfortable", "compact"}
 )
 
 // iconStyleFor maps the configured icon colour name onto a theme role.
@@ -40,10 +42,12 @@ func (a *App) iconStyle() lipgloss.Style { return iconStyleFor(a.theme, a.ui.Ico
 type setupWizard struct {
 	app      *App
 	firstRun bool
-	step     int // 0 theme, 1 icon color, 2 animation, 3 boot intro
+	step     int // 0 theme, 1 icon color, 2 icons, 3 spacing, 4 animation, 5 boot intro
 	cursor   int
 	theme    string
 	icon     string
+	icons    string
+	spacing  string
 	anim     bool
 	intro    bool // whether the boot intro plays
 	err      string
@@ -51,7 +55,8 @@ type setupWizard struct {
 
 func newSetupWizard(a *App, firstRun bool) *setupWizard {
 	ui := a.settings()
-	w := &setupWizard{app: a, firstRun: firstRun, theme: ui.Theme, icon: ui.IconColor, anim: ui.Anim, intro: ui.Intro}
+	w := &setupWizard{app: a, firstRun: firstRun, theme: ui.Theme, icon: ui.IconColor,
+		icons: ui.Icons, spacing: ui.Spacing, anim: ui.Anim, intro: ui.Intro}
 	w.cursor = w.cursorForStep()
 	return w
 }
@@ -71,7 +76,11 @@ func (w *setupWizard) options() []string {
 		return setupThemes
 	case 1:
 		return setupIconColors
-	case 2, 3:
+	case 2:
+		return setupIconSets
+	case 3:
+		return setupSpacing
+	case 4, 5:
 		return []string{"on", "off"}
 	}
 	return nil
@@ -83,9 +92,13 @@ func (w *setupWizard) value() string {
 		return w.theme
 	case 1:
 		return w.icon
+	case 2:
+		return w.icons
+	case 3:
+		return w.spacing
 	}
 	on := w.anim
-	if w.step == 3 {
+	if w.step == 5 {
 		on = w.intro
 	}
 	if on {
@@ -101,8 +114,12 @@ func (w *setupWizard) setValue(v string) {
 	case 1:
 		w.icon = v
 	case 2:
-		w.anim = v == "on"
+		w.icons = v
 	case 3:
+		w.spacing = v
+	case 4:
+		w.anim = v == "on"
+	case 5:
 		w.intro = v == "on"
 	}
 }
@@ -113,9 +130,13 @@ func (w *setupWizard) cursorForStep() int {
 		return indexOf(setupThemes, w.theme)
 	case 1:
 		return indexOf(setupIconColors, w.icon)
+	case 2:
+		return indexOf(setupIconSets, w.icons)
+	case 3:
+		return indexOf(setupSpacing, w.spacing)
 	}
 	on := w.anim
-	if w.step == 3 {
+	if w.step == 5 {
 		on = w.intro
 	}
 	if on {
@@ -141,7 +162,7 @@ func (w *setupWizard) key(k tea.KeyPressMsg) tea.Cmd {
 		return nil
 	case isSubmit(k):
 		w.setValue(opts[w.cursor])
-		if w.step < 3 {
+		if w.step < 5 {
 			w.step++
 			w.cursor = w.cursorForStep()
 			w.err = ""
@@ -175,6 +196,8 @@ func (a *App) finishSetup(w *setupWizard) {
 	ui := a.settings()
 	ui.Theme = w.theme
 	ui.IconColor = w.icon
+	ui.Icons = w.icons
+	ui.Spacing = w.spacing
 	ui.Anim = w.anim
 	ui.Intro = w.intro
 	ui.Onboarded = true
@@ -185,6 +208,7 @@ func (a *App) finishSetup(w *setupWizard) {
 	if th, err := tui.NewTheme(ui.Theme, a.opts.Profile()); err == nil {
 		a.theme = th
 	}
+	a.theme.Spaced = ui.Spacing == "comfortable"
 	a.opts.Theme = ui.Theme
 	a.opts.Anim = ui.Anim
 	a.ui = ui
@@ -206,7 +230,7 @@ func (a *App) finishSetup(w *setupWizard) {
 func (a *App) setupView() string {
 	w := a.setup
 	l := shell.Mount(a.w, a.h, 0)
-	steps := []string{"Theme", "Icon color", "Animation", "Boot intro"}
+	steps := []string{"Theme", "Icon color", "Icons", "Spacing", "Animation", "Boot intro"}
 	opts := w.options()
 
 	// The whole wizard is drawn in the theme being considered, not only its
@@ -223,7 +247,7 @@ func (a *App) setupView() string {
 	}
 	bar := cand.BrandBar(Version, "Setup", l.W, a.opts.UTF8)
 	lines := []string{
-		cand.Dim.Render(fmt.Sprintf("Step %d of 4 · %s", w.step+1, steps[w.step])),
+		cand.Dim.Render(fmt.Sprintf("Step %d of 6 · %s", w.step+1, steps[w.step])),
 		"",
 	}
 	for i, o := range opts {
@@ -280,6 +304,10 @@ func (w *setupWizard) preview(a *App, cand tui.Theme, step string) []string {
 	if w.step == 1 {
 		icon = setupIconColors[w.cursor]
 	}
+	iset := w.icons
+	if w.step == 2 {
+		iset = setupIconSets[w.cursor]
+	}
 	ic := iconStyleFor(cand, icon)
 	utf := a.opts.UTF8
 	dot := "  "
@@ -289,6 +317,12 @@ func (w *setupWizard) preview(a *App, cand tui.Theme, step string) []string {
 	if utf {
 		dot = "  "
 	}
+	tabIcon := func(t Tab) string {
+		if iset == "glyph" {
+			return t.Icon()
+		}
+		return t.EmojiIcon()
+	}
 	rows := []string{
 		cand.Accent.Render("◆ tsunagi") + "   " + cand.Dim.Render("Home") + " " +
 			cand.Dim.Render("›") + " " + cand.Text.Render("Providers"),
@@ -296,16 +330,16 @@ func (w *setupWizard) preview(a *App, cand tui.Theme, step string) []string {
 	}
 	if utf {
 		rows = append(rows,
-			ic.Render("⌂")+" "+cand.Dim.Render("Home")+"   "+
-				ic.Render("≡")+" "+cand.Text.Render("Plan")+"   "+
-				ic.Render("◈")+" "+cand.Dim.Render("Providers")+"   "+
-				ic.Render("⚙")+" "+cand.Dim.Render("Settings"))
+			ic.Render(tabIcon(TabHome))+" "+cand.Dim.Render("Home")+"   "+
+				ic.Render(tabIcon(TabPlan))+" "+cand.Text.Render("Plan")+"   "+
+				ic.Render(tabIcon(TabProviders))+" "+cand.Dim.Render("Providers")+"   "+
+				ic.Render(tabIcon(TabSettings))+" "+cand.Dim.Render("Settings"))
 	} else {
 		rows = append(rows, cand.Dim.Render("Home   Plan   Providers   Settings"))
 	}
-	// The icon colour shown large: a wide block and the glyphs on it, so
+	// The icon colour shown large: a wide block and the icons on it, so
 	// changing the colour is plain even though a glyph is one cell wide.
-	sample := ic.Render("██████████") + " " + ic.Render("⌂ ≡ ◈ ▤ ✓ ⚙") + " " + ic.Render("██████████")
+	sample := ic.Render("██████████") + " " + ic.Render(tabIcon(TabHome)+" "+tabIcon(TabPlan)+" "+tabIcon(TabProviders)+" "+tabIcon(TabUsage)+" "+tabIcon(TabStatus)+" "+tabIcon(TabSettings)) + " " + ic.Render("██████████")
 	if !utf {
 		sample = ic.Render("##########") + " " + cand.Dim.Render("ascii terminal") + " " + ic.Render("##########")
 	}
@@ -316,7 +350,12 @@ func (w *setupWizard) preview(a *App, cand tui.Theme, step string) []string {
 		"  deepseek-v4-flash   "+cand.Warn.Render(warn)+dot+cand.Dim.Render("2.4s"),
 		"  gpt-6-luna          "+cand.Err.Render(fail),
 	)
-	if w.step == 2 || w.step == 3 {
+	switch w.step {
+	case 2:
+		rows = append(rows, "", cand.Text.Render(step+": "+w.value()))
+	case 3:
+		rows = append(rows, "", cand.Text.Render(step+": "+w.value()))
+	case 4, 5:
 		state := "on"
 		if w.cursor == 1 {
 			state = "off"

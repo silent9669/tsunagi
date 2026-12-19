@@ -48,10 +48,12 @@ func (p *settingsPage) Refresh() {
 		{Kind: shell.NodeHead, ID: "APPEARANCE"},
 		{Kind: shell.NodeNote, ID: "theme", Detail: "theme  " + ui.Theme},
 		{Kind: shell.NodeNote, ID: "icon", Detail: "icon color  " + ui.IconColor},
+		{Kind: shell.NodeNote, ID: "icons", Detail: "icons  " + ui.Icons},
+		{Kind: shell.NodeNote, ID: "spacing", Detail: "spacing  " + ui.Spacing},
 		{Kind: shell.NodeNote, ID: "anim", Detail: "animation  " + anim},
 		{Kind: shell.NodeNote, ID: "intro", Detail: "boot intro  " + onOff(ui.Intro)},
 		{Kind: shell.NodeHead, ID: "ACTIONS"},
-		{Kind: shell.NodeAction, ID: "setup", Cells: []shell.Cell{{Text: p.app.glyph("✦ ", "* ") + "Run setup again", Tone: shell.ToneAccent}}, Detail: "theme, icon color, animation"},
+		{Kind: shell.NodeAction, ID: "setup", Cells: []shell.Cell{{Text: p.app.glyph("✦ ", "* ") + "Run setup again", Tone: shell.ToneAccent}}, Detail: "theme, icons, spacing, animation"},
 		{Kind: shell.NodeAction, ID: "update", Cells: []shell.Cell{{Text: p.app.glyph("↻ ", "~ ") + "Check for updates", Tone: shell.ToneAccent}}, Detail: "latest release on GitHub"},
 	}
 	if p.update != "" {

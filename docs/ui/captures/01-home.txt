@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                                       Home
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │   PLAN
-❯ ⌂ Home            │   No targets yet. Open Plan to add a model.
-  ≡ Plan            │   SESSION
-  ◈ Providers 2     │ ❯ → Open Plan  choose a model first
-  ▤ Usage           │
-  ✓ Status          │
-  ⚙ Settings        │
+❯ 🏠 Home           │
+                    │   No targets yet. Open Plan to add a model.
+  📋 Plan           │
+                    │   SESSION
+  🧩 Providers 2    │
+                    │ ❯ → Open Plan  choose a model first
+  📊 Usage          │
                     │
+  ✅ Status         │
                     │
-                    │
-                    │
-                    │
+  🔧 Settings       │
                     │
                     │
                     │

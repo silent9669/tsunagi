@@ -2,11 +2,11 @@
 ────────────────────────────────────────
 
   READY
-❯ Cerebras ready
-  Groq     ready
-  Ollama   ready
 
-  FREE
-  ↓ 31 more
+❯ Cerebras ready
+
+  Groq     ready
+  ↓ 34 more
+
 
  1-6 tabs · tab next tab · q quit

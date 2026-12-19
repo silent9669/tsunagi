@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                                  Providers
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │ / openrouter                               …
-  ⌂ Home            │
-  ≡ Plan            │   FREE
-❯ ◈ Providers 2     │ ❯ OpenRouter no key
-  ▤ Usage           │
-  ✓ Status          │
-  ⚙ Settings        │
+  🏠 Home           │
+                    │   FREE
+  📋 Plan           │
+                    │ ❯ OpenRouter no key
+❯ 🧩 Providers 2    │
                     │
+  📊 Usage          │
                     │
+  ✅ Status         │
                     │
-                    │
-                    │
+  🔧 Settings       │
                     │
                     │
                     │

@@ -556,3 +556,38 @@ func TestSanitizeRefusesMalformedSequences(t *testing.T) {
 		}
 	}
 }
+
+// TestComfortableSpacingGivesTextRoom: on a spaced theme the sidebar puts a
+// blank row between tabs and a table puts a blank row between entries, so
+// the screen reads as separate things instead of a dense block.
+func TestComfortableSpacingGivesTextRoom(t *testing.T) {
+	th := theme(t)
+	th.Spaced = true
+	l := Mount(120, 30, 4)
+	tabs := []Tab{{Label: "Home"}, {Label: "Plan"}, {Label: "Providers"}, {Label: "Settings"}}
+	rows := Tabs(th, l, tabs, 0, th.Accent)
+	blank := 0
+	for _, r := range rows {
+		if r == "" {
+			blank++
+		}
+	}
+	// one leading blank, plus one between each pair of tabs
+	if want := 1 + len(tabs) - 1; blank != want {
+		t.Errorf("spaced sidebar has %d blank rows, want %d: %q", blank, want, strip(strings.Join(rows, "|")))
+	}
+	tb := NewTable(th, 80, 12)
+	tb.SetRows(plan("a", "b", "c"))
+	out := tb.View()
+	if !strings.Contains(out, "a") || !strings.Contains(out, "\n\n") {
+		t.Errorf("spaced table has no blank row between entries:\n%s", strip(out))
+	}
+	// compact keeps rows adjacent
+	th.Spaced = false
+	compact := Tabs(th, l, tabs, 0, th.Accent)
+	for _, r := range compact[1:] {
+		if r == "" {
+			t.Errorf("compact sidebar has a blank row: %q", compact)
+		}
+	}
+}

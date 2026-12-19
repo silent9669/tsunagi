@@ -41,7 +41,13 @@ type UIConfig struct {
 	Theme string `json:"theme,omitempty"`
 	// IconColor names the colour of the sidebar and action icons.
 	IconColor string `json:"icon_color,omitempty"`
-	Anim      *bool  `json:"anim,omitempty"`
+	// Icons names the icon set: "emoji" (wide, coloured) or "glyph"
+	// (single-cell symbols). Empty means emoji.
+	Icons string `json:"icons,omitempty"`
+	// Spacing is "comfortable" (a blank row between entries) or "compact".
+	// Empty means comfortable.
+	Spacing string `json:"spacing,omitempty"`
+	Anim    *bool  `json:"anim,omitempty"`
 	// Intro turns the boot intro on or off. Nil means on: the intro plays
 	// whenever animation does, unless the user turns it off.
 	Intro *bool `json:"intro,omitempty"`
@@ -55,6 +61,8 @@ var (
 	uiLooks      = []string{"braille", "dither", "halftone", "bricks", "gradient"}
 	uiThemes     = []string{"mono", "amber", "matrix", "newsprint", "colour"}
 	uiIconColors = []string{"accent", "green", "amber", "pink", "white"}
+	uiIcons      = []string{"emoji", "glyph"}
+	uiSpacing    = []string{"comfortable", "compact"}
 )
 
 type Config struct {
@@ -437,6 +445,12 @@ func LoadFrom(path string) (Config, error) {
 	}
 	if f.UI.IconColor != "" && !slices.Contains(uiIconColors, f.UI.IconColor) {
 		return cfg, fmt.Errorf("%s: ui.icon_color must be one of %s", path, strings.Join(uiIconColors, ", "))
+	}
+	if f.UI.Icons != "" && !slices.Contains(uiIcons, f.UI.Icons) {
+		return cfg, fmt.Errorf("%s: ui.icons must be one of %s", path, strings.Join(uiIcons, ", "))
+	}
+	if f.UI.Spacing != "" && !slices.Contains(uiSpacing, f.UI.Spacing) {
+		return cfg, fmt.Errorf("%s: ui.spacing must be one of %s", path, strings.Join(uiSpacing, ", "))
 	}
 	cfg.Combos = f.Combos
 	cfg.Tiers = f.Tiers

@@ -56,6 +56,7 @@ func (w workspace) Snapshot() app.Snapshot {
 	snap.LaunchModel = cfg.Model
 	snap.UI = app.UISettings{
 		Theme: cfg.UI.Theme, Look: cfg.UI.Look, IconColor: cfg.UI.IconColor,
+		Icons: cfg.UI.Icons, Spacing: cfg.UI.Spacing,
 		Anim:      cfg.UI.Anim == nil || *cfg.UI.Anim,
 		Intro:     cfg.UI.Intro == nil || *cfg.UI.Intro,
 		Onboarded: cfg.UI.Onboarded != nil && *cfg.UI.Onboarded,
@@ -520,6 +521,12 @@ func (w workspace) SaveUI(ui app.UISettings) error {
 	}
 	if ui.IconColor != "" {
 		next.IconColor = ui.IconColor
+	}
+	if ui.Icons != "" {
+		next.Icons = ui.Icons
+	}
+	if ui.Spacing != "" {
+		next.Spacing = ui.Spacing
 	}
 	anim := ui.Anim
 	next.Anim = &anim

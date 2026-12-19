@@ -1,17 +1,17 @@
 ◆ tsunagi dev                                                                                                       Plan
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │ CHANNEL  cerebras/llama3.1-8b
-  ⌂ Home            │
-❯ ≡ Plan      1     │ ❯ 1 llama3.1-8b  cerebras  unverified  primary
-  ◈ Providers 1     │   ACTIONS
-  ▤ Usage           │   + Add target
-  ✓ Status          │
-  ⚙ Settings        │
+  🏠 Home           │
+                    │ ❯ 1 llama3.1-8b  cerebras  unverified  primary
+❯ 📋 Plan      1    │
+                    │   ACTIONS
+  🧩 Providers 1    │
+                    │   + Add target
+  📊 Usage          │
                     │
+  ✅ Status         │
                     │
-                    │
-                    │
-                    │
+  🔧 Settings       │
                     │
                     │
                     │

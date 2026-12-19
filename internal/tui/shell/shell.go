@@ -115,10 +115,15 @@ func Tabs(th tui.Theme, l Layout, tabs []Tab, active int, iconStyle lipgloss.Sty
 	if l.Sidebar() {
 		label := maxLabel(tabs)
 		for i, t := range tabs {
+			// Comfortable spacing puts a blank row between tabs, so the
+			// sidebar reads as separate entries rather than a dense block.
+			if th.Spaced && i > 0 {
+				out = append(out, "")
+			}
 			lead := "  "
-			style := th.Dim
+			style := th.Text
 			if i == active {
-				lead, style = th.Accent.Render(marker), th.Text
+				lead, style = th.Accent.Render(marker), th.Accent
 			}
 			line := lead
 			if t.Icon != "" {
@@ -137,9 +142,9 @@ func Tabs(th tui.Theme, l Layout, tabs []Tab, active int, iconStyle lipgloss.Sty
 	// Inline strip: "❯ ⌂ Home  ≡ Plan  ◈ Providers"
 	var cells []string
 	for i, t := range tabs {
-		style := th.Dim
+		style := th.Text
 		if i == active {
-			style = th.Text
+			style = th.Accent
 		}
 		cell := ""
 		if t.Icon != "" {

@@ -1,20 +1,20 @@
 ◆ tsunagi dev                                      Providers
 ────────────────────────────────────────────────────────────
                     │   READY
-  ⌂ Home            │ ❯ Cerebras                    ready
-  ≡ Plan      2     │   Groq                        ready
-❯ ◈ Providers 2     │   Ollama                      ready
-  ▤ Usage           │
-  ✓ Status          │   FREE
-  ⚙ Settings        │   Cohere (trial key)          no key
-                    │   Google AI Studio            no key
-                    │   OpenRouter                  no key
-                    │   Z.ai API (GLM Flash)        no key
+  🏠 Home           │
+                    │ ❯ Cerebras           ready
+  📋 Plan      2    │
+                    │   Groq               ready
+❯ 🧩 Providers 2    │
+                    │   Ollama             ready
+  📊 Usage          │
                     │
-                    │   PLANS
-                    │   Alibaba Cloud Coding Plan   no key
-                    │   Kimi Code                   no key
-                    │   MiniMax M Plan (Token Plan) no key
-                    │   ↓ 22 more
+  ✅ Status         │
+                    │   FREE
+  🔧 Settings       │
+                    │   Cohere (trial key) no key
+                    │
+                    │   Google AI Studio   no key
+                    │   ↓ 29 more
                     │
  1-6 tabs · tab next tab · j/k move · / search · q quit

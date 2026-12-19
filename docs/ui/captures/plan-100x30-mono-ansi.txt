@@ -1,17 +1,17 @@
 [1m◆ tsunagi[0m [2mdev[0m                                                                                   [2mHome
 ----------------------------------------------------------------------------------------------------
-[0m                    [2m|[0m   [2mPLAN[0m
-[1m> ⌂[0m Home            [2m|[0m   [2m1[0m llama-3.3-70b-versatile  [2mgroq    [0m  [2munverified[0m  [2mprimary[0m
-  [1m≡[0m [2mPlan     [0m [2m2[0m     [2m|[0m   [2m2[0m llama3.1-8b              [2mcerebras[0m  [2munverified[0m  [2mfallback 1[0m
-  [1m◈[0m [2mProviders[0m [2m1[0m     [2m|[0m   [2mSESSION[0m
-  [1m▤[0m [2mUsage    [0m       [2m|[0m > [1m→ Start Claude Code[0m  [2msaves the plan and starts a session[0m
-  [1m✓[0m [2mStatus   [0m       [2m|[0m
-  [1m⚙[0m [2mSettings [0m       [2m|[0m
+[0m                    [2m|[0m   [1mPLAN[0m
+[1m> 🏠[0m [1mHome     [0m      [2m|[0m
+                    [2m|[0m   [2m1[0m llama-3.3-70b-versatile  [2mgroq    [0m  [2munverified[0m  [2mprimary[0m
+  [1m📋[0m Plan      [2m2[0m    [2m|[0m
+                    [2m|[0m   [2m2[0m llama3.1-8b              [2mcerebras[0m  [2munverified[0m  [2mfallback 1[0m
+  [1m🧩[0m Providers [2m1[0m    [2m|[0m
+                    [2m|[0m   [1mSESSION[0m
+  [1m📊[0m Usage          [2m|[0m
+                    [2m|[0m > [1m→ Start Claude Code[0m  [2msaves the plan and starts a session[0m
+  [1m✅[0m Status         [2m|[0m
                     [2m|[0m
-                    [2m|[0m
-                    [2m|[0m
-                    [2m|[0m
-                    [2m|[0m
+  [1m🔧[0m Settings       [2m|[0m
                     [2m|[0m
                     [2m|[0m
                     [2m|[0m

@@ -1,29 +1,22 @@
 # tsunagi (繋ぎ)
 
-Claude Code on other providers' models, free or paid. Set the channel it runs
-on, order the fallbacks, and go. Your Claude credentials are never copied or
-stored, the workspace does not offer your Claude subscription as a target, and
-your Claude Desktop and plain `claude` sessions carry on exactly as they are.
+Run Claude Code on other providers' models, free or paid. Pick the models you
+want in order, add your own keys, and start a session that fails over when a
+provider limits or refuses you. Your Claude credentials are never copied or
+stored, and plain `claude` sessions are left exactly as they are.
 
-```text
-◆ tsunagi 0.13.0 · claude ✓                                               Plan
-  Home           CHANNEL  mistral/mistral-large-latest +1 fallback
-  Plan     2     ❯  1  mistral-large-latest      mistral      verified    primary
-  Providers 4       2  deepseek-v4.1-flash:free  tokenharbor  verified    fallback 1
-  Usage             ACTIONS
-  Status    1!      → Start session  saves the plan and starts Claude Code
- 1-6 tabs · tab next tab · j/k move · space grab · J/K swap · a add · enter start · q quit
-```
-
-macOS only (arm64 and amd64). Open source, built on your own keys.
+macOS (arm64 and amd64). Open source, built on your own keys.
 
 ## Why
 
-Claude Code reads one `ANTHROPIC_BASE_URL` per process, so `/model` cannot move between providers, and a usage limit stops the session even when other models could carry on. tsunagi is a small router on `127.0.0.1`. Claude Code talks to it and it forwards each request by its `model` field:
+Claude Code reads one `ANTHROPIC_BASE_URL` per process, so `/model` cannot
+move between providers, and a usage limit stops the session even when other
+models could carry on. tsunagi is a small router on `127.0.0.1`. Claude Code
+talks to it, and it forwards each request by its `model` field:
 
 | Model name | Goes to | Credential |
 | --- | --- | --- |
-| `claude-*` | `api.anthropic.com`, request forwarded byte for byte | Your own Claude login, sent by the unmodified client |
+| `claude-*` | `api.anthropic.com`, forwarded byte for byte | Your own Claude login, sent by the unmodified client |
 | `<provider>/<model>` | That provider | Your key for it, from the macOS keychain |
 | a combo or tier name | The combo's targets in order, with failover | Each target's own key |
 | anything else | The default provider | Its key |
@@ -39,88 +32,101 @@ go build -o tsunagi . && mv tsunagi /usr/local/bin/
 ```
 
 Update with `brew upgrade --cask tsunagi`. Remove with `tsunagi uninstall`, then `brew uninstall --cask tsunagi`.
-## First run
 
-`tsunagi login <provider>` stores a key: one hidden prompt, straight to the macOS keychain. `tsunagi providers` lists the names. The same key can be
-stored from the workspace's **Providers** tab, which then checks what that
-key can serve.
+## Quick start
 
-Then run `tsunagi`, add a target in **Plan**, and press enter on **Start
-Claude Code** in **Home**.
+1. Run `tsunagi`. The workspace opens on **Home**.
+2. Open **Providers**, pick a provider, press `enter`, then `a` to paste a key.
+   The key is stored in the macOS keychain and checked against the provider's
+   models right away.
+3. Open **Plan** and press `a` (or `+ Add target`) to build the chain. `enter`
+   on a target changes its model in place; `space` grabs a row, `j`/`k` moves
+   it, `space` drops it; `J`/`K` swaps one step; `d` removes it.
+4. Back on **Home**, press `enter` on `→ Start Claude Code`. The plan is saved
+   and Claude Code starts through the router.
 
-## The interface
+`tsunagi login <provider>` does the same key step from the terminal, and
+`tsunagi providers` lists the names.
 
-`tsunagi` opens a workspace with a sidebar of tabs: **Home**, **Plan**,
-**Providers**, **Usage** and **Status**. It always opens on Home.
+## The workspace
 
-```
-◆ tsunagi 0.15.0 · claude ✓                                               Home
-                   PLAN
-❯ ⌂ Home           1  mistral-large-latest  mistral  verified  primary
-  ☰ Plan     2    2  deepseek-v4.1-flash:free  tokenharbor  verified  fallback 1
-  ◈ Providers 4   SESSION
-  ▤ Usage        ❯ → Start Claude Code  saves the plan and starts a session
-  ✓ Status
- 1-6 tabs · tab next tab · j/k move · enter start · q quit
-```
+A sidebar of tabs, one page at a time, and a hint row for the keys the current
+page accepts.
 
-**Home** is the dashboard: the plan, with the cursor on `→ Start Claude Code`.
-One enter saves the plan and starts Claude Code. Start lives here only.
+| Tab | What it does |
+| --- | --- |
+| **Home** | The dashboard: the plan, and the only place a session starts |
+| **Plan** | The ordered targets a session runs through. The only place order changes |
+| **Providers** | Providers, keys, endpoints, and each key's models |
+| **Usage** | Traffic per provider and account from the router's own record |
+| **Status** | The launch checks, each with the action that repairs it |
+| **Settings** | Appearance, re-run setup, check GitHub for a new release |
 
-**Plan** edits the target list. `enter` on a target opens its provider's
-models to change it in place. **space** picks a target up, `j`/`k` carries
-it, **space** drops it, `esc` puts it back; `J`/`K` swaps one step. `a` or
-`+ Add target` opens the target dialog: choose a provider, then its model,
-with a search field always ready. `d` removes any target, primary included.
-Plan never starts a session.
+**Typing and searching.** `/` searches the provider list, a provider's models,
+or the target dialog. Search and dialog fields accept pasted text.
 
-**Providers** is a single list; `/` searches it. `enter` opens a provider's
-page — its endpoint, keys, models and actions — and fetches its models right
-away. `a` stores a key (or paste it), `d` removes every key of that provider
-(after a `y`/`n` confirmation) and takes its targets out of the plan, `r`
-re-checks the models, `/` filters the models, `esc` goes back.
+**Provider page.** `enter` opens a provider: its endpoint, its keys, and its
+models with what a check found for each one. `a` adds a key, `d` removes
+every key of that provider (after a `y`/`n` confirmation) and takes its
+targets out of the plan, `r` starts another check, and `esc` goes back.
+Groups on the Providers list are **READY** (everything that can serve a
+request today, including a local server that is answering), **FREE**,
+**PLANS**, **PAID**, and **LOCAL** (local servers that are not answering).
 
-A provider whose free models answer with no key (Kilo) is not used until you
-choose it: its page says what that means and offers `Use with no key`. The
-choice is kept in `config.json` as `"keyless": ["kilo"]`, and the page offers
-`Stop using without a key` to undo it. Free models used this way are rate
-limited per address, and a stored key is used when one exists.
+**Model checks.** A model row reads `verified`, `no tools`, `not on tier`,
+`no answer`, or `unverified`. A key check asks the provider's own `/models`
+list and then one small tool-carrying request per model, 24 models per
+sweep. Pressing `r` carries on with the models that have no answer yet; it
+does not repeat finished ones. Rate limits are their own state and honour the
+provider's `Retry-After`; answers are cached for a week. The MODELS heading
+says how far the check has got (`24 of 101 checked, 73 not checked yet`).
 
-**Settings** shows the appearance and version, reopens setup, and checks
-GitHub for the latest release. On first run a setup wizard asks for the theme,
-icon colour, animation and whether the boot intro plays; a short boot
-screen plays first when animation and the intro are both on.
+**Keyless providers.** A provider whose free models answer with no key (Kilo)
+is not used until you choose it. Its page says what that means and offers
+`Use with no key`; the choice is saved as `"keyless": ["kilo"]` in
+`config.json`, and `Stop using without a key` undoes it. Free models used this
+way are rate limited per address, and a stored key is used when there is one.
 
-Every model is marked with what a check found: `verified`, `no tools`,
-`not on tier`, or `unverified`. Checking happens when a key is stored — the
-provider's own `/models` list for entitlement, then one small tool-carrying
-request per model on a shortlist of up to 24 — and the answers are cached for
-a week, so the check is paid once rather than at every launch.
+**Settings and setup.** The first run opens a six-step wizard: theme, icon
+colour, icons (wide emoji or one-cell glyphs), spacing (comfortable or
+compact), animation, and whether the boot intro plays. Settings lists the
+same choices, reopens the wizard, and checks GitHub for the latest release.
 
-**Usage** reads the router's own record: traffic per account. Each target's
-health and each provider's usage appear inside the session, in `/tsunagi`.
-**Status** is the launch checks, each with the action that fixes it.
+The appearance lives in `config.json`:
 
-The UI settings written to `config.json`:
 ```json
-"ui": { "theme": "colour", "icon_color": "accent", "anim": true, "onboarded": true }
+"ui": {
+  "theme": "colour",
+  "icon_color": "accent",
+  "icons": "emoji",
+  "spacing": "comfortable",
+  "anim": true,
+  "intro": true,
+  "onboarded": true
+}
 ```
-`icon_color` is one of `accent`, `green`, `amber`, `pink`, `white`. To skip
-the boot intro and keep every other animation, add `"intro": false`; a config
-that does not mention `intro` plays it. The setup wizard and Settings list
-the two switches apart.
+
+`icon_color` is `accent`, `green`, `amber`, `pink` or `white`. `icons` is
+`emoji` (wide, coloured) or `glyph` (single-cell symbols). `spacing` is
+`comfortable` (a blank row between entries) or `compact`. `intro: false` skips
+the boot intro while keeping the rest of the animation; a config that does not
+mention `intro` plays it.
 
 ## Inside the session
 
-tsunagi also hands Claude Code a **mod**, and only the Claude Code it starts:
-a plain `claude` never loads it. Run `/tsunagi` in a session to open a pane
-with the recent requests, every target's health and each provider's usage
-since the session began. It reads the
-router's own status, never Claude Code's files. `TSUNAGI_NO_MOD=1` leaves it
-out.
+tsunagi hands Claude Code a **mod**, and only to the Claude Code it starts: a
+plain `claude` never loads it. Run `/tsunagi` in a session to open a pane with
+three tabs:
 
-The old `.claude`-touching behaviour is unchanged: nothing is written there,
-and plain sessions keep their own defaults.
+- **Route** — the channel, and the last few requests with status time and
+  failovers (`+N skipped`, `via ...`)
+- **Health** — each target's circuit: ready, failing, or open until a time
+- **Usage** — each provider's running total since the session began:
+  requests, tokens, failures and skipped accounts, with a total
+
+It reads the router's own status through the session token, never Claude
+Code's files, and carries no prompt text or credential. `TSUNAGI_NO_MOD=1`
+leaves it out.
 
 ## Set the plan by hand
 
@@ -141,17 +147,24 @@ plan saved from the interface is a combo named after its head provider
 }
 ```
 
-- **`model`** is what a new session starts on. A single `provider/model`, or a combo name.
-- **`combos`** are named target lists, tried in the order given. `priority` is the only strategy the interface writes. A target is usually `provider/model`; `claude/claude-*` is also allowed and keeps using the client’s own Claude login.
-- **`tiers`** point Claude Code's own `opus`, `sonnet` and `haiku` requests at a model or combo. Useful for keeping background haiku calls off a metered plan.
+- **`model`** is what a new session starts on: a single `provider/model`, or a
+  combo name.
+- **`combos`** are named target lists, tried in the order given. `priority`
+  is the only strategy the interface writes. A target is usually
+  `provider/model`; `claude/claude-*` is also allowed and keeps using the
+  client's own Claude login.
+- **`tiers`** point Claude Code's own `opus`, `sonnet` and `haiku` requests at
+  a model or combo. Useful for keeping background haiku calls off a metered
+  plan.
 - **`providers`** holds your own gateways, written by `tsunagi add`.
+- **`keyless`** names providers you chose to use with no key.
 
 Keys never live in this file; they are in the keychain.
 
 ## Commands
 
 ```text
-tsunagi                    the workspace: plan, providers, usage, status
+tsunagi                    the workspace: plan, providers, usage, status, settings
 tsunagi claude [args]      start Claude Code on the saved model
 tsunagi login <provider>   store a key (hidden prompt)
 tsunagi logout <provider>  remove a key
@@ -173,17 +186,30 @@ Flags before a command: `--plain`, `--no-color`, `--no-anim`, `--look <braille|d
 
 ## Living next to Claude Code
 
-tsunagi runs beside Claude Desktop and plain terminal sessions that use the same login, and does not change what they do:
+tsunagi runs beside Claude Desktop and plain terminal sessions that use the
+same login, and does not change what they do:
 
-- The router address and the model env reach only the `claude` process tsunagi starts. Nothing is written to `~/.claude`.
-- Claude Code saves every `/model` choice as your default in `~/.claude/settings.json`. While a session runs, tsunagi puts that one value back when a non-Claude model lands there (the running session keeps its model). It edits only that member, in place.
-- tsunagi reads your Claude Code settings (read only) for things that would get in the way: an `env` block that points Claude somewhere else, a model allow-list, a `PreModelSwitch` hook. `tsunagi doctor` reports them, and a conflicting base URL is overridden for that session only.
+- The router address and the model env reach only the `claude` process tsunagi
+  starts. Nothing is written to `~/.claude`.
+- Claude Code saves every `/model` choice as your default in
+  `~/.claude/settings.json`. While a session runs, tsunagi puts that one value
+  back when a non-Claude model lands there (the running session keeps its
+  model). It edits only that member, in place.
+- tsunagi reads your Claude Code settings (read only) for things that would get
+  in the way: an `env` block that points Claude somewhere else, a model
+  allow-list, a `PreModelSwitch` hook. `tsunagi doctor` reports them, and a
+  conflicting base URL is overridden for that session only.
 
-`TSUNAGI_NO_MODEL_GUARD=1` turns the default-model guard off. Checked with real Claude Code; see [docs/design.md](docs/design.md).
+`TSUNAGI_NO_MODEL_GUARD=1` turns the default-model guard off. Checked with
+real Claude Code; see [docs/design.md](docs/design.md).
 
 ## Policy
 
-tsunagi never pools or shares Claude credentials, never rewrites Claude Code's identity headers, and only supports sign-in where a provider's own terms allow it (ChatGPT; not Google's Gemini CLI or Antigravity). Routing Claude Code through a gateway is unsupported by Anthropic. Read [docs/policy.md](docs/policy.md) before relying on it.
+tsunagi never pools or shares Claude credentials, never rewrites Claude Code's
+identity headers, and only supports sign-in where a provider's own terms allow
+it (ChatGPT; not Google's Gemini CLI or Antigravity). Routing Claude Code
+through a gateway is unsupported by Anthropic. Read
+[docs/policy.md](docs/policy.md) before relying on it.
 
 ## Documents
 

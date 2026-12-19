@@ -1,42 +1,42 @@
 ◆ tsunagi dev                                                                                                  Providers
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                     │   READY
-  ⌂ Home            │ ❯ Cerebras                    ready
-  ≡ Plan      2     │   Groq                        ready
-❯ ◈ Providers 2     │   Ollama                      ready
-  ▤ Usage           │
-  ✓ Status          │   FREE
-  ⚙ Settings        │   Cohere (trial key)          no key
+  🏠 Home           │
+                    │ ❯ Cerebras                    ready
+  📋 Plan      2    │
+                    │   Groq                        ready
+❯ 🧩 Providers 2    │
+                    │   Ollama                      ready
+  📊 Usage          │
+                    │
+  ✅ Status         │
+                    │   FREE
+  🔧 Settings       │
+                    │   Cohere (trial key)          no key
+                    │
                     │   Google AI Studio            no key
+                    │
                     │   OpenRouter                  no key
+                    │
                     │   Z.ai API (GLM Flash)        no key
                     │
+                    │
+                    │
                     │   PLANS
+                    │
                     │   Alibaba Cloud Coding Plan   no key
+                    │
                     │   Kimi Code                   no key
+                    │
                     │   MiniMax M Plan (Token Plan) no key
+                    │
                     │   Ollama Cloud                no key
+                    │
                     │   OpenCode Go                 no key
+                    │
                     │   Volcengine Ark Coding Plan  no key
+                    │
                     │   Z.ai GLM Coding Plan        no key
-                    │
-                    │   PAID
-                    │   ChatGPT                     sign-in  not signed in
-                    │   DeepSeek                    no key
-                    │   Fireworks                   no key
-                    │   Mistral                     no key
-                    │   Moonshot                    no key
-                    │   OpenAI                      no key
-                    │   opencode                    no key
-                    │   Qwen                        no key
-                    │   Together                    no key
-                    │   Token Harbor                no key
-                    │   xAI                         no key
-                    │
-                    │   LOCAL
-                    │   llama.cpp                   no key
-                    │   LM Studio                   no key
-                    │   vLLM                        no key
                     │
                     │
  1-6 tabs · tab next tab · j/k move · / search · enter open · q quit
