@@ -157,6 +157,8 @@ func (w workspace) providers(cfg config.Config) []app.Provider {
 				pr.Blocked++
 			case app.Unverified:
 				pr.Unverified++
+			case app.Transient:
+				pr.Transient++
 			}
 		}
 		out = append(out, pr)
@@ -235,7 +237,12 @@ func (w workspace) Models(name string) []app.Model {
 		}
 		seen[m] = true
 		v := states[m]
-		out = append(out, app.Model{ID: m, Verify: v.State, Note: cleanModelText(v.Note)})
+		out = append(out, app.Model{
+			ID: m, Verify: v.State, Note: cleanModelText(v.Note),
+			// A transient answer says when the model is asked again, so the
+			// row reads as "later" rather than as a failure with no end.
+			Retry: v.Retry,
+		})
 	}
 	// The provider's order is kept as sent: verified rows are marked, not
 	// pulled to the top, so a check never makes the list jump under the
@@ -324,10 +331,15 @@ func capableModel(provider string, model string, caps map[string]catalog.ModelIn
 	return codingCapableModel(provider, model)
 }
 
-// Refresh re-checks a provider against its stored key and answers more than
-// once: first with the provider's own list as soon as it arrives, then once
-// per probe that lands. The window fills in instead of waiting for the whole
-// shortlist, which is what made a refresh look stuck for seconds.
+// Refresh checks a provider's models against its stored key and answers
+// more than once: first with the provider's own list as soon as it arrives,
+// then once per probe that lands, so the window fills in while the sweep
+// runs.
+//
+// A sweep asks the models that have no answer that still stands, at most
+// verifyProbeMax of them, so it carries on from where the last one stopped.
+// Answers already held are kept. Cancelling the context stops the sweep
+// asking anything more; the answers it already has stay cached.
 func (w workspace) Refresh(ctx context.Context, name string) <-chan []app.Model {
 	if w.noProbe {
 		return nil
@@ -350,17 +362,9 @@ func (w workspace) Refresh(ctx context.Context, name string) <-chan []app.Model 
 	if !p.Local {
 		key, _ = fetchKey(cfg, p)
 	}
-	// Room for the whole shortlist at probeTimeout with four in flight.
-	if _, has := ctx.Deadline(); !has {
-		span := time.Duration(len(shortlist(seenLive(name), w.Models(name)))/4+2) * probeTimeout
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, min(span, 6*time.Minute))
-		_ = cancel
-	}
-	ch := make(chan []app.Model, 64)
+	ch := make(chan []app.Model, verifyProbeMax+2)
 	go func() {
 		defer close(ch)
-		_ = forgetProvider(accountsOf(name))
 		send := func() bool {
 			select {
 			case ch <- w.Models(name):
@@ -380,7 +384,8 @@ func (w workspace) Refresh(ctx context.Context, name string) <-chan []app.Model 
 				}
 			}
 		}
-		candidates := shortlist(seenLive(name), w.Models(name))
+		models := w.Models(name)
+		candidates := pending(models, cachedStates(name), time.Now())
 		for range probeEach(ctx, p, name, key, candidates) {
 			if !send() {
 				return
@@ -388,26 +393,6 @@ func (w workspace) Refresh(ctx context.Context, name string) <-chan []app.Model 
 		}
 	}()
 	return ch
-}
-
-// shortlist picks the models whose answers are worth the request: the
-// provider's own list when it gave one, otherwise the catalogue's, capped.
-func shortlist(live []string, known []app.Model) []string {
-	var out []string
-	if len(live) > 0 {
-		out = append(out, live...)
-	} else {
-		for _, m := range known {
-			if m.Verify == app.Verified {
-				continue
-			}
-			out = append(out, m.ID)
-		}
-	}
-	if len(out) > verifyProbeMax {
-		out = out[:verifyProbeMax]
-	}
-	return out
 }
 
 // configMu serializes the read-modify-write of the config file, which two
@@ -464,22 +449,30 @@ func (w workspace) SaveKey(providerName, account, key string) error {
 		if acct == "" {
 			acct = providerName
 		}
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-			defer cancel()
-			live := liveChatModels(ctx, cfg, p)
-			if len(live) == 0 {
-				return
-			}
-			cands := live
-			if len(cands) > verifyProbeMax {
-				cands = cands[:verifyProbeMax]
-			}
-			probeModels(ctx, p, acct, key, cands)
-		}()
+		// One sweep in the background, the same one Refresh runs: the
+		// provider's list, then the models with no answer yet.
+		go sweep(cfg, p, acct, key)
 		break
 	}
 	return nil
+}
+
+// sweep fetches a provider's own model list and asks the models that have
+// no answer that still stands, for one account. It is what a pasted key and
+// Refresh both run, so there is one scheduler and one worker count.
+func sweep(cfg config.Config, p provider.Provider, account, key string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if remote, err := liveModels(ctx, p, key); err == nil {
+		if live := chatOnly(p.Name, remote); len(live) > 0 {
+			rememberLive(p.Name, live)
+		}
+	}
+	w := workspace{}
+	models := w.Models(p.Name)
+	candidates := pending(models, cachedStates(account), time.Now())
+	for range probeEach(ctx, p, account, key, candidates) {
+	}
 }
 
 // NextAccount names the account a further key for a provider is stored as.
@@ -628,16 +621,7 @@ func (w workspace) RemoveKeys(name string) error {
 	}
 	// Answers belong to the key that made them: a new key is a new tier, so
 	// a removed provider starts unverified.
-	_ = forgetProvider(accountsOf(name))
-	verifyMu.Lock()
-	st := loadVerify()
-	for acct := range st.Accounts {
-		if baseOf(acct) == name {
-			delete(st.Accounts, acct)
-		}
-	}
-	_ = saveVerify(st)
-	verifyMu.Unlock()
+	forgetAccounts(name)
 	// A removed provider should not stay in the plan either: drop its targets
 	// from the saved plan so the next session never tries them.
 	if cfg2, err := config.Load(); err == nil {

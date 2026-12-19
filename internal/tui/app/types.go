@@ -6,6 +6,7 @@ package app
 
 import (
 	"context"
+	"time"
 )
 
 // Tab is one page of the workspace.
@@ -79,12 +80,15 @@ type Target struct {
 // Verify is what tsunagi knows about one model and one key.
 type Verify int
 
+// The values are stored in verified.json, so a new state is appended and
+// the others keep their number.
 const (
 	Unverified Verify = iota // never checked
 	Verified                 // the key serves it, with tool calling
 	NoTools                  // the key serves it, but no tool calling
 	Blocked                  // the key does not serve it
 	Checking                 // a probe is in flight
+	Transient                // asked, and it failed for a reason that expires
 )
 
 // Label is the short column text and the tone to draw it in.
@@ -98,8 +102,17 @@ func (v Verify) Label() (string, string) {
 		return "not on tier", "err"
 	case Checking:
 		return "checking", "dim"
+	case Transient:
+		return "no answer", "warn"
 	}
 	return "unverified", "dim"
+}
+
+// Final reports whether an answer settles a model until its cache entry
+// ages out. A transient answer does not: it is asked again as soon as its
+// retry time has passed.
+func (v Verify) Final() bool {
+	return v == Verified || v == NoTools || v == Blocked
 }
 
 // Provider is one provider as the browser and config screens see it.
@@ -112,8 +125,9 @@ type Provider struct {
 	Accounts   []Account
 	Auth       string // sign-in flow instead of a key, e.g. chatgpt
 	Verified   int    // models verified for the first account
-	Unverified int
-	Blocked    int
+	Unverified int    // never asked
+	Blocked    int    // not on tier, or no tool calling
+	Transient  int    // asked, and no settling answer came back
 }
 
 // Ready reports whether the provider can serve a request today. A local
@@ -141,6 +155,8 @@ type Model struct {
 	ID     string
 	Verify Verify
 	Note   string
+	// Retry is when a transient answer is asked again; zero otherwise.
+	Retry time.Time
 }
 
 // Usage is one provider's traffic, newest window first.

@@ -3,8 +3,10 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"charm.land/bubbletea/v2"
 
@@ -1334,4 +1336,147 @@ func TestProviderBadgeCountsKeyedProviders(t *testing.T) {
 		}
 	}
 	t.Fatal("no Providers tab")
+}
+
+// TestProviderPageSaysHowFarTheCheckHasGot is the screen half of the fix
+// for a list that never finishes verifying: the MODELS heading says how many
+// models are checked, how many were never asked and how many are waiting,
+// instead of leaving every unchecked row reading as a failure.
+func TestProviderPageSaysHowFarTheCheckHasGot(t *testing.T) {
+	be := saved()
+	var ms []Model
+	for i := 0; i < 101; i++ {
+		id := fmt.Sprintf("model-%03d", i)
+		switch {
+		case i < 20:
+			ms = append(ms, Model{ID: id, Verify: Verified})
+		case i < 24:
+			ms = append(ms, Model{ID: id, Verify: Blocked})
+		case i < 28:
+			ms = append(ms, Model{ID: id, Verify: Transient, Retry: time.Now().Add(45 * time.Minute)})
+		default:
+			ms = append(ms, Model{ID: id})
+		}
+	}
+	be.models["tokenharbor"] = ms
+	m := newTestApp(t, be)
+	m.setTab(TabProviders)
+	m.page().(*providersPage).list.Select("tokenharbor")
+	m = key(t, m, enter())
+	body := m.page().Body()
+	if !strings.Contains(body, "24 of 101 checked, 73 not checked yet, 4 waiting") {
+		t.Fatalf("the heading does not say how far the check has got:\n%s", body)
+	}
+	// a transient row says when it is asked again, so it does not read as a
+	// failure; any other row keeps the provider's words
+	retry := time.Now().Add(45 * time.Minute)
+	if got := modelNote(Model{Verify: Transient, Note: "rate limited", Retry: retry}); got != "asked again after "+retry.Format("15:04") {
+		t.Errorf("a rate-limited row = %q, want when it is asked again", got)
+	}
+	if got := modelNote(Model{Verify: Blocked, Note: "not on this tier"}); got != "not on this tier" {
+		t.Errorf("a blocked row = %q, want the provider's words", got)
+	}
+	if got := modelProgress([]Model{{Verify: Verified}, {Verify: Verified}}); got != "all 2 checked" {
+		t.Errorf("a finished list = %q, want all 2 checked", got)
+	}
+	if got := modelProgress(nil); got != "" {
+		t.Errorf("an empty list = %q, want nothing", got)
+	}
+}
+
+// slowBackend is a backend whose refresh answers only when the test says so,
+// so a test can leave the page while a sweep is still running.
+type slowBackend struct {
+	*fakeBackend
+	ctx       context.Context
+	cancelled chan struct{}
+}
+
+func (s *slowBackend) Refresh(ctx context.Context, _ string) <-chan []Model {
+	s.ctx = ctx
+	ch := make(chan []Model, 1)
+	go func() {
+		<-ctx.Done()
+		close(s.cancelled)
+		close(ch)
+	}()
+	return ch
+}
+
+// TestLeavingTheProviderPageStopsItsSweep is the gap the audit found: every
+// refresh was given context.Background, so leaving the page, or pressing r
+// again, left the old sweep spending requests nobody read.
+func TestLeavingTheProviderPageStopsItsSweep(t *testing.T) {
+	be := &slowBackend{fakeBackend: saved(), cancelled: make(chan struct{})}
+	m := newTestApp(t, be)
+	m.setTab(TabProviders)
+	m = key(t, m, enter())
+	if be.ctx == nil {
+		t.Fatal("opening the provider did not start a sweep")
+	}
+	m = key(t, m, tea.KeyPressMsg{Code: tea.KeyEscape}) // back to the list
+	select {
+	case <-be.cancelled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("leaving the provider page did not cancel its sweep")
+	}
+	// pressing r again replaces the sweep rather than running beside it
+	be.cancelled = make(chan struct{})
+	m = key(t, m, enter())
+	first := be.ctx
+	m = key(t, m, press("r"))
+	if be.ctx == first {
+		t.Fatal("a second refresh reused the first sweep's context")
+	}
+	select {
+	case <-be.cancelled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("a second refresh did not cancel the first sweep")
+	}
+}
+
+// TestClosingTheAddDialogStopsItsFetch: the same rule for the target dialog.
+func TestClosingTheAddDialogStopsItsFetch(t *testing.T) {
+	be := saved()
+	be.models = nil
+	be.refresh = nil
+	sl := &slowBackend{fakeBackend: be, cancelled: make(chan struct{})}
+	m := newTestApp(t, sl)
+	m.setTab(TabPlan)
+	m = key(t, m, press("a"))
+	m = key(t, m, enter()) // into a provider with no known models: it fetches
+	if sl.ctx == nil {
+		t.Fatal("the dialog did not start a fetch")
+	}
+	m = key(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	m = key(t, m, tea.KeyPressMsg{Code: tea.KeyEscape}) // closes the dialog
+	select {
+	case <-sl.cancelled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("closing the dialog did not cancel its fetch")
+	}
+}
+
+// TestEscapeFromAnEditClosesTheDialog is the flow defect in the brief: from
+// a plan row there is no provider list to go back to, so one escape must
+// close the dialog.
+func TestEscapeFromAnEditClosesTheDialog(t *testing.T) {
+	m := newTestApp(t, saved())
+	m.setTab(TabPlan)
+	m = key(t, m, enter()) // the row opens the change-model dialog
+	if m.page().(*planPage).add == nil {
+		t.Fatal("enter on a plan row opened nothing")
+	}
+	m = key(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	if m.page().(*planPage).add != nil {
+		t.Fatal("one escape did not close the change-model dialog")
+	}
+	// adding still steps back: model list, then provider list, then closed
+	m = key(t, m, press("a"))
+	m = key(t, m, enter())
+	m = key(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	p := m.page().(*planPage)
+	if p.add == nil || p.add.step != 0 {
+		t.Fatal("escape from the add dialog's model list did not go back to the providers")
+	}
 }

@@ -3,11 +3,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/silent9669/tsunagi/internal/provider"
 	"github.com/silent9669/tsunagi/internal/tui/app"
@@ -84,31 +86,31 @@ func TestProbeClassifiesEntitlementAndTools(t *testing.T) {
 	p := fakeProv(srv.URL)
 	ctx := context.Background()
 
-	if got, _ := probeOne(ctx, p, "good", "good-model"); got != app.Verified {
+	if got, _, _ := probeOne(ctx, p, "good", "good-model"); got != app.Verified {
 		t.Errorf("good-model = %v, want verified", got)
 	}
-	if got, note := probeOne(ctx, p, "good", "text-only"); got != app.NoTools {
+	if got, note, _ := probeOne(ctx, p, "good", "text-only"); got != app.NoTools {
 		t.Errorf("text-only = %v (%s), want no tools", got, note)
 	}
-	if got, note := probeOne(ctx, p, "good", "paid-only"); got != app.Blocked {
+	if got, note, _ := probeOne(ctx, p, "good", "paid-only"); got != app.Blocked {
 		t.Errorf("paid-only = %v (%s), want blocked", got, note)
 	}
 	if !strings.Contains(mustProbeNote(t, p, "good", "paid-only"), "tier") {
 		t.Error("a tier block should keep the provider's own words")
 	}
-	if got, note := probeOne(ctx, p, "bad", "good-model"); got != app.Blocked || !strings.Contains(note, "invalid key") {
+	if got, note, _ := probeOne(ctx, p, "bad", "good-model"); got != app.Blocked || !strings.Contains(note, "invalid key") {
 		t.Errorf("a bad key = %v (%s), want blocked with the provider's words", got, note)
 	}
 }
 
 func mustProbeNote(t *testing.T, p provider.Provider, key, model string) string {
 	t.Helper()
-	_, note := probeOne(context.Background(), p, key, model)
+	_, note, _ := probeOne(context.Background(), p, key, model)
 	return note
 }
 
-// TestProbeIsCachedAndReused keeps the spend to one request per model: a
-// second read answers from the cache, and only Refresh clears it.
+// TestProbeIsCachedAndReused keeps the spend to one request per model: the
+// answer is written as it lands, and removing the key is what forgets it.
 func TestProbeIsCachedAndReused(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	fp := &fakeProvider{allowed: map[string]bool{"m1": true, "m2": true}}
@@ -117,41 +119,74 @@ func TestProbeIsCachedAndReused(t *testing.T) {
 	p := fakeProv(srv.URL)
 	ctx := context.Background()
 
-	probeModels(ctx, p, "fake", "good", []string{"m1", "m2"})
+	for range probeEach(ctx, p, "fake", "good", []string{"m1", "m2"}) {
+	}
 	if got := fp.hits.Load(); got != 2 {
 		t.Fatalf("probed %d models, want 2", got)
 	}
 	if st, _, ok := modelState("fake", "m1"); !ok || st != app.Verified {
 		t.Fatalf("cached state = %v ok=%v, want verified", st, ok)
 	}
-	// a second pass with the same shortlist would spend again; the caller
-	// avoids it by reading modelState first, which is what Models does
 	if st, _, ok := modelState("fake", "m2"); !ok || st != app.Verified {
 		t.Fatalf("m2 not cached: %v %v", st, ok)
 	}
-	if err := forgetProvider([]string{"fake"}); err != nil {
+	// a settled answer is not asked again while it stands
+	if got := pending([]app.Model{{ID: "m1"}, {ID: "m2"}, {ID: "m3"}}, cachedStates("fake"), time.Now()); len(got) != 1 || got[0] != "m3" {
+		t.Fatalf("pending = %v, want just the model with no answer", got)
+	}
+	if err := forgetAccounts("fake"); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, ok := modelState("fake", "m1"); ok {
-		t.Fatal("forgetProvider left the cached answer in place")
+		t.Fatal("forgetAccounts left the cached answer in place")
 	}
 }
 
-// TestShortlistIsCapped keeps one paste from sending hundreds of probes.
-func TestShortlistIsCapped(t *testing.T) {
-	var live []string
-	for i := 0; i < 100; i++ {
-		live = append(live, "m"+string(rune('a'+i%26)))
+// TestPendingCarriesOnWhereTheLastSweepStopped is the rule that fixes a list
+// which never finishes verifying: a sweep asks the models with no answer,
+// never-asked ones first, at most verifyProbeMax of them, so the next sweep
+// starts on the models the one before did not reach.
+func TestPendingCarriesOnWhereTheLastSweepStopped(t *testing.T) {
+	var models []app.Model
+	for i := 0; i < 101; i++ {
+		models = append(models, app.Model{ID: fmt.Sprintf("m%03d", i)})
 	}
-	got := shortlist(live, nil)
-	if len(got) != verifyProbeMax {
-		t.Errorf("shortlist = %d, want %d", len(got), verifyProbeMax)
+	now := time.Now()
+	answers := map[string]verified{}
+	var asked []string
+	seen := map[string]bool{}
+	for sweep := 0; sweep < 5; sweep++ {
+		for _, id := range pending(models, answers, now) {
+			if seen[id] {
+				t.Fatalf("sweep %d asked %s a second time", sweep+1, id)
+			}
+			seen[id] = true
+			asked = append(asked, id)
+			answers[id] = verified{State: app.Verified, At: now}
+		}
 	}
-	// without a live list, already-verified models are not probed again
-	known := []app.Model{{ID: "done", Verify: app.Verified}, {ID: "todo", Verify: app.Unverified}}
-	got = shortlist(nil, known)
-	if len(got) != 1 || got[0] != "todo" {
-		t.Errorf("shortlist = %v, want just the unverified model", got)
+	if len(asked) != 101 {
+		t.Fatalf("five sweeps asked %d models, want all 101", len(asked))
+	}
+	if asked[0] != "m000" || asked[len(asked)-1] != "m100" {
+		t.Fatalf("the sweeps did not run in list order: first %s, last %s", asked[0], asked[len(asked)-1])
+	}
+}
+
+// TestPendingLeavesARateLimitedModelAlone is the other half: a transient
+// answer holds its model back until the retry time, and after that the
+// model is asked again.
+func TestPendingLeavesARateLimitedModelAlone(t *testing.T) {
+	now := time.Now()
+	models := []app.Model{{ID: "ok"}, {ID: "limited"}, {ID: "down"}}
+	answers := map[string]verified{
+		"ok":      {State: app.Verified, At: now},
+		"limited": {State: app.Transient, At: now, Retry: now.Add(time.Hour)},
+		"down":    {State: app.Transient, At: now, Retry: now.Add(-time.Second)},
+	}
+	got := pending(models, answers, now)
+	if len(got) != 1 || got[0] != "down" {
+		t.Fatalf("pending = %v, want only the model whose retry time has passed", got)
 	}
 }
 

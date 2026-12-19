@@ -359,7 +359,14 @@ func (t Table) rowLine(n Node, widths []int, sel bool) string {
 	case NodeDim:
 		return ""
 	case NodeHead:
-		return "  " + t.th.Dim.Render(clip(n.ID, t.Width-2))
+		line := "  " + t.th.Dim.Render(clip(n.ID, t.Width-2))
+		// A heading may carry a count on the right, such as how many of a
+		// provider's models are checked. It is dropped when it does not fit,
+		// so the heading itself is never pushed off the row.
+		if n.Detail != "" && 2+lipgloss.Width(n.ID)+2+lipgloss.Width(n.Detail) < t.Width {
+			line += strings.Repeat(" ", 2) + t.th.Dim.Render(n.Detail)
+		}
+		return line
 	case NodeNote:
 		return "  " + t.th.Dim.Render(clip(n.Detail, t.Width-2))
 	}

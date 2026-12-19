@@ -380,6 +380,15 @@ func (p *planPage) applyModels(v modelsMsg) {
 	p.Refresh()
 }
 
+// addCtx is the context of the fetch the add dialog is reading. It ends
+// when the dialog stops reading, so the app's reader returns.
+func (p *planPage) addCtx() context.Context {
+	if p.add != nil && p.add.refCtx != nil {
+		return p.add.refCtx
+	}
+	return context.Background()
+}
+
 // takeRefresh hands the app the channel the add dialog is still reading.
 func (p *planPage) takeRefresh() <-chan []Model {
 	if p.add == nil {
@@ -391,8 +400,7 @@ func (p *planPage) takeRefresh() <-chan []Model {
 // endRefresh marks the add dialog's fetch finished.
 func (p *planPage) endRefresh(provider string) {
 	if p.add != nil && p.add.provider == provider {
-		p.add.loading = false
-		p.add.refCh = nil
+		p.add.stopFetch()
 		p.add.buildModels()
 	}
 }
@@ -413,6 +421,8 @@ type addDialog struct {
 	models   []Model
 	loading  bool
 	refCh    <-chan []Model
+	refCtx   context.Context // ends when the dialog stops reading
+	cancel   context.CancelFunc
 	err      string
 }
 
@@ -534,19 +544,40 @@ func (d *addDialog) openProvider(name string) tea.Cmd {
 	d.title = d.titleOf(name)
 	d.in.SetValue("")
 	d.err = ""
-	d.loading = false
-	d.refCh = nil
+	d.stopFetch()
 	d.models = d.app.be.Models(name)
 	d.buildModels()
 	if len(d.models) == 0 {
-		if ch := d.app.be.Refresh(context.Background(), name); ch != nil {
-			d.loading = true
-			d.refCh = ch
-			d.buildModels()
-			return waitModels(context.Background(), ch, name)
-		}
+		return d.fetch(name)
 	}
 	return nil
+}
+
+// fetch asks the backend for the provider's models and keeps reading the
+// stream until it ends or the dialog stops it.
+func (d *addDialog) fetch(provider string) tea.Cmd {
+	ctx, cancel := context.WithCancel(context.Background())
+	d.refCtx, d.cancel = ctx, cancel
+	ch := d.app.be.Refresh(ctx, provider)
+	if ch == nil {
+		d.stopFetch()
+		return nil
+	}
+	d.loading = true
+	d.refCh = ch
+	d.buildModels()
+	return waitModels(ctx, ch, provider)
+}
+
+// stopFetch cancels the fetch the dialog is reading.
+func (d *addDialog) stopFetch() {
+	if d.cancel != nil {
+		d.cancel()
+		d.cancel = nil
+	}
+	d.loading = false
+	d.refCh = nil
+	d.refCtx = nil
 }
 
 // back returns to the provider list from the model list.
@@ -556,8 +587,7 @@ func (d *addDialog) back() {
 	d.title = ""
 	d.in.SetValue("")
 	d.err = ""
-	d.loading = false
-	d.refCh = nil
+	d.stopFetch()
 	d.models = nil
 	d.buildProviders()
 }
@@ -568,10 +598,13 @@ func (d *addDialog) key(p *planPage, k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	switch {
 	case k.Code == tea.KeyEscape:
-		if d.step == 1 {
+		if d.step == 1 && d.edit == "" {
 			d.back()
 			return p, nil
 		}
+		// From the provider list, or from an edit (which has no provider
+		// list to go back to), escape closes the dialog.
+		d.stopFetch()
 		p.add = nil
 		return p, nil
 	case k.Code == tea.KeyUp:
@@ -646,13 +679,7 @@ func (d *addDialog) openEdit() tea.Cmd {
 			return nil
 		}
 	}
-	if ch := d.app.be.Refresh(context.Background(), d.provider); ch != nil {
-		d.loading = true
-		d.refCh = ch
-		d.buildModels()
-		return waitModels(context.Background(), ch, d.provider)
-	}
-	return nil
+	return d.fetch(d.provider)
 }
 
 // paste puts pasted text into the dialog's filter field.

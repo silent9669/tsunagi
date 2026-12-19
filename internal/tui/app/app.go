@@ -382,12 +382,12 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// add-target dialog is fetching a provider.
 		if p, ok := a.pages[TabProviders].(*providersPage); ok {
 			if ch := p.takeRefresh(); ch != nil {
-				return a, nextModels(context.Background(), ch, v.provider)
+				return a, waitModels(p.refreshCtx(), ch, v.provider)
 			}
 		}
 		if p, ok := a.pages[TabPlan].(*planPage); ok {
 			if ch := p.takeRefresh(); ch != nil {
-				return a, nextModels(context.Background(), ch, v.provider)
+				return a, waitModels(p.addCtx(), ch, v.provider)
 			}
 		}
 		return a, nil
@@ -511,19 +511,21 @@ func splitLines(s string) []string {
 // the last one is done.
 func waitModels(ctx context.Context, ch <-chan []Model, provider string) tea.Cmd {
 	return func() tea.Msg {
-		models, ok := <-ch
-		if !ok {
+		var models []Model
+		select {
+		case v, ok := <-ch:
+			if !ok {
+				return modelsDoneMsg{provider: provider}
+			}
+			models = v
+		case <-ctx.Done():
+			// The sweep was cancelled: say it is over, so the page stops
+			// asking for more answers from a stream nobody is producing.
 			return modelsDoneMsg{provider: provider}
 		}
-		_ = ctx
 		return modelsMsg{provider: provider, models: models}
 	}
 }
 
 // modelsDoneMsg says a refresh has no more answers to give.
 type modelsDoneMsg struct{ provider string }
-
-// nextModels asks for the following answer of the same channel.
-func nextModels(ctx context.Context, ch <-chan []Model, provider string) tea.Cmd {
-	return waitModels(ctx, ch, provider)
-}

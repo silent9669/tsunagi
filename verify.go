@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 	"time"
 
@@ -12,22 +13,43 @@ import (
 	"github.com/silent9669/tsunagi/internal/tui/app"
 )
 
-// verifyTTL is how long a verified model stays trusted. A provider can change
-// tiers, so the answer is re-checked eventually; Refresh re-checks at once.
+// verifyTTL is how long a settled answer stays trusted: verified, no tools
+// and not on tier. A provider can change tiers, so the answer is re-checked
+// eventually; Refresh re-checks it at once.
 const verifyTTL = 7 * 24 * time.Hour
 
-// verifyProbeMax caps how many models one key's paste probes. Measured at 8
-// workers, 24 probes take about 5 seconds on a real provider, so the cap is
-// high enough that most of a provider's list gets a real answer instead of
-// staying "unverified" until someone probes it by hand. Each probe is a real
-// 24-token request on the user's own bill, which is why there is a cap at all.
+// verifyProbeMax caps how many models one sweep probes. Each probe is a real
+// 24-token request on the user's own bill, which is why there is a cap at
+// all. A sweep asks the models with no fresh answer, so pressing r again
+// carries on from where the last one stopped instead of repeating it.
 const verifyProbeMax = 24
+
+// retryMin and retryMax bound how long a rate-limited model is left alone.
+// The provider's own Retry-After is honoured between them: a long one is cut
+// to an hour, because a sweep is the user's own choice, and a missing or
+// very short one still holds the model back long enough to matter.
+const (
+	retryMin = 30 * time.Second
+	retryMax = time.Hour
+)
 
 // verified is one account's cached answer about one model.
 type verified struct {
 	State app.Verify `json:"state"`
 	At    time.Time  `json:"at"`
 	Note  string     `json:"note,omitempty"`
+	// Retry is when a transient answer may be asked again. Zero for a
+	// settled answer, which stands until it ages out.
+	Retry time.Time `json:"retry,omitempty"`
+}
+
+// fresh reports whether an answer still stands: a settled one until it ages
+// out, a transient one until its retry time passes.
+func (v verified) fresh(now time.Time) bool {
+	if v.State.Final() {
+		return now.Sub(v.At) <= verifyTTL
+	}
+	return v.State == app.Transient && now.Before(v.Retry)
 }
 
 // verifyStore is the on-disk cache: account -> model -> answer. Account, not
@@ -96,69 +118,33 @@ func rememberModels(account string, answers map[string]verified) error {
 	return saveVerify(st)
 }
 
-// modelState is a model's cached answer for an account, if it is still fresh.
-func modelState(account, model string) (app.Verify, string, bool) {
-	verifyMu.Lock()
-	defer verifyMu.Unlock()
-	v, ok := loadVerify().Accounts[account][model]
-	if !ok {
-		return app.Unverified, "", false
-	}
-	if time.Since(v.At) > verifyTTL {
-		return app.Unverified, "", false // stale: treat as unknown until re-checked
-	}
-	return v.State, v.Note, true
-}
-
-// forgetProvider drops one provider's cached answers, so Refresh sees the
-// provider's current truth rather than the last one.
-func forgetProvider(accounts []string) error {
+// forgetAccounts drops every cached answer made by an account of a provider,
+// so a removed key starts unverified and a new one is not trusted on its
+// behalf. It is the one place an answer is discarded, and only removing a
+// key calls it: a sweep never does.
+func forgetAccounts(providerName string) error {
 	verifyMu.Lock()
 	defer verifyMu.Unlock()
 	st := loadVerify()
-	for _, a := range accounts {
-		delete(st.Accounts, a)
+	for acct := range st.Accounts {
+		if baseOf(acct) == providerName {
+			delete(st.Accounts, acct)
+		}
 	}
 	return saveVerify(st)
 }
 
-// probeModels checks a shortlist of models against one account's key by
-// sending the smallest request that still proves what a coding session needs.
-// The provider's own /models answer is the entitlement gate; the probe is the
-// tier and capability check. Answers are cached whatever the outcome.
-func probeModels(ctx context.Context, p provider.Provider, account, key string, candidates []string) map[string]app.Verify {
-	var mu sync.Mutex
-	answers := map[string]verified{}
-	out := map[string]app.Verify{}
-	probePeer := func(model string) {
-		state, note := probeOne(ctx, p, key, model)
-		mu.Lock()
-		out[model] = state
-		answers[model] = verified{State: state, At: time.Now(), Note: note}
-		mu.Unlock()
+// modelState is a model's cached answer for an account, if it still stands.
+func modelState(account, model string) (app.Verify, string, bool) {
+	v, ok := cachedStates(account)[model]
+	if !ok {
+		return app.Unverified, "", false
 	}
-	// Four at a time: fast enough for a shortlist, polite enough for a free
-	// tier that meters concurrency.
-	sem := make(chan struct{}, 4)
-	var wg sync.WaitGroup
-	for _, m := range candidates {
-		m := m
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			probePeer(m)
-		}()
-	}
-	wg.Wait()
-	_ = rememberModels(account, answers)
-	return out
+	return v.State, v.Note, true
 }
 
-// cachedStates reads one account's answers in a single pass, treating a
-// stale answer as unknown. The models list calls this once instead of once
-// per model.
+// cachedStates reads one account's answers that still stand, in a single
+// pass. The models list calls this once instead of once per model.
 func cachedStates(account string) map[string]verified {
 	out := map[string]verified{}
 	verifyMu.Lock()
@@ -166,21 +152,50 @@ func cachedStates(account string) map[string]verified {
 	verifyMu.Unlock()
 	now := time.Now()
 	for model, v := range st.Accounts[account] {
-		if now.Sub(v.At) > verifyTTL {
-			continue
+		if v.fresh(now) {
+			out[model] = v
 		}
-		out[model] = v
 	}
 	return out
 }
 
-// probeEach probes the shortlist and emits each answer as it lands, so the
-// caller can redraw between probes instead of after all of them.
-// probeWorkers is how many probes run at once for one provider. Eight
-// finished a 12-model shortlist in about one probe's time here, and a provider
-// that meters concurrency answers with a rate limit, which is retried anyway.
+// pending lists the models a sweep should ask now: those with no answer that
+// still stands, never-asked ones first, then the ones a transient answer
+// held back, oldest first. The list is cut to verifyProbeMax, so one sweep
+// spends at most that many requests and the next starts where this stopped.
+func pending(models []app.Model, answers map[string]verified, now time.Time) []string {
+	var never, expired []string
+	for _, m := range models {
+		if answers[m.ID].fresh(now) {
+			continue
+		}
+		if answers[m.ID].At.IsZero() {
+			never = append(never, m.ID)
+		} else {
+			expired = append(expired, m.ID)
+		}
+	}
+	// Newest first among the expired, so a rate limit that cleared is asked
+	// again before an answer that simply aged out.
+	sort.SliceStable(expired, func(i, j int) bool {
+		return answers[expired[i]].At.After(answers[expired[j]].At)
+	})
+	all := append(append([]string{}, never...), expired...)
+	if len(all) > verifyProbeMax {
+		all = all[:verifyProbeMax]
+	}
+	return all
+}
+
+// probeWorkers is how many probes run at once for one provider. The brief
+// measured 12 in flight as the point a real provider answers 429.
 const probeWorkers = 8
 
+// probeEach asks each candidate and emits its answer as it lands, so the
+// caller can redraw while the sweep runs. Each answer is written as it
+// arrives, so a sweep that is cancelled keeps every answer it already has.
+// A cancelled sweep stops asking: a worker that is waiting for a slot
+// returns instead of sending another request.
 func probeEach(ctx context.Context, p provider.Provider, account, key string, candidates []string) <-chan app.Verify {
 	out := make(chan app.Verify)
 	go func() {
@@ -188,21 +203,25 @@ func probeEach(ctx context.Context, p provider.Provider, account, key string, ca
 		var wg sync.WaitGroup
 		sem := make(chan struct{}, probeWorkers)
 		for _, m := range candidates {
-			m := m
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				wg.Wait()
+				return
+			}
 			wg.Add(1)
-			go func() {
+			go func(m string) {
 				defer wg.Done()
-				sem <- struct{}{}
 				defer func() { <-sem }()
-				state, note := probeOne(ctx, p, key, m)
+				state, note, retry := probeOne(ctx, p, key, m)
 				_ = rememberModels(account, map[string]verified{
-					m: {State: state, At: time.Now(), Note: note},
+					m: {State: state, At: time.Now(), Note: note, Retry: retry},
 				})
 				select {
 				case out <- state:
 				case <-ctx.Done():
 				}
-			}()
+			}(m)
 		}
 		wg.Wait()
 	}()

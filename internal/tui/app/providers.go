@@ -34,6 +34,8 @@ type providersPage struct {
 	models     []Model
 	refreshing bool
 	refCh      <-chan []Model
+	refCtx     context.Context // ends when the page stops reading
+	cancel     context.CancelFunc
 	err        string
 	notice     string
 }
@@ -262,7 +264,7 @@ func (p *providersPage) detailNodes() []shell.Node {
 			}
 		}
 	}
-	nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: head})
+	nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: head, Detail: modelProgress(conferred)})
 	switch {
 	case len(conferred) == 0 && p.refreshing:
 		nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "fetching", Detail: "Fetching models…"})
@@ -279,7 +281,7 @@ func (p *providersPage) detailNodes() []shell.Node {
 				{Text: m.ID},
 				{Text: label, Tone: toneOf(tone)},
 			},
-			Detail: m.Note,
+			Detail: modelNote(m),
 		})
 	}
 
@@ -289,6 +291,48 @@ func (p *providersPage) detailNodes() []shell.Node {
 	}
 	nodes = append(nodes, shell.Node{Kind: shell.NodeAction, ID: "refresh", Cells: []shell.Cell{{Text: refresh}}})
 	return nodes
+}
+
+// modelProgress is the line under the MODELS heading: how many models have a
+// settled answer, how many are waiting for one, and how many were never
+// asked. A list that is still filling in then reads as unfinished work
+// rather than as failures.
+func modelProgress(models []Model) string {
+	if len(models) == 0 {
+		return ""
+	}
+	settled, waiting, never := 0, 0, 0
+	for _, m := range models {
+		switch {
+		case m.Verify.Final():
+			settled++
+		case m.Verify == Transient:
+			waiting++
+		default:
+			never++
+		}
+	}
+	switch {
+	case never == 0 && waiting == 0:
+		return fmt.Sprintf("all %d checked", settled)
+	case never == 0:
+		return fmt.Sprintf("%d of %d checked; %d waiting for an answer", settled, len(models), waiting)
+	default:
+		more := fmt.Sprintf("%d not checked yet", never)
+		if waiting > 0 {
+			return fmt.Sprintf("%d of %d checked, %s, %d waiting", settled, len(models), more, waiting)
+		}
+		return fmt.Sprintf("%d of %d checked, %s", settled, len(models), more)
+	}
+}
+
+// modelNote is a model row's note: the provider's words, or for a transient
+// answer when the model is asked again.
+func modelNote(m Model) string {
+	if m.Verify != Transient || m.Retry.IsZero() {
+		return m.Note
+	}
+	return fmt.Sprintf("asked again after %s", m.Retry.Format("15:04"))
 }
 
 func storedKeyCount(pr Provider) int {
@@ -572,8 +616,7 @@ func (p *providersPage) back() tea.Cmd {
 	p.inDetail = false
 	p.provider = ""
 	p.models = nil
-	p.refreshing = false
-	p.refCh = nil
+	p.stopRefresh()
 	p.err, p.notice = "", ""
 	p.searching = false
 	p.in.SetValue("")
@@ -714,8 +757,14 @@ func (p *providersPage) startRefresh() tea.Cmd {
 	if p.provider == "" {
 		return nil
 	}
-	ch := p.app.be.Refresh(context.Background(), p.provider)
+	p.stopRefresh()
+	// One context for the sweep and for the page's reading of it: cancelling
+	// it stops the backend asking anything more and ends the reader.
+	ctx, cancel := context.WithCancel(context.Background())
+	p.refCtx, p.cancel = ctx, cancel
+	ch := p.app.be.Refresh(ctx, p.provider)
 	if ch == nil {
+		p.stopRefresh()
 		if pr, ok := p.providerOf(p.provider); ok && storedKeyCount(pr) == 0 && pr.Kind != "local" {
 			p.notice = "no key stored; add one to check its models"
 		} else {
@@ -728,17 +777,39 @@ func (p *providersPage) startRefresh() tea.Cmd {
 	p.refreshing = true
 	p.refCh = ch
 	p.buildDetail()
-	return waitModels(context.Background(), ch, p.provider)
+	return waitModels(ctx, ch, p.provider)
+}
+
+// stopRefresh cancels the sweep the page is reading, so leaving the page or
+// starting another sweep does not leave the old one spending requests that
+// nobody reads.
+func (p *providersPage) stopRefresh() {
+	if p.cancel != nil {
+		p.cancel()
+		p.cancel = nil
+	}
+	p.refreshing = false
+	p.refCh = nil
+	p.refCtx = nil
 }
 
 func (p *providersPage) takeRefresh() <-chan []Model { return p.refCh }
+
+// refreshCtx is the context of the sweep the page is reading. It ends when
+// the page stops reading, so the app's reader returns instead of waiting
+// for a stream nobody is producing.
+func (p *providersPage) refreshCtx() context.Context {
+	if p.refCtx != nil {
+		return p.refCtx
+	}
+	return context.Background()
+}
 
 func (p *providersPage) endRefresh(provider string) {
 	if provider != p.provider {
 		return
 	}
-	p.refreshing = false
-	p.refCh = nil
+	p.stopRefresh()
 	p.buildDetail()
 }
 

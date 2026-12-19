@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -76,17 +77,20 @@ func probeBody(p provider.Provider, model string) []byte {
 const probeTimeout = 60 * time.Second
 
 // probeOne sends one 24-token tool-carrying request and classifies what came
-// back. It never logs or returns the key.
+// back, with when a transient answer may be asked again. It never logs or
+// returns the key.
 //
 //	verified  the model answered with tools available
 //	no tools  the model answered, but the endpoint refused the tool schema
 //	blocked   the key is not entitled to the model, or the model does not exist
-func probeOne(ctx context.Context, p provider.Provider, key, model string) (app.Verify, string) {
+//	transient asked, and no answer that settles it came back: rate limited,
+//	          the provider failed, or it could not be reached
+func probeOne(ctx context.Context, p provider.Provider, key, model string) (app.Verify, string, time.Time) {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, probeEndpoint(p), bytes.NewReader(probeBody(p, model)))
 	if err != nil {
-		return app.Unverified, ""
+		return app.Transient, "", transientRetry(0)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	for k, v := range p.Headers {
@@ -107,28 +111,50 @@ func probeOne(ctx context.Context, p provider.Provider, key, model string) (app.
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return app.Unverified, "could not reach the provider"
+		// A cancelled probe is not an answer about the model: leave no
+		// retry time, so the sweep does not store one for it.
+		if ctx.Err() != nil {
+			return app.Transient, "", time.Time{}
+		}
+		return app.Transient, "could not reach the provider", transientRetry(0)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	msg := strings.TrimSpace(errorMessage(body))
 	switch {
 	case resp.StatusCode == http.StatusOK:
-		return app.Verified, ""
+		return app.Verified, "", time.Time{}
 	case resp.StatusCode == http.StatusUnauthorized:
-		return app.Blocked, reasonOr(msg, "the key was rejected")
+		return app.Blocked, reasonOr(msg, "the key was rejected"), time.Time{}
 	case resp.StatusCode == http.StatusTooManyRequests:
-		return app.Unverified, reasonOr(msg, "rate limited; try refresh later")
+		secs := 0
+		if s := strings.TrimSpace(resp.Header.Get("Retry-After")); s != "" {
+			if n, err := strconv.Atoi(s); err == nil {
+				secs = n
+			}
+		}
+		return app.Transient, "rate limited; asked again after the wait", transientRetry(secs)
 	case resp.StatusCode >= 500:
-		return app.Unverified, "the provider failed; try refresh later"
+		return app.Transient, "the provider failed; asked again later", transientRetry(0)
 	case mentionsAny(msg, "tool", "function"):
-		return app.NoTools, reasonOr(msg, "this model does not accept tool calls")
+		return app.NoTools, reasonOr(msg, "this model does not accept tool calls"), time.Time{}
 	case resp.StatusCode == http.StatusNotFound:
-		return app.Blocked, reasonOr(msg, "the model is not available to this key")
+		return app.Blocked, reasonOr(msg, "the model is not available to this key"), time.Time{}
 	case mentionsAny(msg, "model", "tier", "plan", "subscription", "not allowed", "permission", "entitle"):
-		return app.Blocked, reasonOr(msg, "this key's tier does not include it")
+		return app.Blocked, reasonOr(msg, "this key's tier does not include it"), time.Time{}
 	}
-	return app.Unverified, reasonOr(msg, "unexpected answer; try refresh later")
+	return app.Transient, reasonOr(msg, "no answer; asked again later"), transientRetry(0)
+}
+
+// transientRetry is when a transient answer may be asked again: the
+// provider's own Retry-After when it gave one, held inside retryMin and
+// retryMax.
+func transientRetry(retryAfterSecs int) time.Time {
+	wait := retryMin
+	if retryAfterSecs > 0 {
+		wait = time.Duration(retryAfterSecs) * time.Second
+	}
+	return time.Now().Add(min(max(wait, retryMin), retryMax))
 }
 
 // reasonOr prefers the provider's own words, so a blocked row says what the
