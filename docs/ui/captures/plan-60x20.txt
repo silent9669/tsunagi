@@ -1,20 +1,20 @@
 ◆ tsunagi dev                                           Home
-
-                   PLAN
-❯ ⌂ Home           1  llama-3.3-70b-versatile  groq  unveri…
-  ☰ Plan     2    2  llama3.1-8b  cerebras  unverified  fa…
-  ◈ Providers 3    SESSION
-  ▤ Usage        ❯ → Start Claude Code
-  ◉ Watch
-  ✓ Status
-
-
-
-
-
-
-
-
-
-
- 1-6 tabs · tab next tab · j/k move · enter start · q quit
+────────────────────────────────────────────────────────────
+                    │   PLAN
+❯ ⌂ Home            │   1  llama-3.3-70b-versatile  groq  u…
+  ≡ Plan      2     │   2  llama3.1-8b  cerebras  unverifie…
+  ◈ Providers 3     │   SESSION
+  ▤ Usage           │ ❯ → Start Claude Code
+  ◉ Watch           │
+  ✓ Status          │
+  ⚙ Settings        │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+ 1-7 tabs · tab next tab · j/k move · enter start · q quit

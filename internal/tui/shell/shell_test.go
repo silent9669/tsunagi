@@ -32,7 +32,7 @@ func TestFrameNeverOverflowsTheTerminal(t *testing.T) {
 			l := Mount(w, h, len(tabs))
 			bar := th.BrandBar("dev", "Plan", w, true)
 			body := []string{"  plan body content that is fairly long here", "  second line"}
-			out := Frame(th, l, bar, Tabs(th, l, tabs, 1), body)
+			out := Frame(th, l, bar, Tabs(th, l, tabs, 1, th.Accent), body)
 			lines := strings.Split(out, "\n")
 			if len(lines) > h {
 				t.Errorf("%dx%d: %d rows, want <= %d", w, h, len(lines), h)

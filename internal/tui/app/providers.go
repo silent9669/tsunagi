@@ -400,8 +400,25 @@ func (p *providersPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		p.applyModels(v)
 	case tea.KeyPressMsg:
 		return p.key(v)
+	case tea.PasteMsg:
+		if p.searching {
+			return p.paste(v)
+		}
 	case tea.MouseClickMsg:
 		return p, nil
+	}
+	return p, nil
+}
+
+// paste puts pasted text into the search field. A paste arrives as its own
+// message, not as key presses, so a screen that only handles KeyPressMsg
+// silently drops it.
+func (p *providersPage) paste(pm tea.PasteMsg) (tea.Model, tea.Cmd) {
+	before := p.in.Value()
+	nm, _ := p.in.Update(pm)
+	p.in = nm.(tui.Input)
+	if p.in.Value() != before {
+		p.rebuildActive()
 	}
 	return p, nil
 }
@@ -633,6 +650,9 @@ func (p *providersPage) updateForm(msg tea.Msg) (tea.Model, tea.Cmd) {
 		p.l = p.l.WithBody(v.W, v.H)
 		p.resize()
 		return p, nil
+	case tea.PasteMsg:
+		p.form.Update(v)
+		return p, nil
 	case tea.KeyPressMsg:
 		if v.Mod&tea.ModCtrl != 0 && v.Code == 'c' {
 			return p, tea.Quit
@@ -740,7 +760,15 @@ func (p *providersPage) answerRemove(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return p, nil
 	}
 	p.err = ""
+	before := append([]string{}, p.app.planTargets...)
+	kept := dropProviderTargets(before, pending.provider)
+	removed := len(before) - len(kept)
+	p.app.planTargets = kept
 	p.notice = pending.provider + " keys removed"
+	if removed > 0 {
+		p.notice += fmt.Sprintf(" and %d plan target(s)", removed)
+	}
+	p.app.rebuild(TabPlan, TabHome)
 	p.models = nil
 	p.app.refresh()
 	p.buildList()
@@ -773,8 +801,8 @@ func newKeyForm(th tui.Theme, provider string, another bool, utf8 bool) *keyForm
 
 func (f *keyForm) Value() string { return f.in.Value() }
 
-func (f *keyForm) Update(k tea.KeyPressMsg) {
-	nm, _ := f.in.Update(k)
+func (f *keyForm) Update(msg tea.Msg) {
+	nm, _ := f.in.Update(msg)
 	f.in = nm.(tui.Input)
 }
 

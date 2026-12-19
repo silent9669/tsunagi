@@ -1,30 +1,30 @@
 [1m◆ tsunagi[0m [2mdev[0m                                                                                   [2mHome
-
-[0m                   [2mPLAN[0m
-[1m> [0m⌂ Home           [2mNo targets yet. Open Plan to add a model.[0m
-  [2m☰ Plan    [0m      [2mSESSION[0m
-  [2m◈ Providers[0m [2m2[0m  > [1m→ Open Plan[0m  [2mchoose a model first[0m
-  [2m▤ Usage    [0m
-  [2m◉ Watch    [0m
-  [2m✓ Status   [0m
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
- [1m1-6[0m [2mtabs · [0;1mtab[0m [2mnext tab · [0;1mj/k[0m [2mmove · [0;1menter[0m [2mopen · [0;1mq[0m [2mquit[0m
+----------------------------------------------------------------------------------------------------
+[0m                    [2m|[0m   [2mPLAN[0m
+[1m> ⌂[0m Home            [2m|[0m   [2m1  llama-3.3-70b-versatile  groq  unverified  primary[0m
+  [1m≡[0m [2mPlan     [0m [2m2[0m     [2m|[0m   [2m2  llama3.1-8b  cerebras  unverified  fallback 1[0m
+  [1m◈[0m [2mProviders[0m [2m2[0m     [2m|[0m   [2mSESSION[0m
+  [1m▤[0m [2mUsage    [0m       [2m|[0m > [1m→ Start Claude Code[0m  [2msaves the plan and starts a session[0m
+  [1m◉[0m [2mWatch    [0m       [2m|[0m
+  [1m✓[0m [2mStatus   [0m       [2m|[0m
+  [1m⚙[0m [2mSettings [0m       [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+                    [2m|[0m
+ [1m1-7[0m [2mtabs · [0;1mtab[0m [2mnext tab · [0;1mj/k[0m [2mmove · [0;1menter[0m [2mstart · [0;1mq[0m [2mquit[0m

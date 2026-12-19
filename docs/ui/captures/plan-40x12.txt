@@ -1,5 +1,5 @@
 ◆ tsunagi dev                       Home
-
+────────────────────────────────────────
 
   PLAN
   1  llama-3.3-70b-versatile  groq  unv…
@@ -9,4 +9,4 @@
 
 
 
- 1-6 tabs · tab next tab · j/k move
+ 1-7 tabs · tab next tab · j/k move

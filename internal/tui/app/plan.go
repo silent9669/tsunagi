@@ -171,6 +171,10 @@ func (p *planPage) FocusNext(int) {}
 func (p *planPage) Typing() bool { return p.add != nil }
 
 func (p *planPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if pm, ok := msg.(tea.PasteMsg); ok && p.add != nil {
+		p.add.paste(pm)
+		return p, nil
+	}
 	switch v := msg.(type) {
 	case shell.Sized:
 		p.l = p.l.WithBody(v.W, v.H)
@@ -311,6 +315,18 @@ func splitTarget(t string) (prov, model string) {
 		return "", t
 	}
 	return t[:i], t[i+1:]
+}
+
+// dropProviderTargets drops every target of one provider from a plan.
+func dropProviderTargets(targets []string, provider string) []string {
+	out := make([]string, 0, len(targets))
+	for _, t := range targets {
+		if prov, _ := splitTarget(t); prov == provider {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out
 }
 
 func displayProvider(name string) string {
@@ -557,6 +573,21 @@ func (d *addDialog) key(p *planPage, k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	return p, cmd
+}
+
+// paste puts pasted text into the dialog's filter field.
+func (d *addDialog) paste(pm tea.PasteMsg) {
+	before := d.in.Value()
+	nm, _ := d.in.Update(pm)
+	d.in = nm.(tui.Input)
+	if d.in.Value() != before {
+		d.err = ""
+		if d.step == 0 {
+			d.buildProviders()
+		} else {
+			d.buildModels()
+		}
+	}
 }
 
 func (d *addDialog) choose(p *planPage) tea.Cmd {

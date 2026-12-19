@@ -19,7 +19,7 @@ row that lists exactly the keys the focused region accepts.
 ## The tabs
 
 ```
-◆ tsunagi 0.14.0 · claude ✓                                               Home
+◆ tsunagi 0.15.0 · claude ✓                                               Home
                    PLAN
 ❯ ⌂ Home           1  mistral-large-latest  mistral  verified  primary
   ☰ Plan     2    2  deepseek-v4.1-flash:free  tokenharbor  verified  fallback 1
@@ -39,10 +39,10 @@ row that lists exactly the keys the focused region accepts.
 | Watch | Target health (circuit state, failures, latency) and the recent requests |
 | Status | The launch checks, each with the action that repairs it |
 
-The sidebar has an icon per tab and marks what needs attention: `2` targets in
-the plan, `4` ready providers, `1!` a failing check, and `edited` when the plan
-differs from what is saved. On a narrow terminal the sidebar collapses to a tab
-strip.
+The sidebar has a bright icon per tab (its colour is chosen in setup), a rule
+alongside the body, and marks what needs attention: `2` targets in the plan,
+`4` ready providers, `1!` a failing check, and `edited` when the plan differs
+from what is saved. On a narrow terminal the sidebar collapses to a tab strip.
 
 The layout is two columns: the navigation sidebar and one main page. A page
 never splits itself into a second pane; opening something replaces the main
@@ -65,6 +65,27 @@ its models immediately. The page shows its endpoint, keys, models and actions:
 confirmation, `r` re-checks the models. `/` searches the provider list or the
 page's models. `esc` goes back to the list. Every dialog is a centred box with
 its title and its keys.
+
+Removing a provider's keys also takes that provider's targets out of the plan:
+a removed provider does not stay behind in the plan or on Home.
+
+**Settings** shows the current appearance and version, offers `Run setup
+again` (theme, icon colour, intro animation) and `Check for updates` (asks
+GitHub for the latest release and says whether to upgrade).
+
+Pasting works in every field: a clipboard paste arrives as its own message
+(`tea.PasteMsg`), not as key presses, and is forwarded to the field. The key
+form, the provider and model filters and the add-target filter all take it.
+
+### Intro and setup
+
+With animation on, `tsunagi` opens with a boot screen: the wordmark and the
+moving sea for about a second; any key skips it. On a first run (no completed
+setup in the config) the setup wizard follows: three steps — theme, icon
+colour and intro animation — with a live preview. Its choices are written to
+`ui.theme`, `ui.icon_color` and `ui.anim`, and setup is marked complete so it
+is not shown again; `Settings` can reopen it. The sidebar and action icons
+draw in the chosen icon colour.
 
 ### Reordering
 
@@ -159,6 +180,9 @@ for `ANTHROPIC_BASE_URL` and return if it is absent.
 | Q13 | Start lives on the dashboard, never in Plan |
 | Q14 | Providers has `/` search; Enter opens a page that auto-fetches models |
 | Q15 | Icons on tabs and buttons on UTF-8 terminals, plain text otherwise |
+| Q16 | Removing a provider's keys also removes its targets from the plan |
+| Q17 | Boot intro (animated, skippable) and first-run setup for theme, icon colour, animation |
+| Q18 | Settings tab: appearance, run setup again, check for updates |
 
 ## Files
 

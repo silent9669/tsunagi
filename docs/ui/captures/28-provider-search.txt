@@ -1,34 +1,34 @@
 ◆ tsunagi dev                                                                                                  Providers
-
-                 / openrouter
-  ⌂ Home
-  ☰ Plan          FREE
-❯ ◈ Providers 3  ❯ OpenRouter needs a key
-  ▤ Usage
-  ◉ Watch
-  ✓ Status
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
- 1-6 tabs · tab next tab · type filter · ↑↓ move · enter open · esc clear · q quit
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                    │ / openrouter                               …
+  ⌂ Home            │
+  ≡ Plan            │   FREE
+❯ ◈ Providers 3     │ ❯ OpenRouter needs a key
+  ▤ Usage           │
+  ◉ Watch           │
+  ✓ Status          │
+  ⚙ Settings        │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+ 1-7 tabs · tab next tab · type filter · ↑↓ move · enter open · esc clear · q quit

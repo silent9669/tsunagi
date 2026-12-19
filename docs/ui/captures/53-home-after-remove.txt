@@ -1,0 +1,34 @@
+◆ tsunagi dev                                                                                                       Home
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                    │   PLAN
+❯ ⌂ Home            │   1  llama3.1-8b  cerebras  unverified  primary
+  ≡ Plan      1     │   SESSION
+  ◈ Providers 2     │ ❯ → Start Claude Code  saves the plan and starts a session
+  ▤ Usage           │
+  ◉ Watch           │
+  ✓ Status          │
+  ⚙ Settings        │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+ 1-7 tabs · tab next tab · j/k move · enter start · q quit

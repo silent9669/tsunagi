@@ -50,6 +50,12 @@ type App struct {
 	planTargets []string // the plan being edited, head first
 	planDirty   bool
 
+	ui         UISettings
+	intro      bool
+	introPhase float64
+	introTicks int
+	setup      *setupWizard
+
 	refreshCh <-chan []Model
 	w, h      int
 }
@@ -63,10 +69,40 @@ func New(o tui.Options, be Backend) (*App, error) {
 	}
 	a := &App{opts: o, theme: th, be: be, pages: map[Tab]Page{}, w: o.W, h: o.H}
 	a.refresh()
+	a.ui = a.settings()
+	a.intro = o.Anim
+	if !a.snap.UI.Onboarded {
+		a.setup = newSetupWizard(a, true)
+	}
 	a.tab = a.startTab()
 	a.buildPage(a.tab)
+	if a.w > 0 && a.h > 0 {
+		a.SetSize(a.w, a.h)
+	}
 	a.onShow()
 	return a, nil
+}
+
+// glyph returns the UTF-8 glyph when the terminal can draw it, else the
+// ASCII fallback.
+func (a *App) glyph(utf, ascii string) string {
+	if a.opts.UTF8 {
+		return utf
+	}
+	return ascii
+}
+
+// settings is the appearance the workspace is using, with defaults filled in
+// for a config that has never been written.
+func (a *App) settings() UISettings {
+	ui := a.snap.UI
+	if ui.Theme == "" {
+		ui.Theme = a.theme.Name
+	}
+	if ui.IconColor == "" {
+		ui.IconColor = "accent"
+	}
+	return ui
 }
 
 // onShow lets the visible page pick its default cursor when it appears.
@@ -113,6 +149,8 @@ func (a *App) buildPage(t Tab) {
 		p = newWatchPage(a, l)
 	case TabStatus:
 		p = newStatusPage(a, l)
+	case TabSettings:
+		p = newSettingsPage(a, l)
 	default:
 		return
 	}
@@ -151,15 +189,21 @@ func (a *App) setTabCmd(t Tab) tea.Cmd {
 	a.tab = t
 	a.buildPage(t)
 	a.page().Refresh()
+	a.SetSize(a.w, a.h)
 	a.onShow()
 	return nil
 }
 
-// Init starts the current page.
+// Init starts the intro, the current page and the catalogue sync.
 func (a *App) Init() tea.Cmd {
 	var cmds []tea.Cmd
-	if p := a.page(); p != nil {
-		cmds = append(cmds, p.Init())
+	if a.intro {
+		cmds = append(cmds, introTick())
+	}
+	if a.setup == nil {
+		if p := a.page(); p != nil {
+			cmds = append(cmds, p.Init())
+		}
 	}
 	// A first launch after an upgrade may have no catalogue at all, which
 	// leaves every provider with an empty model list. Refresh it in the
@@ -229,12 +273,19 @@ func (a *App) activeTab() int {
 	return 0
 }
 
-// View composes the whole screen.
+// View composes the whole screen: the boot intro, the first-run setup, or
+// the tabbed workspace.
 func (a *App) View() tea.View {
+	if a.intro {
+		return tea.NewView(a.introView())
+	}
+	if a.setup != nil {
+		return tea.NewView(a.setupView())
+	}
 	l := a.layout()
 	p := a.page()
 	bar := a.theme.BrandBar(Version, a.barRight(p), l.W, a.opts.UTF8)
-	tabs := shell.Tabs(a.theme, l, a.tabs(), a.activeTab())
+	tabs := shell.Tabs(a.theme, l, a.tabs(), a.activeTab(), a.iconStyle())
 	var body []string
 	if p != nil {
 		body = splitLines(p.Body())
@@ -260,7 +311,7 @@ func (a *App) barRight(p Page) string {
 
 func (a *App) hints(p Page) []shell.Hint {
 	base := []shell.Hint{
-		shell.H("1-6", "tabs"),
+		shell.H(fmt.Sprintf("1-%d", len(TabList)), "tabs"),
 		shell.H("tab", "next tab"),
 	}
 	if p != nil {
@@ -269,22 +320,42 @@ func (a *App) hints(p Page) []shell.Hint {
 	return append(base, shell.Hint{Key: "q", Do: "quit"})
 }
 
-// Update routes a message to the tab strip or the current page.
+// Update routes a message to the intro, the setup wizard, the tab strip or
+// the current page.
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	// The intro tick comes before the setup check: on a first run both are
+	// active, and the intro must still finish on its own.
+	if _, ok := msg.(introTickMsg); ok {
+		if !a.intro {
+			return a, nil
+		}
+		a.introPhase += 0.35
+		a.introTicks++
+		if a.introTicks >= introTicks {
+			a.intro = false
+			return a, nil
+		}
+		return a, introTick()
+	}
+	if k, ok := msg.(tea.KeyPressMsg); ok {
+		if a.intro {
+			// Any key skips the boot intro, and is not passed on to the page.
+			a.intro = false
+			return a, nil
+		}
+		if a.setup != nil {
+			return a, a.setup.key(k)
+		}
+	}
+	if a.setup != nil {
+		if v, ok := msg.(tea.WindowSizeMsg); ok {
+			a.SetSize(v.Width, v.Height)
+		}
+		return a, nil
+	}
 	switch v := msg.(type) {
 	case tea.WindowSizeMsg:
-		a.w, a.h = v.Width, v.Height
-		l := a.layout()
-		// Pages built so far get the new body size. The tab in view builds its
-		// page below, and a page built later sees the size when it is made.
-		for key, p := range a.pages {
-			if key == a.tab {
-				continue
-			}
-			nm, _ := p.Update(shell.Sized{W: l.ContentWidth(), H: l.BodyH})
-			a.pages[key] = nm.(Page)
-		}
-		// a new page built after this message already sees the size
+		a.SetSize(v.Width, v.Height)
 		return a, nil
 	case tabMsg:
 		return a, a.setTabCmd(v.tab)

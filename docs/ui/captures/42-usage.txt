@@ -1,34 +1,34 @@
 ◆ tsunagi dev                                                                                                      Usage
-
-                 TRAFFIC
-  ⌂ Home         Counted by the router from requests it already sent; nothing is read from Claude Code.
-  ☰ Plan
-  ◈ Providers 3    BY PROVIDER
-❯ ▤ Usage          No routed requests yet. Run a session and it appears here.
-  ◉ Watch          HEADERS
-  ✓ Status         provider  account  requests  in  out  failed
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
- 1-6 tabs · tab next tab · j/k move · G end · 1-6 tabs · q quit
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                    │ TRAFFIC
+  ⌂ Home            │ Counted by the router from requests it already sent; nothing is read from Claude Code.
+  ≡ Plan            │
+  ◈ Providers 3     │   BY PROVIDER
+❯ ▤ Usage           │   No routed requests yet. Run a session and it appears here.
+  ◉ Watch           │   HEADERS
+  ✓ Status          │   provider  account  requests  in  out  failed
+  ⚙ Settings        │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+ 1-7 tabs · tab next tab · j/k move · G end · 1-6 tabs · q quit

@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"sort"
@@ -52,6 +55,11 @@ func (w workspace) Snapshot() app.Snapshot {
 		return snap
 	}
 	snap.LaunchModel = cfg.Model
+	snap.UI = app.UISettings{
+		Theme: cfg.UI.Theme, Look: cfg.UI.Look, IconColor: cfg.UI.IconColor,
+		Anim:      cfg.UI.Anim == nil || *cfg.UI.Anim,
+		Onboarded: cfg.UI.Onboarded != nil && *cfg.UI.Onboarded,
+	}
 	snap.Plan = w.planOf(cfg)
 	snap.Providers = w.providers(cfg)
 	snap.Usage, snap.Routes, snap.Health = w.traffic()
@@ -449,6 +457,104 @@ func (w workspace) SaveKey(providerName, account, key string) error {
 // NextAccount names the account a further key for a provider is stored as.
 func (w workspace) NextAccount(name string) string { return backend{}.NextAccount(name) }
 
+// stripProviderTargets drops every target belonging to one provider. A
+// removed provider should not stay behind in the plan.
+func stripProviderTargets(targets []string, provider string) []string {
+	out := make([]string, 0, len(targets))
+	for _, t := range targets {
+		p := t
+		if i := strings.Index(t, "/"); i > 0 {
+			p = t[:i]
+		}
+		if p == provider {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
+// newUISettings stores the appearance the workspace chose and marks setup
+// complete, keeping every other ui field as it was.
+func (w workspace) SaveUI(ui app.UISettings) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	next := cfg.UI
+	if ui.Theme != "" {
+		next.Theme = ui.Theme
+	}
+	if ui.Look != "" {
+		next.Look = ui.Look
+	}
+	if ui.IconColor != "" {
+		next.IconColor = ui.IconColor
+	}
+	anim := ui.Anim
+	next.Anim = &anim
+	onboarded := true
+	next.Onboarded = &onboarded
+	return config.SetKey(config.Path(), "ui", next)
+}
+
+// CheckUpdate asks GitHub for the latest release and answers once with a
+// one-line result.
+func (w workspace) CheckUpdate(ctx context.Context) <-chan string {
+	ch := make(chan string, 1)
+	go func() {
+		defer close(ch)
+		if w.noProbe {
+			ch <- "update check unavailable here"
+			return
+		}
+		ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+		defer cancel()
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+			"https://api.github.com/repos/silent9669/tsunagi/releases/latest", nil)
+		if err != nil {
+			ch <- "could not check for updates"
+			return
+		}
+		req.Header.Set("Accept", "application/vnd.github+json")
+		req.Header.Set("User-Agent", "tsunagi")
+		resp, err := (&http.Client{Timeout: 8 * time.Second}).Do(req)
+		if err != nil {
+			ch <- "could not reach GitHub; check your connection"
+			return
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			ch <- fmt.Sprintf("could not check for updates (GitHub answered HTTP %d)", resp.StatusCode)
+			return
+		}
+		var rel struct {
+			TagName string `json:"tag_name"`
+		}
+		if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&rel) != nil || rel.TagName == "" {
+			ch <- "could not read the latest release"
+			return
+		}
+		ch <- updateMessage(version, rel.TagName)
+	}()
+	return ch
+}
+
+// updateMessage compares two version strings and says what to do next.
+func updateMessage(current, latest string) string {
+	cur := strings.TrimPrefix(strings.TrimSpace(current), "v")
+	lat := strings.TrimPrefix(strings.TrimSpace(latest), "v")
+	switch {
+	case lat == "":
+		return "could not read the latest release"
+	case cur == lat:
+		return "up to date (" + lat + ")"
+	case cur == "dev" || cur == "":
+		return "latest release is v" + lat + " (this is a dev build)"
+	}
+	return "v" + lat + " is available: brew upgrade --cask tsunagi"
+}
+
 // RemoveKeys forgets a provider entirely: every account's secret and its
 // index entry. Removing a provider is meant to leave no key behind for it,
 // so this removes all of them rather than the default one, and revokes a
@@ -504,6 +610,17 @@ func (w workspace) RemoveKeys(name string) error {
 	}
 	_ = saveVerify(st)
 	verifyMu.Unlock()
+	// A removed provider should not stay in the plan either: drop its targets
+	// from the saved plan so the next session never tries them.
+	if cfg2, err := config.Load(); err == nil {
+		plan := w.planOf(cfg2)
+		kept := stripProviderTargets(plan, name)
+		if len(kept) != len(plan) {
+			if err := (backend{}).SaveChain(kept); err != nil && first == nil {
+				first = err
+			}
+		}
+	}
 	return first
 }
 

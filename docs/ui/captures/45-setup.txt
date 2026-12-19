@@ -1,0 +1,34 @@
+◆ tsunagi dev                                                                                                      Setup
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+                      ╭─ Setup ──────────────────────────────────────────────────────────────────╮
+                      │ Step 1 of 3 · Theme                                                      │
+                      │                                                                          │
+                      │ ❯ colour   (current)                                                     │
+                      │   amber                                                                  │
+                      │   matrix                                                                 │
+                      │   newsprint                                                              │
+                      │   mono                                                                   │
+                      │                                                                          │
+                      │ ◆ tsunagi   ⌂ Home   ≡ Plan   ◈ Providers                                │
+                      │ ❯ 1  mistral-large-latest  verified                                      │
+                      │                                                                          │
+                      │ ↑↓ move · enter choose · esc cancel                                      │
+                      ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+ ↑↓ move · enter choose · esc skip

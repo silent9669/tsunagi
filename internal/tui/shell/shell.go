@@ -43,7 +43,7 @@ type Layout struct {
 // minSide and minBody size the two-column layout; below them the sidebar
 // collapses to an inline tab strip so a small terminal still works.
 const (
-	minSide = 16
+	minSide = 20 // marker, icon, longest label and a badge in one row
 	minBody = 40
 )
 
@@ -66,7 +66,9 @@ func Mount(w, h, tabs int) Layout {
 	l.SideW = side
 	l.BodyX = side
 	if side > 0 {
-		l.BodyW = w - side - 1 // one column of gutter
+		// one column of rule between the columns, then one of breathing room
+		l.BodyX = side + 1
+		l.BodyW = w - side - 2
 	} else {
 		l.BodyW = w
 	}
@@ -103,8 +105,9 @@ type Sized struct {
 }
 
 // Tabs draws the sidebar; it returns one string per sidebar row, including a
-// blank first row and a trailing blank so the list starts on the second row.
-func Tabs(th tui.Theme, l Layout, tabs []Tab, active int) []string {
+// blank first row so the list starts on the second row. iconStyle colours
+// every icon so the symbols stay visible on the inactive rows too.
+func Tabs(th tui.Theme, l Layout, tabs []Tab, active int, iconStyle lipgloss.Style) []string {
 	marker := "❯ "
 	if th.Plain() {
 		marker = "> "
@@ -119,7 +122,13 @@ func Tabs(th tui.Theme, l Layout, tabs []Tab, active int) []string {
 			if i == active {
 				lead, style = th.Accent.Render(marker), th.Text
 			}
-			line := lead + style.Render(padRight(t.title(), label))
+			line := lead
+			if t.Icon != "" {
+				line += iconStyle.Render(t.Icon) + " "
+			} else {
+				line += "  "
+			}
+			line += style.Render(padRight(t.Label, label))
 			if t.Badge != "" {
 				line += " " + th.Dim.Render(t.Badge)
 			}
@@ -127,14 +136,18 @@ func Tabs(th tui.Theme, l Layout, tabs []Tab, active int) []string {
 		}
 		return out
 	}
-	// Inline strip: "❯ ⌂ Home  ☰ Plan  ◈ Providers"
+	// Inline strip: "❯ ⌂ Home  ≡ Plan  ◈ Providers"
 	var cells []string
 	for i, t := range tabs {
+		style := th.Dim
 		if i == active {
-			cells = append(cells, th.Accent.Render(t.title()))
-			continue
+			style = th.Text
 		}
-		cells = append(cells, th.Dim.Render(t.title()))
+		cell := ""
+		if t.Icon != "" {
+			cell = iconStyle.Render(t.Icon) + " "
+		}
+		cells = append(cells, cell+style.Render(t.Label))
 	}
 	sep := "   "
 	out = append(out, "  "+strings.Join(cells, th.Dim.Render(sep)))
@@ -148,7 +161,7 @@ func (l Layout) InlineTabs() bool { return l.inline }
 func maxLabel(tabs []Tab) int {
 	n := 0
 	for _, t := range tabs {
-		n = max(n, lipgloss.Width(t.title()))
+		n = max(n, lipgloss.Width(t.Label))
 	}
 	return n
 }
@@ -194,12 +207,16 @@ func Hints(th tui.Theme, l Layout, hints []Hint) string {
 	return " " + strings.Join(parts, sep)
 }
 
-// Frame renders the whole screen: bar, sidebar and body side by side, blank
-// row, hints. body and tabs are already split into lines.
+// Frame renders the whole screen: bar, a rule, sidebar and body side by side.
+// body and tabs are already split into lines.
 func Frame(th tui.Theme, l Layout, bar string, tabs, body []string) string {
 	rows := make([]string, 0, l.H)
 	rows = append(rows, clip(bar, l.W))
-	rows = append(rows, "")
+	rule := "─"
+	if th.Plain() {
+		rule = "-"
+	}
+	rows = append(rows, th.Border.Render(strings.Repeat(rule, l.W)))
 	side := tabs
 	if !l.Sidebar() {
 		side = nil
@@ -224,7 +241,11 @@ func Frame(th tui.Theme, l Layout, bar string, tabs, body []string) string {
 			right = clip(body[i], l.BodyW)
 		}
 		if l.Sidebar() {
-			rows = append(rows, left+" "+right)
+			sep := "│"
+			if th.Plain() {
+				sep = "|"
+			}
+			rows = append(rows, left+th.Border.Render(sep)+" "+right)
 		} else {
 			rows = append(rows, right)
 		}

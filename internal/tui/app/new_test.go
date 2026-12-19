@@ -22,8 +22,10 @@ type fakeBackend struct {
 	saveErr   error
 	keyErr    error
 	removeErr error
+	saveUIErr error
 	refN      int
 	removed   []string
+	uiSaved   []UISettings
 	targets   [][]string
 	testName  string
 }
@@ -73,11 +75,35 @@ func (f *fakeBackend) RemoveKeys(provider string) error {
 		return f.removeErr
 	}
 	f.removed = append(f.removed, provider)
+	// A real backend also takes the provider's targets out of the saved plan
+	// and clears its accounts; mirror that so the UI tests see the same world.
+	var kept []string
+	for _, t := range f.snap.Plan {
+		if strings.HasPrefix(t, provider+"/") {
+			continue
+		}
+		kept = append(kept, t)
+	}
+	f.snap.Plan = kept
+	for i := range f.snap.Providers {
+		if f.snap.Providers[i].Name == provider {
+			f.snap.Providers[i].Accounts = nil
+		}
+	}
 	return nil
 }
 
 func (f *fakeBackend) Fix(check string) error {
 	f.fixed = append(f.fixed, check)
+	return nil
+}
+
+func (f *fakeBackend) SaveUI(s UISettings) error {
+	if f.saveUIErr != nil {
+		return f.saveUIErr
+	}
+	f.uiSaved = append(f.uiSaved, s)
+	f.snap.UI = s
 	return nil
 }
 
@@ -126,6 +152,7 @@ func saved() *fakeBackend {
 				{Name: "claude", OK: true},
 				{Name: "config", OK: true},
 			},
+			UI: UISettings{Theme: "colour", IconColor: "accent", Anim: false, Onboarded: true},
 		},
 		models: map[string][]Model{
 			"mistral":     {{ID: "mistral-large-latest", Verify: Verified}},
@@ -867,7 +894,7 @@ func TestProviderPageHasOneColumn(t *testing.T) {
 func TestTabsCarryIcons(t *testing.T) {
 	m := newTestApp(t, saved())
 	out := m.View().Content
-	for _, glyph := range []string{"⌂", "☰", "◈", "▤", "◉", "✓"} {
+	for _, glyph := range []string{"⌂", "≡", "◈", "▤", "◉", "✓", "⚙"} {
 		if !strings.Contains(out, glyph) {
 			t.Errorf("sidebar is missing %q:\n%s", glyph, out)
 		}
@@ -958,5 +985,276 @@ func TestPlanOffersNoStart(t *testing.T) {
 	}
 	if strings.Contains(p.Body(), "Start session") {
 		t.Errorf("the plan mentions starting:\n%s", p.Body())
+	}
+}
+
+// TestPasteIntoKeyForm: a clipboard paste arrives as tea.PasteMsg, not key
+// presses. It must land in the key field or pasting a key does nothing.
+func TestPasteIntoKeyForm(t *testing.T) {
+	be := saved()
+	m := newTestApp(t, be)
+	m.setTab(TabProviders)
+	m = key(t, m, enter())
+	m = key(t, m, press("a"))
+	if m.page().(*providersPage).form == nil {
+		t.Fatal("a did not open the key form")
+	}
+	nm, _ := m.Update(tea.PasteMsg{Content: "sk-or-v1-pasted-key"})
+	m = nm.(*App)
+	if got := m.page().(*providersPage).form.Value(); got != "sk-or-v1-pasted-key" {
+		t.Fatalf("value after paste = %q", got)
+	}
+	nm, _ = m.Update(enter())
+	m = nm.(*App)
+	if len(be.keys) != 1 || be.keys[0].key != "sk-or-v1-pasted-key" {
+		t.Fatalf("saved keys = %+v", be.keys)
+	}
+}
+
+// TestPasteIntoFilters: search fields accept a paste too.
+func TestPasteIntoFilters(t *testing.T) {
+	m := newTestApp(t, saved())
+	m.setTab(TabProviders)
+	m = key(t, m, press("/"))
+	nm, _ := m.Update(tea.PasteMsg{Content: "token"})
+	m = nm.(*App)
+	p := m.page().(*providersPage)
+	if n, ok := p.list.Selected(); !ok || n.ID != "tokenharbor" {
+		t.Fatalf("provider search after paste = %q (ok=%v)", n.ID, ok)
+	}
+	// dialog filter
+	m.setTab(TabPlan)
+	m = key(t, m, press("a"))
+	nm, _ = m.Update(tea.PasteMsg{Content: "token"})
+	m = nm.(*App)
+	p2 := m.page().(*planPage)
+	if n, ok := p2.add.list.Selected(); !ok || n.ID != "p:tokenharbor" {
+		t.Fatalf("dialog filter after paste = %q (ok=%v)", n.ID, ok)
+	}
+}
+
+// TestRemovingProviderDropsItsPlanTargets: removing a provider's keys also
+// takes its targets out of the plan.
+func TestRemovingProviderDropsItsPlanTargets(t *testing.T) {
+	be := saved()
+	m := newTestApp(t, be)
+	m.setTab(TabProviders)
+	p := m.page().(*providersPage)
+	p.list.Select("mistral")
+	m = key(t, m, enter())
+	m = key(t, m, press("d"))
+	m = key(t, m, press("y"))
+	if len(be.removed) != 1 {
+		t.Fatalf("removed = %v", be.removed)
+	}
+	if len(m.planTargets) != 1 || m.planTargets[0] != "tokenharbor/deepseek-v4" {
+		t.Fatalf("plan after removing mistral = %v", m.planTargets)
+	}
+	// Plan and Home pages show the cleaned plan too.
+	m.setTab(TabPlan)
+	if strings.Contains(m.page().Body(), "mistral-large-latest") {
+		t.Errorf("plan still lists the removed provider:\n%s", m.page().Body())
+	}
+	m.setTab(TabHome)
+	if strings.Contains(m.page().Body(), "mistral-large-latest") {
+		t.Errorf("home still lists the removed provider:\n%s", m.page().Body())
+	}
+}
+
+// TestFirstRunSetupChoosesThemeIconAnim walks the first-run wizard: each
+// enter picks the highlighted value, and the last one saves and continues.
+func TestFirstRunSetupChoosesThemeIconAnim(t *testing.T) {
+	be := saved()
+	be.snap.UI.Onboarded = false
+	m := newTestApp(t, be)
+	if m.setup == nil {
+		t.Fatal("a first run did not open setup")
+	}
+	if !strings.Contains(m.View().Content, "Welcome to tsunagi") {
+		t.Fatalf("setup screen missing:\n%s", m.View().Content)
+	}
+	// step 0: theme; current colour, move to amber
+	m = key(t, m, press("j"))
+	m = key(t, m, enter())
+	if m.setup == nil || m.setup.step != 1 {
+		t.Fatalf("after theme, setup=%v", m.setup)
+	}
+	// step 1: icon colour; current accent, move to green
+	m = key(t, m, press("j"))
+	m = key(t, m, enter())
+	if m.setup == nil || m.setup.step != 2 {
+		t.Fatalf("after icon, setup=%v", m.setup)
+	}
+	// step 2: animation; current off (cursor 1), move to on
+	m = key(t, m, press("k"))
+	m = key(t, m, enter())
+	if m.setup != nil {
+		t.Fatal("setup did not close after the last step")
+	}
+	if len(be.uiSaved) != 1 {
+		t.Fatalf("saved UI = %+v", be.uiSaved)
+	}
+	got := be.uiSaved[0]
+	if got.Theme != "amber" || got.IconColor != "green" || !got.Anim || !got.Onboarded {
+		t.Fatalf("saved UI = %+v, want amber/green/on/onboarded", got)
+	}
+	if m.tab != TabHome {
+		t.Errorf("after setup tab = %v, want home", m.tab)
+	}
+	if m.theme.Name != "amber" {
+		t.Errorf("theme = %q, want amber", m.theme.Name)
+	}
+}
+
+// TestSetupCancelDoesNotSave: reopening setup from Settings and leaving it
+// with escape keeps the old settings.
+func TestSetupCancelDoesNotSave(t *testing.T) {
+	be := saved()
+	m := newTestApp(t, be)
+	m.setTab(TabSettings)
+	s := m.page().(*settingsPage)
+	s.table.Select("setup")
+	nm, _ := m.Update(enter())
+	m = nm.(*App)
+	if m.setup == nil {
+		t.Fatal("Run setup again did not open setup")
+	}
+	m = key(t, m, tea.KeyPressMsg{Code: tea.KeyEscape})
+	if m.setup != nil {
+		t.Fatal("escape did not close setup")
+	}
+	if len(be.uiSaved) != 0 {
+		t.Errorf("cancel saved settings: %+v", be.uiSaved)
+	}
+}
+
+// TestSettingsShowsAppearanceAndAbout: the page reports the current choices.
+func TestSettingsShowsAppearanceAndAbout(t *testing.T) {
+	m := newTestApp(t, saved())
+	m.setTab(TabSettings)
+	body := m.page().Body()
+	for _, want := range []string{"theme  colour", "icon color  accent", "Run setup again", "Check for updates", "version  " + Version} {
+		if !strings.Contains(body, want) {
+			t.Errorf("settings missing %q:\n%s", want, body)
+		}
+	}
+}
+
+type updateBackend struct {
+	*fakeBackend
+	reply string
+}
+
+func (u updateBackend) CheckUpdate(ctx context.Context) <-chan string {
+	ch := make(chan string, 1)
+	ch <- u.reply
+	close(ch)
+	return ch
+}
+
+// TestSettingsCheckForUpdates: selecting the update row asks the backend and
+// shows its answer.
+func TestSettingsCheckForUpdates(t *testing.T) {
+	be := updateBackend{fakeBackend: saved(), reply: "v9.9.9 is available: brew upgrade --cask tsunagi"}
+	opts := tui.DefaultOptions()
+	opts.W, opts.H, opts.Anim = 120, 34, false
+	m, err := New(opts, be)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.setTab(TabSettings)
+	s := m.page().(*settingsPage)
+	s.table.Select("update")
+	nm, cmd := m.Update(enter())
+	m = nm.(*App)
+	if cmd == nil {
+		t.Fatal("update check produced no command")
+	}
+	nm, _ = m.Update(cmd())
+	m = nm.(*App)
+	if body := m.page().Body(); !strings.Contains(body, "v9.9.9 is available") {
+		t.Errorf("update result missing:\n%s", body)
+	}
+}
+
+// TestIconColorNamesMapToThemeRoles checks every offered icon colour resolves.
+func TestIconColorNamesMapToThemeRoles(t *testing.T) {
+	m := newTestApp(t, saved())
+	for _, name := range setupIconColors {
+		if got := iconStyleFor(m.theme, name).Render("x"); got == "" {
+			t.Errorf("%s rendered empty", name)
+		}
+	}
+}
+
+// TestIntroPlaysAndAnyKeySkips: the boot screen shows on an animated
+// terminal and a keypress leaves it straight away.
+func TestIntroPlaysAndAnyKeySkips(t *testing.T) {
+	opts := tui.DefaultOptions()
+	opts.W, opts.H, opts.Anim = 120, 34, true
+	m, err := New(opts, saved())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !m.intro {
+		t.Fatal("an animated launch did not start the intro")
+	}
+	if !strings.Contains(m.View().Content, "█") {
+		t.Errorf("intro has no wordmark:\n%s", m.View().Content)
+	}
+	m = key(t, m, press("j"))
+	if m.intro {
+		t.Fatal("a keypress did not skip the intro")
+	}
+	if m.tab != TabHome {
+		t.Errorf("after skipping intro tab = %v, want home", m.tab)
+	}
+}
+
+// TestIntroFinishesOnItsOwn: the ticks end the intro without a keypress.
+func TestIntroFinishesOnItsOwn(t *testing.T) {
+	opts := tui.DefaultOptions()
+	opts.W, opts.H, opts.Anim = 120, 34, true
+	m, err := New(opts, saved())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < introTicks; i++ {
+		nm, _ := m.Update(introTickMsg{})
+		m = nm.(*App)
+	}
+	if m.intro {
+		t.Fatal("the intro never ended")
+	}
+}
+
+// TestIntroEndsOnAFirstRun: the setup wizard is pending at the same time as
+// the intro on a first launch, and the intro tick must not be swallowed.
+func TestIntroEndsOnAFirstRun(t *testing.T) {
+	be := saved()
+	be.snap.UI.Onboarded = false
+	opts := tui.DefaultOptions()
+	opts.W, opts.H, opts.Anim = 120, 34, true
+	m, err := New(opts, be)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !m.intro || m.setup == nil {
+		t.Fatal("first run with animation should have both intro and setup")
+	}
+	nm, cmd := m.Update(introTickMsg{})
+	m = nm.(*App)
+	if cmd == nil {
+		t.Fatal("an intro tick should schedule the next one")
+	}
+	for i := 0; i < introTicks; i++ {
+		nm, _ := m.Update(introTickMsg{})
+		m = nm.(*App)
+	}
+	if m.intro {
+		t.Fatal("the intro never ended while setup was pending")
+	}
+	if m.setup == nil {
+		t.Fatal("the intro ending closed setup")
 	}
 }

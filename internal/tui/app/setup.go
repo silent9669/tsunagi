@@ -1,0 +1,285 @@
+package app
+
+import (
+	"fmt"
+
+	"charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+
+	"github.com/silent9669/tsunagi/internal/tui"
+	"github.com/silent9669/tsunagi/internal/tui/shell"
+)
+
+var (
+	setupThemes     = []string{"colour", "amber", "matrix", "newsprint", "mono"}
+	setupIconColors = []string{"accent", "green", "amber", "pink", "white"}
+)
+
+// iconStyleFor maps the configured icon colour name onto a theme role.
+func iconStyleFor(th tui.Theme, name string) lipgloss.Style {
+	switch name {
+	case "green":
+		return th.OK
+	case "amber":
+		return th.Warn
+	case "pink":
+		return th.Err
+	case "white":
+		return th.Text
+	}
+	return th.Accent
+}
+
+// iconStyle is the colour the sidebar and action icons draw in.
+func (a *App) iconStyle() lipgloss.Style { return iconStyleFor(a.theme, a.ui.IconColor) }
+
+// setupWizard is the first-run and re-run setup: three choices, theme, icon
+// colour and intro animation. It renders as its own full screen, without the
+// sidebar, so a first launch lands on something that looks like an
+// introduction rather than a half-filled dashboard.
+type setupWizard struct {
+	app      *App
+	firstRun bool
+	step     int // 0 theme, 1 icon color, 2 intro animation
+	cursor   int
+	theme    string
+	icon     string
+	anim     bool
+	err      string
+}
+
+func newSetupWizard(a *App, firstRun bool) *setupWizard {
+	ui := a.settings()
+	w := &setupWizard{app: a, firstRun: firstRun, theme: ui.Theme, icon: ui.IconColor, anim: ui.Anim}
+	w.cursor = w.cursorForStep()
+	return w
+}
+
+func indexOf(list []string, v string) int {
+	for i, s := range list {
+		if s == v {
+			return i
+		}
+	}
+	return 0
+}
+
+func (w *setupWizard) options() []string {
+	switch w.step {
+	case 0:
+		return setupThemes
+	case 1:
+		return setupIconColors
+	case 2:
+		return []string{"on", "off"}
+	}
+	return nil
+}
+
+func (w *setupWizard) value() string {
+	switch w.step {
+	case 0:
+		return w.theme
+	case 1:
+		return w.icon
+	}
+	if w.anim {
+		return "on"
+	}
+	return "off"
+}
+
+func (w *setupWizard) setValue(v string) {
+	switch w.step {
+	case 0:
+		w.theme = v
+	case 1:
+		w.icon = v
+	case 2:
+		w.anim = v == "on"
+	}
+}
+
+func (w *setupWizard) cursorForStep() int {
+	switch w.step {
+	case 0:
+		return indexOf(setupThemes, w.theme)
+	case 1:
+		return indexOf(setupIconColors, w.icon)
+	}
+	if w.anim {
+		return 0
+	}
+	return 1
+}
+
+func (w *setupWizard) key(k tea.KeyPressMsg) tea.Cmd {
+	if k.Mod&tea.ModCtrl != 0 && k.Code == 'c' {
+		return tea.Quit
+	}
+	opts := w.options()
+	switch {
+	case k.Code == tea.KeyEscape:
+		if w.firstRun {
+			// On a first launch escape accepts the current choices instead of
+			// trapping the user in a wizard they cannot leave.
+			w.app.finishSetup(w)
+			return nil
+		}
+		w.app.setup = nil
+		return nil
+	case isSubmit(k):
+		w.setValue(opts[w.cursor])
+		if w.step < 2 {
+			w.step++
+			w.cursor = w.cursorForStep()
+			w.err = ""
+			return nil
+		}
+		w.app.finishSetup(w)
+		return nil
+	case isRune(k, 'j') || k.Code == tea.KeyDown:
+		if w.cursor < len(opts)-1 {
+			w.cursor++
+		}
+	case isRune(k, 'k') || k.Code == tea.KeyUp:
+		if w.cursor > 0 {
+			w.cursor--
+		}
+	case isRune(k, 'h') || k.Code == tea.KeyLeft:
+		if w.step > 0 {
+			w.step--
+			w.cursor = w.cursorForStep()
+			w.err = ""
+		} else if !w.firstRun {
+			w.app.setup = nil
+		}
+	}
+	return nil
+}
+
+// finishSetup saves the chosen appearance, applies it, and returns to the
+// workspace with pages rebuilt in the new theme.
+func (a *App) finishSetup(w *setupWizard) {
+	ui := a.settings()
+	ui.Theme = w.theme
+	ui.IconColor = w.icon
+	ui.Anim = w.anim
+	ui.Onboarded = true
+	if err := a.be.SaveUI(ui); err != nil {
+		w.err = err.Error()
+		return
+	}
+	if th, err := tui.NewTheme(ui.Theme, a.opts.Profile()); err == nil {
+		a.theme = th
+	}
+	a.opts.Theme = ui.Theme
+	a.opts.Anim = ui.Anim
+	a.ui = ui
+	a.snap.UI = ui
+	a.setup = nil
+	a.intro = false
+	if w.firstRun {
+		a.tab = TabHome
+	}
+	a.pages = map[Tab]Page{}
+	a.buildPage(a.tab)
+	if a.w > 0 && a.h > 0 {
+		a.SetSize(a.w, a.h)
+	}
+	a.onShow()
+}
+
+// setupView draws the wizard: a centred box over the empty workspace frame.
+func (a *App) setupView() string {
+	w := a.setup
+	l := shell.Mount(a.w, a.h, 0)
+	bar := a.theme.BrandBar(Version, "Setup", l.W, a.opts.UTF8)
+	steps := []string{"Theme", "Icon color", "Intro animation"}
+	opts := w.options()
+
+	cand := a.theme
+	if w.step == 0 {
+		if th, err := tui.NewTheme(w.theme, a.opts.Profile()); err == nil {
+			cand = th
+		}
+	}
+	lines := []string{
+		a.theme.Dim.Render(fmt.Sprintf("Step %d of 3 · %s", w.step+1, steps[w.step])),
+		"",
+	}
+	for i, o := range opts {
+		lead := "  "
+		style := a.theme.Text
+		if i == w.cursor {
+			lead, style = a.theme.Accent.Render("❯ "), a.theme.Selected
+		}
+		label := o
+		if o == w.value() {
+			label += "   (current)"
+		}
+		lines = append(lines, lead+style.Render(label))
+	}
+	lines = append(lines, "")
+	lines = append(lines, w.preview(a, cand)...)
+	if w.err != "" {
+		lines = append(lines, "", a.theme.Err.Render(w.err))
+	}
+	hint := "↑↓ move · enter continue · esc skip"
+	if !w.firstRun {
+		hint = "↑↓ move · enter choose · esc cancel"
+	}
+	lines = append(lines, "", a.theme.Dim.Render(hint))
+
+	box := shell.Dialog(a.theme, dialogWidth(l.BodyW), a.opts.UTF8, a.setupTitle(), lines)
+	box = shell.Center(box, l.BodyW)
+	top := max((l.BodyH-len(box))/2, 0)
+	body := make([]string, 0, len(box)+top)
+	for i := 0; i < top; i++ {
+		body = append(body, "")
+	}
+	body = append(body, box...)
+
+	rows := shell.Frame(a.theme, l, bar, nil, body)
+	hints := shell.Hints(a.theme, l, []shell.Hint{
+		shell.H("↑↓", "move"), shell.H("enter", "choose"), shell.H("esc", "skip"),
+	})
+	return rows + "\n" + hints
+}
+
+func (a *App) setupTitle() string {
+	if a.setup != nil && a.setup.firstRun {
+		return "Welcome to tsunagi"
+	}
+	return "Setup"
+}
+
+// preview shows what the highlighted choice looks like: a sample tab row and
+// selected row for the theme, the icon row for the icon colour, and the
+// animation state for the last step.
+func (w *setupWizard) preview(a *App, cand tui.Theme) []string {
+	ic := iconStyleFor(cand, w.icon)
+	if w.step == 1 {
+		ic = iconStyleFor(cand, setupIconColors[w.cursor])
+	}
+	tabs := ""
+	if a.opts.UTF8 {
+		tabs = ic.Render("⌂") + " " + cand.Dim.Render("Home") + "   " +
+			ic.Render("≡") + " " + cand.Dim.Render("Plan") + "   " +
+			ic.Render("◈") + " " + cand.Dim.Render("Providers")
+	} else {
+		tabs = cand.Dim.Render("Home   Plan   Providers")
+	}
+	switch w.step {
+	case 2:
+		state := "on"
+		if w.cursor == 1 {
+			state = "off"
+		}
+		return []string{cand.Text.Render("Intro animation: " + state)}
+	}
+	return []string{
+		cand.Accent.Render("◆ tsunagi") + "   " + tabs,
+		cand.Selected.Render("❯ 1  mistral-large-latest  verified"),
+	}
+}

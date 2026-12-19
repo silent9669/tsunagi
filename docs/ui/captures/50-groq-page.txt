@@ -1,0 +1,34 @@
+◆ tsunagi dev                                                                                           Providers › Groq
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                    │ this provider cannot be checked here
+  ⌂ Home            │
+  ≡ Plan      2     │   free · openai-chat · https://api.groq.com/openai/v1
+❯ ◈ Providers 3     │   KEYS
+  ▤ Usage           │ ❯ default                 key         ready
+  ◉ Watch           │   + Add another key
+  ✓ Status          │   ✕ Remove 1 key
+  ⚙ Settings        │   MODELS
+                    │   gpt-oss-120b            unverified
+                    │   llama-3.3-70b-versatile unverified
+                    │   ↻ Refresh models
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+ 1-7 tabs · tab next tab · j/k move · enter choose · a add key · d remove keys · r refresh · esc back · q quit

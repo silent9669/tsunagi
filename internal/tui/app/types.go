@@ -18,10 +18,11 @@ const (
 	TabUsage
 	TabWatch
 	TabStatus
+	TabSettings
 )
 
 // TabList is the sidebar order. It is fixed, so a tab keeps its key.
-var TabList = []Tab{TabHome, TabPlan, TabProviders, TabUsage, TabWatch, TabStatus}
+var TabList = []Tab{TabHome, TabPlan, TabProviders, TabUsage, TabWatch, TabStatus, TabSettings}
 
 func (t Tab) Label() string {
 	switch t {
@@ -37,6 +38,8 @@ func (t Tab) Label() string {
 		return "Watch"
 	case TabStatus:
 		return "Status"
+	case TabSettings:
+		return "Settings"
 	}
 	return "?"
 }
@@ -48,7 +51,7 @@ func (t Tab) Icon() string {
 	case TabHome:
 		return "⌂"
 	case TabPlan:
-		return "☰"
+		return "≡"
 	case TabProviders:
 		return "◈"
 	case TabUsage:
@@ -57,6 +60,8 @@ func (t Tab) Icon() string {
 		return "◉"
 	case TabStatus:
 		return "✓"
+	case TabSettings:
+		return "⚙"
 	}
 	return ""
 }
@@ -176,6 +181,16 @@ type Check struct {
 	Fix    string // the command that repairs it, "" when nothing can
 }
 
+// UISettings is the appearance the workspace can change: theme, icon colour,
+// intro animation, and whether the first-run setup has been completed.
+type UISettings struct {
+	Theme     string
+	Look      string
+	IconColor string
+	Anim      bool
+	Onboarded bool
+}
+
 // Snapshot is the world as the workspace sees it, rebuilt on every change.
 type Snapshot struct {
 	Version     string
@@ -188,6 +203,7 @@ type Snapshot struct {
 	Routes      []Route
 	Health      []Health
 	Checks      []Check
+	UI          UISettings
 }
 
 // Backend is everything the workspace needs from tsunagi. Package main
@@ -210,6 +226,15 @@ type Backend interface {
 	RemoveKeys(provider string) error
 	// Fix runs one check's repair. Nil or an empty Fix means nothing to run.
 	Fix(check string) error
+	// SaveUI stores the appearance settings and marks setup complete.
+	SaveUI(settings UISettings) error
+}
+
+// UpdateBackend is optional: a backend that can check the latest release.
+type UpdateBackend interface {
+	// CheckUpdate answers once with a one-line result. Nil means the backend
+	// cannot check.
+	CheckUpdate(ctx context.Context) <-chan string
 }
 
 // CatalogBackend is optional: a backend that can refresh the provider

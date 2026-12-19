@@ -1,0 +1,34 @@
+◆ tsunagi dev                                                                                                       Plan
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                    │ CHANNEL  cerebras/llama3.1-8b
+  ⌂ Home            │
+❯ ≡ Plan      1     │ ❯ 1 llama3.1-8b  cerebras  unverified  primary
+  ◈ Providers 2     │   ACTIONS
+  ▤ Usage           │   + Add target
+  ◉ Watch           │
+  ✓ Status          │
+  ⚙ Settings        │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+ 1-7 tabs · tab next tab · j/k move · space grab · J/K swap · a add · d remove · q quit

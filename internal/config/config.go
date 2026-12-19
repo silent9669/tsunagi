@@ -38,7 +38,9 @@ type FreeConfig struct {
 type UIConfig struct {
 	Look  string `json:"look,omitempty"`
 	Theme string `json:"theme,omitempty"`
-	Anim  *bool  `json:"anim,omitempty"`
+	// IconColor names the colour of the sidebar and action icons.
+	IconColor string `json:"icon_color,omitempty"`
+	Anim      *bool  `json:"anim,omitempty"`
 	// Onboarded marks that the first-run wizard has completed.
 	Onboarded *bool `json:"onboarded,omitempty"`
 }
@@ -46,8 +48,9 @@ type UIConfig struct {
 // uiLooks and uiThemes are the accepted values for the ui config keys; they
 // mirror art.Looks and tui.ThemeNames.
 var (
-	uiLooks  = []string{"braille", "dither", "halftone", "bricks", "gradient"}
-	uiThemes = []string{"mono", "amber", "matrix", "newsprint", "colour"}
+	uiLooks      = []string{"braille", "dither", "halftone", "bricks", "gradient"}
+	uiThemes     = []string{"mono", "amber", "matrix", "newsprint", "colour"}
+	uiIconColors = []string{"accent", "green", "amber", "pink", "white"}
 )
 
 type Config struct {
@@ -379,6 +382,9 @@ func LoadFrom(path string) (Config, error) {
 	}
 	if f.UI.Theme != "" && !slices.Contains(uiThemes, f.UI.Theme) {
 		return cfg, fmt.Errorf("%s: ui.theme must be one of %s", path, strings.Join(uiThemes, ", "))
+	}
+	if f.UI.IconColor != "" && !slices.Contains(uiIconColors, f.UI.IconColor) {
+		return cfg, fmt.Errorf("%s: ui.icon_color must be one of %s", path, strings.Join(uiIconColors, ", "))
 	}
 	cfg.Combos = f.Combos
 	cfg.Tiers = f.Tiers

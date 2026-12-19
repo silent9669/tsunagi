@@ -55,7 +55,7 @@ Claude Code** in **Home**.
 **Providers**, **Usage**, **Watch** and **Status**. It always opens on Home.
 
 ```
-◆ tsunagi 0.14.0 · claude ✓                                               Home
+◆ tsunagi 0.15.0 · claude ✓                                               Home
                    PLAN
 ❯ ⌂ Home           1  mistral-large-latest  mistral  verified  primary
   ☰ Plan     2    2  deepseek-v4.1-flash:free  tokenharbor  verified  fallback 1
@@ -77,9 +77,14 @@ Plan never starts a session.
 
 **Providers** is a single list; `/` searches it. `enter` opens a provider's
 page — its endpoint, keys, models and actions — and fetches its models right
-away. `a` stores a key, `d` removes every key of that provider (after a `y`/`n`
-confirmation), `r` re-checks the models, `/` filters the models, `esc` goes
-back.
+away. `a` stores a key (or paste it), `d` removes every key of that provider
+(after a `y`/`n` confirmation) and takes its targets out of the plan, `r`
+re-checks the models, `/` filters the models, `esc` goes back.
+
+**Settings** shows the appearance and version, reopens setup, and checks
+GitHub for the latest release. On first run a setup wizard asks for the theme,
+icon colour and intro animation; a short boot screen plays first when
+animation is on.
 
 Every model is marked with what a check found: `verified`, `no tools`,
 `not on tier`, or `unverified`. Checking happens when a key is stored — the
@@ -90,6 +95,12 @@ the check is paid once rather than at every launch.
 **Usage** and **Watch** read the router's own record: traffic per account,
 and each target's circuit state, failures and latency. **Status** is the
 launch checks, each with the action that fixes it.
+
+The UI settings written to `config.json`:
+```json
+"ui": { "theme": "colour", "icon_color": "accent", "anim": true, "onboarded": true }
+```
+`icon_color` is one of `accent`, `green`, `amber`, `pink`, `white`.
 
 ## Inside the session
 

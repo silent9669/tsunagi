@@ -36,7 +36,7 @@ mkdir -p "$HOME/Library/Caches/tsunagi"
 } > "$HOME/Library/Caches/tsunagi/models.json"
 # two keys already stored, so the workspace shows ready providers
 mkdir -p "$HOME/.config/tsunagi"
-echo '{}' > "$HOME/.config/tsunagi/config.json"
+echo '{"ui":{"onboarded":true}}' > "$HOME/.config/tsunagi/config.json"
 echo '{"groq":"api.groq.com","cerebras":"api.cerebras.ai"}' > "$HOME/.config/tsunagi/keys.json"
 echo '{"groq":"dummy","cerebras":"dummy"}' > "$E2E/keys.json"
 
@@ -54,7 +54,7 @@ fresh_home() {
   mkdir -p "$h/.config/tsunagi" "$h/Library/Caches/tsunagi"
   cp "$HOME/Library/Caches/tsunagi/models.json" "$h/Library/Caches/tsunagi/models.json"
   echo '{"groq":"api.groq.com","cerebras":"api.cerebras.ai"}' > "$h/.config/tsunagi/keys.json"
-  if [ -n "${1:-}" ]; then printf '%s\n' "$1" > "$h/.config/tsunagi/config.json"; else echo '{}' > "$h/.config/tsunagi/config.json"; fi
+  if [ -n "${1:-}" ]; then printf '%s\n' "$1" > "$h/.config/tsunagi/config.json"; else echo '{"ui":{"onboarded":true}}' > "$h/.config/tsunagi/config.json"; fi
   echo "$h"
 }
 
@@ -123,7 +123,7 @@ key $S q 1.0
 
 # what the plan screen itself writes for this chain: a combo named after the
 # head provider, and that combo name as the launch model
-PLANCFG='{"model":"groq/auto","combos":{"groq/auto":{"targets":["groq/llama-3.3-70b-versatile","cerebras/llama3.1-8b"],"strategy":"priority"}},"ui":{"anim":false}}'
+PLANCFG='{"model":"groq/auto","combos":{"groq/auto":{"targets":["groq/llama-3.3-70b-versatile","cerebras/llama3.1-8b"],"strategy":"priority"}},"ui":{"anim":false,"onboarded":true}}'
 echo "$PLANCFG" > "$HOME/.config/tsunagi/config.json"
 P=tsunagi-e2e-plan; SESS="$SESS $P"
 PH=$(fresh_home "$PLANCFG")
@@ -218,9 +218,8 @@ chk 21-home-start "STUB-CLAUDE-OK"
 
 # --- session 4: providers -> a masked key form --------------------------------
 
-echo '{"ui":{"anim":false}}' > "$HOME/.config/tsunagi/config.json"
 K=tsunagi-e2e-key; SESS="$SESS $K"
-KH=$(fresh_home '{"ui":{"anim":false}}')
+KH=$(fresh_home '{"ui":{"anim":false,"onboarded":true}}')
 tmux new-session -d -s $K -x 120 -y 34 "env HOME='$KH' $BASE '$T'"
 sleep 2
 key $K 3 0.6
@@ -270,7 +269,57 @@ chk 41-status "claude"
 key $W 4 0.6
 cap $W 42-usage
 chk 42-usage "TRAFFIC"
+key $W 7 0.8
+cap $W 43-settings
+chk 43-settings "Run setup again"
+chk 43-settings "Check for updates"
+chk 43-settings "theme  colour"
+# the second action checks for updates; e2e never reaches the network
+key $W j 0.3
+key $W C-m 0.8
+cap $W 44-update-check
+chk 44-update-check "update check unavailable here"
+# the first action reopens setup, escape cancels back to settings
+key $W k 0.3
+key $W C-m 0.8
+cap $W 45-setup
+chk 45-setup "Step 1 of 3"
+key $W Escape 0.6
+cap $W 46-settings-back
+chk 46-settings-back "Run setup again"
 tmux kill-session -t $W 2>/dev/null || true
+
+# --- session 6: removing a provider takes its targets out of the plan --------
+
+R=tsunagi-e2e-remove; SESS="$SESS $R"
+RH=$(fresh_home "$PLANCFG")
+RE=$(mktemp -d)
+echo '{"groq":"dummy","cerebras":"dummy"}' > "$RE/keys.json"
+tmux new-session -d -s $R -x 120 -y 34 "env HOME='$RH' TSUNAGI_E2E_DIR='$RE' TSUNAGI_E2E_CLAUDE='$E2E/claude-stub' TSUNAGI_NO_ANIM=1 TSUNAGI_NO_MOD=1 '$T'"
+sleep 2
+key $R 3 0.8
+key $R / 0.4
+text $R groq 0.6
+key $R C-m 1.5
+cap $R 50-groq-page
+chk 50-groq-page "Groq"
+key $R d 0.6
+key $R y 0.8
+cap $R 51-after-remove
+chk 51-after-remove "No key stored."
+key $R 2 0.8
+cap $R 52-plan-after-remove
+chk 52-plan-after-remove "llama3.1-8b"
+nope 52-plan-after-remove "llama-3.3-70b-versatile"
+key $R 1 0.6
+cap $R 53-home-after-remove
+nope 53-home-after-remove "llama-3.3-70b-versatile"
+python3 - "$RH/.config/tsunagi/config.json" <<'REMCHK' || { echo "the plan still names the removed provider: $(cat "$RH/.config/tsunagi/config.json")"; ok=0; }
+import json,sys
+c=json.load(open(sys.argv[1]))
+raise SystemExit(0 if c.get("model") == "cerebras/llama3.1-8b" else 1)
+REMCHK
+tmux kill-session -t $R 2>/dev/null || true
 
 # --- real-size captures ------------------------------------------------------
 

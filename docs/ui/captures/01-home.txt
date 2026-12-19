@@ -1,34 +1,34 @@
 ◆ tsunagi dev                                                                                                       Home
-
-                   PLAN
-❯ ⌂ Home           No targets yet. Open Plan to add a model.
-  ☰ Plan          SESSION
-  ◈ Providers 3  ❯ → Open Plan  choose a model first
-  ▤ Usage
-  ◉ Watch
-  ✓ Status
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
- 1-6 tabs · tab next tab · j/k move · enter open · q quit
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                    │   PLAN
+❯ ⌂ Home            │   No targets yet. Open Plan to add a model.
+  ≡ Plan            │   SESSION
+  ◈ Providers 3     │ ❯ → Open Plan  choose a model first
+  ▤ Usage           │
+  ◉ Watch           │
+  ✓ Status          │
+  ⚙ Settings        │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+ 1-7 tabs · tab next tab · j/k move · enter open · q quit
