@@ -83,11 +83,10 @@ func Mount(w, h, tabs int) Layout {
 // Mounted reports whether the sidebar is a column rather than an inline strip.
 func (l Layout) Sidebar() bool { return l.SideW > 0 }
 
-// ContentWidth is the width a body line may fill: the markdown-style body
-// never runs wider than 100 cells, centered in whatever room the layout has,
-// so a table's columns sit under the content on a wide terminal instead of
-// stretching a rank-to-name gap across the whole screen.
-func (l Layout) ContentWidth() int { return max(min(l.BodyW, 100), 20) }
+// ContentWidth is the width a body line may fill. It is the whole body: a
+// page is given one number, and nothing clamps it again. The old 100-cell
+// cap cut model notes short while a third of a wide terminal sat empty.
+func (l Layout) ContentWidth() int { return l.BodyW }
 
 // WithBody returns a copy whose body area is the given size, keeping the
 // chrome rows the same. Pages call it on every resize so their table or list

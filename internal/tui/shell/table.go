@@ -346,12 +346,60 @@ func (t Table) columnWidths(from, to int) []int {
 			}
 		}
 	}
-	// keep the widest column from starving the rest of the row
-	limit := max(t.Width-24, 8)
-	for i := range widths {
-		widths[i] = min(widths[i], limit)
+	// A long column must not push the others off the row. When they do not
+	// all fit, the first column gives up its cells last: it is the one the
+	// row is about (a model name, a provider), where the others are a rank,
+	// a state and a short note.
+	over := totalWidth(widths) + 2*len(widths) - 1 + 2 - t.Width
+	for over > 0 && totalWidth(widths) > 0 {
+		victim := -1
+		for i := len(widths) - 1; i >= 0; i-- {
+			if i == 0 {
+				continue // the first column is the last to shrink
+			}
+			if widths[i] > 4 {
+				victim = i
+				break
+			}
+		}
+		if victim < 0 {
+			// Nothing else can give: the first column takes the rest.
+			cut := min(over, max(widths[0]-1, 0))
+			widths[0] -= cut
+			over -= cut
+			if cut == 0 {
+				break
+			}
+			continue
+		}
+		cut := min(over, widths[victim]-4)
+		widths[victim] -= cut
+		over -= cut
 	}
 	return widths
+}
+
+// fit cuts s to w cells with an ellipsis, or to nothing when w is not
+// positive. Unlike clip it never returns a line wider than w.
+func fit(s string, w int) string {
+	if w <= 0 {
+		return ""
+	}
+	if lipgloss.Width(s) <= w {
+		return s
+	}
+	if w == 1 {
+		return "…"
+	}
+	return clip(s, w)
+}
+
+func totalWidth(ws []int) int {
+	n := 0
+	for _, w := range ws {
+		n += w
+	}
+	return n
 }
 
 func (t Table) rowLine(n Node, widths []int, sel bool) string {
@@ -395,11 +443,15 @@ func (t Table) rowLine(n Node, widths []int, sel bool) string {
 				b.WriteString("  ")
 				used += 2
 			}
-			b.WriteString(t.style(cell.Tone).Render(cell.Text))
-			used += lipgloss.Width(cell.Text)
+			text := fit(cell.Text, max(t.Width-used, 0))
+			b.WriteString(t.style(cell.Tone).Render(text))
+			used += lipgloss.Width(text)
 		}
-		if n.Detail != "" && used+lipgloss.Width(n.Detail)+2 < t.Width {
-			b.WriteString("  " + t.th.Dim.Render(n.Detail))
+		// As with a row: the note is cut to the room that is left, not dropped.
+		if n.Detail != "" {
+			if text := fit(n.Detail, t.Width-used-2); text != "" {
+				b.WriteString("  " + t.th.Dim.Render(text))
+			}
 		}
 		return strings.TrimRight(b.String(), " ")
 	}
@@ -415,7 +467,14 @@ func (t Table) rowLine(n Node, widths []int, sel bool) string {
 		if c == len(n.Cells)-1 {
 			w = lipgloss.Width(cell.Text)
 		}
-		text := clip(cell.Text, w)
+		gap := 2
+		if c == 0 {
+			gap = 1
+		}
+		// The row must fit: a column gets what is left of the row, and
+		// never more.
+		w = min(w, max(t.Width-used-gap, 0))
+		text := fit(cell.Text, w)
 		pad := strings.Repeat(" ", max(w-lipgloss.Width(text), 0))
 		style := t.style(cell.Tone)
 		if cell.Align == "right" {
@@ -423,26 +482,36 @@ func (t Table) rowLine(n Node, widths []int, sel bool) string {
 		} else {
 			b.WriteString(style.Render(text + pad))
 		}
-		gap := 2
-		if c == 0 {
-			gap = 1
+		used += w
+		if c < len(n.Cells)-1 {
+			b.WriteString(strings.Repeat(" ", gap))
+			used += gap
 		}
-		b.WriteString(strings.Repeat(" ", gap))
-		used += w + gap
 	}
-	if n.Detail != "" && used+lipgloss.Width(n.Detail) < t.Width {
-		b.WriteString(t.th.Dim.Render(n.Detail))
+	// The note takes the room the columns left. It is cut to fit rather
+	// than dropped whole when it is long, so a note is shown whenever the
+	// row has a spare cell for it.
+	if n.Detail != "" {
+		if text := fit(n.Detail, t.Width-used-2); text != "" {
+			b.WriteString(strings.Repeat(" ", min(2, max(t.Width-used, 0))))
+			b.WriteString(t.th.Dim.Render(text))
+		}
 	}
 	return strings.TrimRight(b.String(), " ")
 }
 
-// clip truncates s to w cells with an ellipsis.
+// clip truncates s to w cells with an ellipsis. It never answers wider
+// than w: a line that has room for one cell gets the ellipsis alone rather
+// than the whole word, and one with no room gets nothing.
 func clip(s string, w int) string {
-	if w <= 0 || lipgloss.Width(s) <= w {
+	if w <= 0 {
+		return ""
+	}
+	if lipgloss.Width(s) <= w {
 		return s
 	}
-	if w < 4 {
-		return s[:0]
+	if w == 1 {
+		return "…"
 	}
 	var b strings.Builder
 	n := 0

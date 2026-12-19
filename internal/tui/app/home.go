@@ -52,10 +52,19 @@ func (p *homePage) Refresh() {
 		if i > 0 {
 			role = fmt.Sprintf("fallback %d", i)
 		}
-		label, _ := p.app.verifyOf(t).Label()
+		label, tone := p.app.verifyOf(t).Label()
+		// A plan row is a table row with cells, the same shape as the Plan
+		// tab's, so its columns line up and a long name is cut in its own
+		// column instead of pushing the rest of the row off the screen.
 		nodes = append(nodes, shell.Node{
-			Kind: shell.NodeNote, ID: "plan:" + t,
-			Detail: fmt.Sprintf("%d  %s  %s  %s  %s", i+1, model, displayProvider(prov), label, role),
+			Kind: shell.NodeRow, ID: "plan:" + t,
+			Cells: []shell.Cell{
+				{Text: fmt.Sprintf("%d", i+1), Tone: shell.ToneDim, Align: "right"},
+				{Text: model},
+				{Text: displayProvider(prov), Tone: shell.ToneDim},
+				{Text: label, Tone: toneOf(tone)},
+				{Text: role, Tone: shell.ToneDim},
+			},
 		})
 	}
 	nodes = append(nodes, shell.Node{Kind: shell.NodeHead, ID: "SESSION"})
@@ -110,7 +119,7 @@ func (p *homePage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if p.app.snap.ClaudePath == "" {
 			head = 2
 		}
-		p.table.Width, p.table.Height = min(v.W, 100), max(v.H-head, 1)
+		p.table.Width, p.table.Height = v.W, max(v.H-head, 1)
 	case modelsMsg:
 		p.Refresh()
 	case tea.KeyPressMsg:

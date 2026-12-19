@@ -237,3 +237,175 @@ func TestMoveDoesNotWrap(t *testing.T) {
 		t.Errorf("two steps up landed on %q", n.ID)
 	}
 }
+
+// strip removes colour escapes so a test can measure the cells a row draws.
+func strip(s string) string {
+	var b strings.Builder
+	esc := false
+	for _, r := range s {
+		switch {
+		case r == '\x1b':
+			esc = true
+		case esc && (r == 'm' || r == 'K'):
+			esc = false
+		case !esc:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// planRows is the shape of the Plan and Home tables: a right-aligned rank,
+// then the model, the provider, the state and the role.
+func planRows() []Node {
+	return []Node{
+		{Kind: NodeRow, ID: "a", Cells: []Cell{
+			{Text: "1", Align: "right"}, {Text: "mistral-large-latest"}, {Text: "mistral", Tone: ToneDim},
+			{Text: "verified", Tone: ToneOK}, {Text: "primary", Tone: ToneDim}}},
+		{Kind: NodeRow, ID: "b", Cells: []Cell{
+			{Text: "2", Align: "right"}, {Text: "deepseek-v4-1-flash-1017-ultrafast-extended"}, {Text: "tokenharbor", Tone: ToneDim},
+			{Text: "not on tier", Tone: ToneErr}, {Text: "fallback 1", Tone: ToneDim}},
+			Detail: "this key's tier does not include it"},
+	}
+}
+
+// modelRows is the shape of a provider page's model list.
+func modelRows() []Node {
+	return []Node{
+		{Kind: NodeRow, ID: "a", Cells: []Cell{{Text: "deepseek-v4-1-flash-1017-ultrafast-extended"}, {Text: "not on tier", Tone: ToneErr}},
+			Detail: "this model is not available to this key because it is not in your plan tier"},
+		{Kind: NodeRow, ID: "b", Cells: []Cell{{Text: "mistral-large-latest"}, {Text: "verified", Tone: ToneOK}}},
+	}
+}
+
+// TestNoRowIsWiderThanTheTable is the layout rule: a table is given one
+// width and never draws past it. Rows used to overrun the body on narrow
+// terminals, where the frame then cut the right-hand columns away.
+func TestNoRowIsWiderThanTheTable(t *testing.T) {
+	th := theme(t)
+	shapes := map[string][]Node{"plan": planRows(), "models": modelRows()}
+	for name, rows := range shapes {
+		for _, w := range widths {
+			tb := NewTable(th, w, 10)
+			tb.SetRows(append([]Node{}, rows...))
+			for _, l := range strings.Split(tb.View(), "\n") {
+				if n := lipgloss.Width(strip(l)); n > w {
+					t.Errorf("%s at %d cells: a row is %d cells: %q", name, w, n, strip(l))
+				}
+			}
+			// An action row obeys the same rule.
+			tb.SetRows([]Node{{Kind: NodeAction, ID: "add", Cells: []Cell{{Text: "+ Add target with an unusually long label here"}},
+				Detail: "choose a provider, then its model"}})
+			for _, l := range strings.Split(tb.View(), "\n") {
+				if n := lipgloss.Width(strip(l)); n > w {
+					t.Errorf("%s at %d cells: a row is %d cells: %q", name, w, n, strip(l))
+				}
+			}
+		}
+	}
+}
+
+// TestColumnsStayAlignedAcrossRows: every row in a table pads its cells to
+// the same column widths, so the columns line up under one another.
+func TestColumnsStayAlignedAcrossRows(t *testing.T) {
+	th := theme(t)
+	for _, w := range []int{80, 120} {
+		tb := NewTable(th, w, 10)
+		rows := planRows()
+		tb.SetRows(append([]Node{}, rows...))
+		ws := tb.columnWidths(0, len(tb.Nodes))
+		if len(ws) != 5 {
+			t.Fatalf("%d cells: %d columns, want 5", w, len(ws))
+		}
+		// The rank column holds one-digit ranks only; a long model name on
+		// another row must not widen it.
+		if ws[0] > 2 {
+			t.Errorf("%d cells: the rank column is %d cells wide, want at most 2", w, ws[0])
+		}
+		if ws[1] < 8 {
+			t.Errorf("%d cells: the model column is %d cells wide, too narrow to name a model", w, ws[1])
+		}
+		// Both rows are drawn with the same widths, so each column holds
+		// the same cells on both rows. The rows are cut at the offsets the
+		// widths give, in cells rather than bytes: the cursor marker is one
+		// cell and three bytes. No text is searched for, because a model
+		// name can contain its provider's name.
+		first := []rune(strip(tb.rowLine(tb.Nodes[0], ws, true)))
+		second := []rune(strip(tb.rowLine(tb.Nodes[1], ws, false)))
+		start, end := 2, 2
+		for c, width := range ws {
+			start, end = end, end+width
+			cell := func(row []rune) string {
+				return string(row[min(start, len(row)):min(end, len(row))])
+			}
+			want := []string{tb.Nodes[0].Cells[c].Text, tb.Nodes[1].Cells[c].Text}
+			for i, row := range [][]rune{first, second} {
+				// A left-aligned cell is padded on the right and a
+				// right-aligned one on the left, and a cell may be cut
+				// when the row is too narrow. Either way, what is drawn
+				// in the column must be the start of that row's own cell.
+				got := strings.TrimSpace(cell(row))
+				// A cut cell ends with the ellipsis.
+				drawn := strings.TrimSuffix(got, "…")
+				if drawn != "" && !strings.HasPrefix(want[i], drawn) {
+					t.Errorf("%d cells: column %d draws %q, want the start of %q:\n%s\n%s",
+						w, c, got, want[i], string(first), string(second))
+				}
+			}
+			if c == 0 {
+				end++
+			} else {
+				end += 2
+			}
+		}
+	}
+}
+
+// TestTheRankColumnStaysNarrow is what the plan looks like: the rank sits
+// next to the cursor and the model follows it, however long another row's
+// model name is.
+func TestTheRankColumnStaysNarrow(t *testing.T) {
+	th := theme(t)
+	for _, w := range widths {
+		tb := NewTable(th, w, 10)
+		tb.SetRows(planRows())
+		line := strip(tb.View())
+		if n := lipgloss.Width(line); n == 0 {
+			continue
+		}
+		if !strings.HasPrefix(line, "❯ 1 ") && !strings.HasPrefix(line, "> 1 ") {
+			t.Errorf("%d cells: the rank does not follow the cursor: %q", w, line)
+		}
+	}
+}
+
+// TestALongNoteIsCutNotDropped: a row with room for part of its note shows
+// that part. The note used to be dropped whole, which left a wide terminal
+// with an empty right-hand side.
+func TestALongNoteIsCutNotDropped(t *testing.T) {
+	th := theme(t)
+	tb := NewTable(th, 120, 10)
+	tb.SetRows(modelRows())
+	line := strip(tb.View())
+	if !strings.Contains(line, "this model is not available") || !strings.Contains(line, "…") {
+		t.Errorf("at 120 cells the note should be shown in part:\n%s", line)
+	}
+	if n := lipgloss.Width(line); n > 120 {
+		t.Errorf("the row is %d cells, want at most 120", n)
+	}
+}
+
+// TestClipNeverAnswersWiderThanAsked covers the helper every shortened line
+// goes through, including the small widths that used to return nothing.
+func TestClipNeverAnswersWiderThanAsked(t *testing.T) {
+	for _, s := range []string{"deepseek-v4-1-flash", "éééééééééé", "日本語モデル", "x"} {
+		for w := 0; w <= 40; w++ {
+			if got := lipgloss.Width(clip(s, w)); got > w {
+				t.Errorf("clip(%q, %d) is %d cells", s, w, got)
+			}
+		}
+	}
+	if got := clip("abcdef", 3); got != "ab…" {
+		t.Errorf("clip(\"abcdef\", 3) = %q, want ab…", got)
+	}
+}

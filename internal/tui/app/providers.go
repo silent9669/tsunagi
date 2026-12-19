@@ -387,7 +387,7 @@ func (p *providersPage) tbl() *shell.Table {
 }
 
 func (p *providersPage) resize() {
-	w := min(p.l.BodyW, 100)
+	w := p.l.BodyW
 	h := max(p.l.BodyH-len(p.head()), 1)
 	p.list.Width, p.list.Height = w, h
 	p.det.Width, p.det.Height = w, h

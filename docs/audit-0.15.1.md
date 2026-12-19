@@ -57,13 +57,17 @@ nowhere to go except `Unverified`.
 | 7 | Footer hints wrap to two lines | **Not reproduced** | Hints stay on one row at 40–160. The real defect is the opposite: below 100 columns `q quit` is silently dropped (`Hints` stops at the first pair that does not fit). |
 | 8 | Icons faint in REX | **Not verified** | Cannot observe the maintainer's terminal. The inactive label is `th.Dim`, and the icons are one cell wide, so the claim is plausible. |
 
-A layout defect the brief does not list:
+One layout defect the brief does not list, found while fixing B1:
 
-- **The body is one row too short, and overflows on a narrow terminal.** `BodyH`
-  is `h-3` (`shell.go:57`) but only two rows are fixed (bar, rule); the hints row
-  is appended after the body. Result: `h-1` rows at every size with a sidebar
-  (the last terminal row is always blank), and 13 rows on a 12-row terminal
-  without one, because the inline tab strip takes a row that was not reserved.
+- **A table row could draw past its own width.** Each column was cut to a
+  fixed `Width-24` on its own, so nothing made the row as a whole fit. A
+  five-column plan row was 52 cells wide on a 40-column body and 72 on 60;
+  the frame then cut the line, which dropped the state and role columns. A
+  row's note was also drawn whole or not at all, so at 120 cells a note was
+  left out with 41 spare columns to its right.
+
+The vertical layout was checked and is correct: the real `View()` is exactly
+`h` rows at 40×12, 60×20, 120×34 and 160×40.
 
 ## C. Dialogs
 
@@ -139,6 +143,12 @@ are not repeated:
   is the cap, not worker starvation: the slow-among-fast probe reached the same 24.
 - An earlier render appeared to show the selected row off screen with no
   indicator. That was the probe's own mistake (too few models in the fixture).
+- "The body is one row too short at every size, and a 12-row terminal is drawn
+  as 13." False. This audit first reported it as a confirmed defect. The probe
+  that produced it counted the hints row twice. The real `View()` is exactly
+  `h` rows at every size checked. A change to "fix" it was made and then
+  reverted. What is true, and is listed under B, is that a table row could
+  draw past its own width.
 
 ## What this audit did not establish
 
