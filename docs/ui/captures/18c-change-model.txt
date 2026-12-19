@@ -1,14 +1,13 @@
 ◆ tsunagi dev                                                                                                       Plan
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-                    │            ╭─ Change model · Groq ────────────────────────────────────────────────────╮
-  ⌂ Home            │            │ › type to filter                                                         │
-❯ ≡ Plan      edited│            │                                                                          │
-  ◈ Providers 2     │            │ ❯ gpt-oss-120b            unverified  already in the plan                │
-  ▤ Usage           │            │   llama-3.3-70b-versatile unverified  already in the plan                │
-  ◉ Watch           │            │                                                                          │
-  ✓ Status          │            │ ──────────────────────────────────────────────────────────────────────── │
-  ⚙ Settings        │            │ ↑↓ move · enter choose · esc back                                        │
-                    │            ╰──────────────────────────────────────────────────────────────────────────╯
+                    │      ╭─ Change model · Groq ───────────────────────────────────────────────────────────────╮
+  ⌂ Home            │      │ › type to filter                                                                    │
+❯ ≡ Plan      edited│      │                                                                                     │
+  ◈ Providers 2     │      │ ❯ gpt-oss-120b            unverified  already in the plan                           │
+  ▤ Usage           │      │   llama-3.3-70b-versatile unverified  already in the plan                           │
+  ✓ Status          │      │ ─────────────────────────────────────────────────────────────────────────────────── │
+  ⚙ Settings        │      │ ↑↓ move · enter choose · esc back                                                   │
+                    │      ╰─────────────────────────────────────────────────────────────────────────────────────╯
                     │
                     │
                     │
@@ -31,4 +30,5 @@
                     │
                     │
                     │
- 1-7 tabs · tab next tab · type filter · ↑↓ move · enter choose · esc back · q quit
+                    │
+ 1-6 tabs · tab next tab · type filter · ↑↓ move · enter choose · esc back · q quit

@@ -3,12 +3,15 @@
                     │ groq keys removed and 1 plan target(s)
   ⌂ Home            │
   ≡ Plan      1     │   free · openai-chat · https://api.groq.com/openai/v1
-❯ ◈ Providers 1     │   KEYS
-  ▤ Usage           │   No key stored.
-  ◉ Watch           │ ❯ + Add a key
-  ✓ Status          │   MODELS  0 of 2 checked, 2 not checked yet
-  ⚙ Settings        │   gpt-oss-120b            unverified
+❯ ◈ Providers 1     │
+  ▤ Usage           │   KEYS
+  ✓ Status          │   No key stored.
+  ⚙ Settings        │ ❯ + Add a key
+                    │
+                    │   MODELS  0 of 2 checked, 2 not checked yet
+                    │   gpt-oss-120b            unverified
                     │   llama-3.3-70b-versatile unverified
+                    │
                     │   ↻ Refresh models
                     │
                     │
@@ -28,7 +31,4 @@
                     │
                     │
                     │
-                    │
-                    │
-                    │
- 1-7 tabs · tab next tab · j/k move · enter choose · a add key · d remove keys · r refresh · esc back · q quit
+ 1-6 tabs · tab next tab · j/k move · enter choose · a add key · d remove keys · r refresh · esc back · q quit

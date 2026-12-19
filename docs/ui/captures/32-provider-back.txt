@@ -3,11 +3,14 @@
                     │ no key stored; add one to check its models
   ⌂ Home            │
   ≡ Plan            │   free · anthropic · https://openrouter.ai/api
-❯ ◈ Providers 2     │   KEYS
-  ▤ Usage           │   No key stored.
-  ◉ Watch           │ ❯ + Add a key
-  ✓ Status          │   MODELS  0 of 1 checked, 1 not checked yet
-  ⚙ Settings        │   openrouter/free-code unverified
+❯ ◈ Providers 2     │
+  ▤ Usage           │   KEYS
+  ✓ Status          │   No key stored.
+  ⚙ Settings        │ ❯ + Add a key
+                    │
+                    │   MODELS  0 of 1 checked, 1 not checked yet
+                    │   openrouter/free-code unverified
+                    │
                     │   ↻ Refresh models
                     │
                     │
@@ -28,7 +31,4 @@
                     │
                     │
                     │
-                    │
-                    │
-                    │
- 1-7 tabs · tab next tab · j/k move · enter choose · a add key · d remove keys · r refresh · esc back · q quit
+ 1-6 tabs · tab next tab · j/k move · enter choose · a add key · d remove keys · r refresh · esc back · q quit

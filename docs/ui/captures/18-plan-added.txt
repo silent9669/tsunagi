@@ -5,9 +5,8 @@
 ❯ ≡ Plan      edited│   1 llama3.1-8b              cerebras  unverified  primary
   ◈ Providers 2     │   2 llama-3.3-70b-versatile  groq      unverified  fallback 1
   ▤ Usage           │ ❯ 3 gpt-oss-120b             groq      unverified  fallback 2
-  ◉ Watch           │   ACTIONS
-  ✓ Status          │   + Add target
-  ⚙ Settings        │
+  ✓ Status          │   ACTIONS
+  ⚙ Settings        │   + Add target
                     │
                     │
                     │
@@ -31,4 +30,5 @@
                     │
                     │
                     │
- 1-7 tabs · tab next tab · j/k move · space grab · J/K swap · a add · d remove · q quit
+                    │
+ 1-6 tabs · tab next tab · j/k move · space grab · J/K swap · a add · d remove · q quit

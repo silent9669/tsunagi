@@ -5,7 +5,6 @@
   ≡ Plan            │   SESSION
   ◈ Providers 2     │ ❯ → Open Plan  choose a model first
   ▤ Usage           │
-  ◉ Watch           │
   ✓ Status          │
   ⚙ Settings        │
                     │
@@ -31,4 +30,5 @@
                     │
                     │
                     │
- 1-7 tabs · tab next tab · j/k move · enter open · q quit
+                    │
+ 1-6 tabs · tab next tab · j/k move · enter open · q quit

@@ -1,15 +1,14 @@
 ◆ tsunagi dev                                                                                     Providers › OpenRouter
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-                    │            ╭─ Store a key ────────────────────────────────────────────────────────────╮
-  ⌂ Home            │            │ OpenRouter                                                               │
-  ≡ Plan            │            │                                                                          │
-❯ ◈ Providers 2     │            │ key › •••••••••••••••••••                                                │
-  ▤ Usage           │            │                                                                          │
-  ◉ Watch           │            │ Stored in the macOS keychain, then checked for tool calls.               │
-  ✓ Status          │            │                                                                          │
-  ⚙ Settings        │            │ ──────────────────────────────────────────────────────────────────────── │
-                    │            │ enter save · esc cancel                                                  │
-                    │            ╰──────────────────────────────────────────────────────────────────────────╯
+                    │                   ╭─ Store a key ──────────────────────────────────────────────╮
+  ⌂ Home            │                   │ OpenRouter                                                 │
+  ≡ Plan            │                   │                                                            │
+❯ ◈ Providers 2     │                   │ key › •••••••••••••••••••                                  │
+  ▤ Usage           │                   │                                                            │
+  ✓ Status          │                   │ Stored in the macOS keychain, then checked for tool calls. │
+  ⚙ Settings        │                   │ ────────────────────────────────────────────────────────── │
+                    │                   │ enter save · esc cancel                                    │
+                    │                   ╰────────────────────────────────────────────────────────────╯
                     │
                     │
                     │
@@ -31,4 +30,5 @@
                     │
                     │
                     │
- 1-7 tabs · tab next tab · enter save and check · esc cancel · q quit
+                    │
+ 1-6 tabs · tab next tab · enter save and check · esc cancel · q quit

@@ -5,7 +5,6 @@
     Plan      2     │   2 llama3.1-8b              cerebras  unverified  fall…
     Providers 2     │   SESSION
     Usage           │ ❯ -> Start Claude Code  saves the plan and starts a sessi…
-    Watch           │
     Status          │
     Settings        │
                     │
@@ -17,4 +16,5 @@
                     │
                     │
                     │
- 1-7 tabs · tab next tab · j/k move · enter start · q quit
+                    │
+ 1-6 tabs · tab next tab · j/k move · enter start · q quit

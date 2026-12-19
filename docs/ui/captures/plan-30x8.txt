@@ -5,4 +5,4 @@
   SESSION
 ❯ → Start Claude Code  saves …
 
- 1-7 tabs · tab next tab
+ 1-6 tabs · q quit

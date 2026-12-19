@@ -5,7 +5,6 @@
   [1m≡[0m [2mPlan     [0m [2m2[0m     [2m|[0m   [2m2[0m llama3.1-8b              [2mcerebras[0m  [2munverified[0m  [2mfallback 1[0m
   [1m◈[0m [2mProviders[0m [2m1[0m     [2m|[0m   [2mSESSION[0m
   [1m▤[0m [2mUsage    [0m       [2m|[0m > [1m→ Start Claude Code[0m  [2msaves the plan and starts a session[0m
-  [1m◉[0m [2mWatch    [0m       [2m|[0m
   [1m✓[0m [2mStatus   [0m       [2m|[0m
   [1m⚙[0m [2mSettings [0m       [2m|[0m
                     [2m|[0m
@@ -27,4 +26,5 @@
                     [2m|[0m
                     [2m|[0m
                     [2m|[0m
- [1m1-7[0m [2mtabs · [0;1mtab[0m [2mnext tab · [0;1mj/k[0m [2mmove · [0;1menter[0m [2mstart · [0;1mq[0m [2mquit[0m
+                    [2m|[0m
+ [1m1-6[0m [2mtabs · [0;1mtab[0m [2mnext tab · [0;1mj/k[0m [2mmove · [0;1menter[0m [2mstart · [0;1mq[0m [2mquit[0m

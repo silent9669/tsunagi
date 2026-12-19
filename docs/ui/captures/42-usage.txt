@@ -5,9 +5,8 @@
   ≡ Plan            │
   ◈ Providers 2     │   BY PROVIDER
 ❯ ▤ Usage           │   No routed requests yet. Run a session and it appears here.
-  ◉ Watch           │   HEADERS
-  ✓ Status          │   provider  account  requests  in  out  failed
-  ⚙ Settings        │
+  ✓ Status          │   HEADERS
+  ⚙ Settings        │   provider  account  requests  in  out  failed
                     │
                     │
                     │
@@ -31,4 +30,5 @@
                     │
                     │
                     │
- 1-7 tabs · tab next tab · j/k move · G end · 1-6 tabs · q quit
+                    │
+ 1-6 tabs · tab next tab · j/k move · G end · 1-6 tabs · q quit

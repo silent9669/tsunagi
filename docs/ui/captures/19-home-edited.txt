@@ -5,8 +5,7 @@
   ≡ Plan      edited│   2 llama-3.3-70b-versatile  groq      unverified  fallback 1
   ◈ Providers 2     │   3 gpt-oss-120b             groq      unverified  fallback 2
   ▤ Usage           │   SESSION
-  ◉ Watch           │ ❯ → Start Claude Code  saves the plan and starts a session
-  ✓ Status          │
+  ✓ Status          │ ❯ → Start Claude Code  saves the plan and starts a session
   ⚙ Settings        │
                     │
                     │
@@ -31,4 +30,5 @@
                     │
                     │
                     │
- 1-7 tabs · tab next tab · j/k move · enter start · q quit
+                    │
+ 1-6 tabs · tab next tab · j/k move · enter start · q quit

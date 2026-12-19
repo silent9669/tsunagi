@@ -9,4 +9,4 @@
 
 
 
- 1-7 tabs · tab next tab · j/k move
+ 1-6 tabs · tab next tab · q quit

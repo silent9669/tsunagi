@@ -5,7 +5,6 @@
   ≡ Plan      1     │   SESSION
   ◈ Providers 1     │ ❯ → Start Claude Code  saves the plan and starts a session
   ▤ Usage           │
-  ◉ Watch           │
   ✓ Status          │
   ⚙ Settings        │
                     │
@@ -31,4 +30,5 @@
                     │
                     │
                     │
- 1-7 tabs · tab next tab · j/k move · enter start · q quit
+                    │
+ 1-6 tabs · tab next tab · j/k move · enter start · q quit

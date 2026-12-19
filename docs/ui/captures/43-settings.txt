@@ -3,13 +3,14 @@
                     │   APPEARANCE
   ⌂ Home            │   theme  colour
   ≡ Plan            │   icon color  accent
-  ◈ Providers 2     │   intro animation  on
-  ▤ Usage           │   ACTIONS
-  ◉ Watch           │ ❯ ✦ Run setup again  theme, icon color, animation
-  ✓ Status          │   ↻ Check for updates  latest release on GitHub
-❯ ⚙ Settings        │   ABOUT
+  ◈ Providers 2     │   animation  on
+  ▤ Usage           │   boot intro  on
+  ✓ Status          │   ACTIONS
+❯ ⚙ Settings        │ ❯ ✦ Run setup again  theme, icon color, animation
+                    │   ↻ Check for updates  latest release on GitHub
+                    │   ABOUT
                     │   version  dev
-                    │   config  /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.0fnq7dNu6T/.config/tsunagi/config.…
+                    │   config  /var/folders/_4/3rlrmr4s0kzdh93fdfmdg9dh0000gp/T/tmp.8mrCOtUbRb/.config/tsunagi/config.…
                     │
                     │
                     │
@@ -30,5 +31,4 @@
                     │
                     │
                     │
-                    │
- 1-7 tabs · tab next tab · j/k move · enter open · q quit
+ 1-6 tabs · tab next tab · j/k move · enter open · q quit

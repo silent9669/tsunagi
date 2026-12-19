@@ -3,11 +3,12 @@
                     │   READY
   ⌂ Home            │ ❯ Cerebras                    ready
   ≡ Plan            │   Groq                        ready
-❯ ◈ Providers 2     │
-  ▤ Usage           │   FREE
-  ◉ Watch           │   Cohere (trial key)          no key
-  ✓ Status          │   Google AI Studio            no key
-  ⚙ Settings        │   OpenRouter                  no key
+❯ ◈ Providers 2     │   Ollama                      ready
+  ▤ Usage           │
+  ✓ Status          │   FREE
+  ⚙ Settings        │   Cohere (trial key)          no key
+                    │   Google AI Studio            no key
+                    │   OpenRouter                  no key
                     │   Z.ai API (GLM Flash)        no key
                     │
                     │   PLANS
@@ -28,7 +29,6 @@
                     │   OpenAI                      no key
                     │   opencode                    no key
                     │   Qwen                        no key
-                    │   Together                    no key
                     │   ↓ 8 more
                     │
- 1-7 tabs · tab next tab · j/k move · / search · enter open · q quit
+ 1-6 tabs · tab next tab · j/k move · / search · enter open · q quit

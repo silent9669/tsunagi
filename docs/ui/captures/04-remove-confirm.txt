@@ -1,15 +1,14 @@
 ◆ tsunagi dev                                                                                           Providers › Groq
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-                    │            ╭─ Remove keys ────────────────────────────────────────────────────────────╮
-  ⌂ Home            │            │ Remove key for Groq?                                                     │
-  ≡ Plan            │            │                                                                          │
-❯ ◈ Providers 2     │            │ The provider stays in the list; add a key again to use it.               │
-  ▤ Usage           │            │ Its targets also leave the plan.                                         │
-  ◉ Watch           │            │                                                                          │
-  ✓ Status          │            │                                                                          │
-  ⚙ Settings        │            │ ──────────────────────────────────────────────────────────────────────── │
-                    │            │ y remove · n keep · esc cancel                                           │
-                    │            ╰──────────────────────────────────────────────────────────────────────────╯
+                    │                   ╭─ Remove keys ──────────────────────────────────────────────╮
+  ⌂ Home            │                   │ Remove key for Groq?                                       │
+  ≡ Plan            │                   │                                                            │
+❯ ◈ Providers 2     │                   │ The provider stays in the list; add a key again to use it. │
+  ▤ Usage           │                   │ Its targets also leave the plan.                           │
+  ✓ Status          │                   │                                                            │
+  ⚙ Settings        │                   │ ────────────────────────────────────────────────────────── │
+                    │                   │ y remove · n keep · esc cancel                             │
+                    │                   ╰────────────────────────────────────────────────────────────╯
                     │
                     │
                     │
@@ -31,4 +30,5 @@
                     │
                     │
                     │
- 1-7 tabs · tab next tab · y remove · n keep · esc cancel · q quit
+                    │
+ 1-6 tabs · tab next tab · y remove · n keep · esc cancel · q quit

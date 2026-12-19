@@ -5,7 +5,6 @@
   ≡ Plan            │   FREE
 ❯ ◈ Providers 2     │ ❯ OpenRouter no key
   ▤ Usage           │
-  ◉ Watch           │
   ✓ Status          │
   ⚙ Settings        │
                     │
@@ -31,4 +30,5 @@
                     │
                     │
                     │
- 1-7 tabs · tab next tab · type filter · ↑↓ move · enter open · esc clear · q quit
+                    │
+ 1-6 tabs · tab next tab · type filter · ↑↓ move · enter open · esc clear · q quit
