@@ -305,8 +305,7 @@ chk 44-update-check "update check unavailable here"
 key $W k 0.3
 key $W C-m 0.8
 cap $W 45-setup
-chk 45-setup "Step 1 of 4"
-chk 45-setup "Boot intro"
+chk 45-setup "Step 1 of 4 · Theme"
 key $W Escape 0.6
 cap $W 46-settings-back
 chk 46-settings-back "Run setup again"
