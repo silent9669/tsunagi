@@ -142,7 +142,9 @@ re-checks them. The add-target dialog fetches a provider whose models are not
 known yet.
 
 A row is `verified`, `no tools`, `not on tier` (the provider's own words are
-kept as the note), `unverified`, or `checking`. Answers are cached per
+kept as the note), `sign in` (the provider wants a signed-in account; the
+page shows its sign-in link and `r` checks those first), `no answer`,
+`unverified`, or `checking`. Answers are cached per
 account and model in `verified.json` under the cache directory for seven days,
 so a key pasted once is not re-probed on every launch. `r` forgets them and
 checks again. A key is only probed when it is stored, and `noProbe` keeps the

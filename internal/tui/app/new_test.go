@@ -29,6 +29,7 @@ type fakeBackend struct {
 	refN      int
 	removed   []string
 	keyless   map[string]bool // providers chosen to be used with no key
+	opened    []string        // links opened in the browser
 	uiSaved   []UISettings
 	targets   [][]string
 	testName  string
@@ -107,6 +108,11 @@ func (f *fakeBackend) UseWithoutKey(provider string, on bool) error {
 			f.snap.Providers[i].Accounts = []Account{{Label: "default", Kind: "keyless", State: "ready"}}
 		}
 	}
+	return nil
+}
+
+func (f *fakeBackend) OpenURL(url string) error {
+	f.opened = append(f.opened, url)
 	return nil
 }
 
@@ -1927,5 +1933,46 @@ func TestSettingsShowsIconsAndSpacing(t *testing.T) {
 	}
 	if got := m2.View().Content; !strings.Contains(got, "◈") || strings.Contains(got, "⬢") {
 		t.Errorf("the line icon set did not replace the solid one:\n%s", got)
+	}
+}
+
+// TestProviderPageShowsTheSignInLink: a provider whose models answer "sign
+// in" shows the provider's sign-in link, says that r checks again, and
+// offers an action that opens the page.
+func TestProviderPageShowsTheSignInLink(t *testing.T) {
+	be := saved()
+	be.snap.Providers = append(be.snap.Providers, Provider{
+		Name: "kilo", Title: "Kilo Gateway", Kind: "free", Dialect: "anthropic",
+		Keyless: true, LoginURL: "https://app.kilo.ai",
+		Accounts: []Account{{Label: "default", Kind: "keyless", State: "ready"}},
+	})
+	be.models["kilo"] = []Model{
+		{ID: "kilo-auto/free", Verify: Verified},
+		{ID: "kilo-auto/brilliant", Verify: SignIn, Note: "You need to sign in to use this model"},
+	}
+	m := newTestApp(t, be)
+	m.setTab(TabProviders)
+	m.page().(*providersPage).list.Select("kilo")
+	m = key(t, m, enter())
+	body := m.page().Body()
+	for _, want := range []string{
+		"Sign in at https://app.kilo.ai, then press r to check again.",
+		"Open sign-in page",
+		"1 need sign-in",
+		"sign in",
+	} {
+		if !strings.Contains(plain(body), want) {
+			t.Errorf("Kilo's page lacks %q:\n%s", want, plain(body))
+		}
+	}
+	// the action opens the page in the browser
+	p := m.page().(*providersPage)
+	if !p.det.Select("login") {
+		t.Fatal("the sign-in action is not selectable")
+	}
+	nm, _ := m.Update(enter())
+	m = nm.(*App)
+	if len(be.opened) != 1 || be.opened[0] != "https://app.kilo.ai" {
+		t.Fatalf("opened = %v, want the sign-in page", be.opened)
 	}
 }

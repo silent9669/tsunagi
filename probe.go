@@ -124,6 +124,11 @@ func probeOne(ctx context.Context, p provider.Provider, key, model string) (app.
 	switch {
 	case resp.StatusCode == http.StatusOK:
 		return app.Verified, "", time.Time{}
+	case mentionsAny(msg, "sign in", "sign-in", "signin", "log in", "login", "authenticate", "not authenticated"):
+		// Some providers (Kilo's free models among them) answer a model
+		// that needs an account with this wording. It is not a tier block:
+		// signing in and adding a key makes the model usable.
+		return app.SignIn, reasonOr(msg, "sign in to use this model"), time.Time{}
 	case resp.StatusCode == http.StatusUnauthorized:
 		return app.Blocked, reasonOr(msg, "the key was rejected"), time.Time{}
 	case resp.StatusCode == http.StatusTooManyRequests:

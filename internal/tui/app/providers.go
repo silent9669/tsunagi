@@ -270,6 +270,21 @@ func (p *providersPage) detailNodes() []shell.Node {
 	if len(conferred) == 0 {
 		conferred = p.app.be.Models(pr.Name)
 	}
+	// Some providers answer a model that needs an account with "sign in".
+	// That is not a tier block: say where to sign in and that r checks
+	// again, so the model can be made usable.
+	if hasSignIn(conferred) {
+		if pr.LoginURL != "" {
+			nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "signin",
+				Detail: "Sign in at " + pr.LoginURL + ", then press r to check again."})
+			nodes = append(nodes, shell.Node{Kind: shell.NodeAction, ID: "login",
+				Cells:  []shell.Cell{{Text: p.icon("↗ ", "-> ") + "Open sign-in page", Tone: shell.ToneAccent}},
+				Detail: pr.LoginURL})
+		} else {
+			nodes = append(nodes, shell.Node{Kind: shell.NodeNote, ID: "signin",
+				Detail: "Sign in to this provider, then press r to check again."})
+		}
+	}
 	// A blank row separates the keys and their actions from the models,
 	// the way the provider list separates its groups.
 	nodes = append(nodes, shell.Node{Kind: shell.NodeDim, ID: "-keys"})
@@ -321,29 +336,43 @@ func modelProgress(models []Model) string {
 	if len(models) == 0 {
 		return ""
 	}
-	settled, waiting, never := 0, 0, 0
+	settled, waiting, never, signin := 0, 0, 0, 0
 	for _, m := range models {
 		switch {
 		case m.Verify.Final():
 			settled++
 		case m.Verify == Transient:
 			waiting++
+		case m.Verify == SignIn:
+			signin++
 		default:
 			never++
 		}
 	}
-	switch {
-	case never == 0 && waiting == 0:
-		return fmt.Sprintf("all %d checked", settled)
-	case never == 0:
-		return fmt.Sprintf("%d of %d checked; %d waiting for an answer", settled, len(models), waiting)
-	default:
-		more := fmt.Sprintf("%d not checked yet", never)
-		if waiting > 0 {
-			return fmt.Sprintf("%d of %d checked, %s, %d waiting", settled, len(models), more, waiting)
-		}
-		return fmt.Sprintf("%d of %d checked, %s", settled, len(models), more)
+	parts := []string{fmt.Sprintf("%d of %d checked", settled, len(models))}
+	if never > 0 {
+		parts = append(parts, fmt.Sprintf("%d not checked yet", never))
 	}
+	if waiting > 0 {
+		parts = append(parts, fmt.Sprintf("%d waiting", waiting))
+	}
+	if signin > 0 {
+		parts = append(parts, fmt.Sprintf("%d need sign-in", signin))
+	}
+	if len(parts) == 1 {
+		return fmt.Sprintf("all %d checked", settled)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// hasSignIn reports whether any model wants a signed-in account.
+func hasSignIn(models []Model) bool {
+	for _, m := range models {
+		if m.Verify == SignIn {
+			return true
+		}
+	}
+	return false
 }
 
 // modelNote is a model row's note: the provider's words, or for a transient
@@ -672,6 +701,8 @@ func (p *providersPage) chooseDetail(n shell.Node) tea.Cmd {
 		return p.askRemove()
 	case "usekeyless", "unusekeyless":
 		return p.useWithoutKey(n.ID == "usekeyless")
+	case "login":
+		return p.openLogin()
 	case "refresh":
 		return p.startRefresh()
 	}
@@ -688,6 +719,25 @@ func (p *providersPage) openKeyForm() tea.Cmd {
 		return nil
 	}
 	p.form = newKeyForm(p.th, p.titleOf(pr.Name), storedKeyCount(pr) > 0, p.app.opts.UTF8)
+	p.resize()
+	return nil
+}
+
+// openLogin opens the provider's sign-in page in the browser and says what
+// to do next.
+func (p *providersPage) openLogin() tea.Cmd {
+	pr := p.accountsOf()
+	if pr.LoginURL == "" {
+		return nil
+	}
+	if err := p.app.be.OpenURL(pr.LoginURL); err != nil {
+		p.err = err.Error()
+		p.buildDetail()
+		return nil
+	}
+	p.err = ""
+	p.notice = "opened " + pr.LoginURL + "; sign in, then press r to check again"
+	p.buildDetail()
 	p.resize()
 	return nil
 }

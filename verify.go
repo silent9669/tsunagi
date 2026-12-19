@@ -164,14 +164,18 @@ func cachedStates(account string) map[string]verified {
 // held back, oldest first. The list is cut to verifyProbeMax, so one sweep
 // spends at most that many requests and the next starts where this stopped.
 func pending(models []app.Model, answers map[string]verified, now time.Time) []string {
-	var never, expired []string
+	var never, signin, expired []string
 	for _, m := range models {
-		if answers[m.ID].fresh(now) {
+		a := answers[m.ID]
+		if a.fresh(now) {
 			continue
 		}
-		if answers[m.ID].At.IsZero() {
+		switch {
+		case a.At.IsZero():
 			never = append(never, m.ID)
-		} else {
+		case a.State == app.SignIn:
+			signin = append(signin, m.ID)
+		default:
 			expired = append(expired, m.ID)
 		}
 	}
@@ -180,7 +184,7 @@ func pending(models []app.Model, answers map[string]verified, now time.Time) []s
 	sort.SliceStable(expired, func(i, j int) bool {
 		return answers[expired[i]].At.After(answers[expired[j]].At)
 	})
-	all := append(append([]string{}, never...), expired...)
+	all := append(append(append([]string{}, signin...), never...), expired...)
 	if len(all) > verifyProbeMax {
 		all = all[:verifyProbeMax]
 	}

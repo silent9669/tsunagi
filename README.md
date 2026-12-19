@@ -74,7 +74,10 @@ request today, including a local server that is answering), **FREE**,
 **PLANS**, **PAID**, and **LOCAL** (local servers that are not answering).
 
 **Model checks.** A model row reads `verified`, `no tools`, `not on tier`,
-`no answer`, or `unverified`. A key check asks the provider's own `/models`
+`no answer`, `sign in`, or `unverified`. A model that answers "you need to
+sign in" says so; the provider page shows its sign-in link and an
+`Open sign-in page` action, and `r` checks those models first after you have
+signed in. A key check asks the provider's own `/models`
 list and then one small tool-carrying request per model, 24 models per
 sweep. Pressing `r` carries on with the models that have no answer yet; it
 does not repeat finished ones. Rate limits are their own state and honour the

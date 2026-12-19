@@ -104,6 +104,7 @@ const (
 	Blocked                  // the key does not serve it
 	Checking                 // a probe is in flight
 	Transient                // asked, and it failed for a reason that expires
+	SignIn                   // asked, and the provider wants a signed-in account
 )
 
 // Label is the short column text and the tone to draw it in.
@@ -119,6 +120,8 @@ func (v Verify) Label() (string, string) {
 		return "checking", "dim"
 	case Transient:
 		return "no answer", "warn"
+	case SignIn:
+		return "sign in", "warn"
 	}
 	return "unverified", "dim"
 }
@@ -132,11 +135,14 @@ func (v Verify) Final() bool {
 
 // Provider is one provider as the browser and config screens see it.
 type Provider struct {
-	Name     string
-	Title    string // display name, "" means Name
-	Kind     string // free, plan, paid, local
-	Dialect  string
-	BaseURL  string
+	Name    string
+	Title   string // display name, "" means Name
+	Kind    string // free, plan, paid, local
+	Dialect string
+	BaseURL string
+	// LoginURL is where the user signs in to this provider, when the
+	// registry names a page.
+	LoginURL string
 	Accounts []Account
 	Auth     string // sign-in flow instead of a key, e.g. chatgpt
 	// Keyless marks a provider whose free models answer with no key. It is
@@ -265,6 +271,9 @@ type Backend interface {
 	// UseWithoutKey records that the user chose to use a provider with no
 	// key, or clears that choice.
 	UseWithoutKey(provider string, on bool) error
+	// OpenURL opens a link, such as a provider's sign-in page, in the
+	// user's browser.
+	OpenURL(url string) error
 	// Fix runs one check's repair. Nil or an empty Fix means nothing to run.
 	Fix(check string) error
 	// SaveUI stores the appearance settings and marks setup complete.

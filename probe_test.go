@@ -252,3 +252,43 @@ func TestStripEscapesCoversEveryForm(t *testing.T) {
 		}
 	}
 }
+
+// TestProbeClassifiesSignInRequired: a provider that answers "you need to
+// sign in" is not a tier block. It gets its own state, so the page can point
+// at the sign-in page and r can check again after the user has signed in.
+func TestProbeClassifiesSignInRequired(t *testing.T) {
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(status)
+			json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{
+				"message": "You need to sign in to use this model",
+			}})
+		}))
+		got, note, retry := probeOne(context.Background(), fakeProv(srv.URL), "", "m")
+		srv.Close()
+		if got != app.SignIn {
+			t.Errorf("status %d: state = %v, want sign in", status, got)
+		}
+		if !strings.Contains(strings.ToLower(note), "sign in") {
+			t.Errorf("status %d: note = %q, want the provider's words", status, note)
+		}
+		if !retry.IsZero() {
+			t.Errorf("status %d: sign-in answer carried a retry time %s", status, retry)
+		}
+	}
+}
+
+// TestPendingPutsSignInModelsFirst: after signing in, r must check the
+// models that asked for it before the rest.
+func TestPendingPutsSignInModelsFirst(t *testing.T) {
+	now := time.Now()
+	models := []app.Model{{ID: "never-asked"}, {ID: "wants-signin"}, {ID: "rate-limited"}}
+	answers := map[string]verified{
+		"wants-signin": {State: app.SignIn, At: now},
+		"rate-limited": {State: app.Transient, At: now, Retry: now.Add(time.Hour)},
+	}
+	got := pending(models, answers, now)
+	if len(got) != 2 || got[0] != "wants-signin" || got[1] != "never-asked" {
+		t.Errorf("pending = %v, want the sign-in model first, then the never-asked one", got)
+	}
+}

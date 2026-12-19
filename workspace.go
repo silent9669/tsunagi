@@ -119,6 +119,9 @@ func (w workspace) providers(cfg config.Config) []app.Provider {
 			planName = pe.Name
 		}
 		pr.Title = firstNonEmpty(regIDs[p.Name].Name, planName, catNames[p.Name], displayNames[p.Name], p.Name)
+		if e := regIDs[p.Name]; e.ID != "" {
+			pr.LoginURL = firstNonEmpty(e.KeyURL, e.Signup)
+		}
 		switch {
 		case p.Local:
 			state := "none"
@@ -658,6 +661,9 @@ func (w workspace) RemoveKeys(name string) error {
 	}
 	return first
 }
+
+// OpenURL opens a link, such as a provider's sign-in page, in the browser.
+func (w workspace) OpenURL(u string) error { return openBrowser(u) }
 
 // UseWithoutKey records the user's choice to use a keyless provider with no
 // key, or to stop doing so.
